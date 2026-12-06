@@ -9,7 +9,7 @@ export default async function Home() {
   return (
     <div className="flex flex-col gap-6">
       <section className="rise relative overflow-hidden rounded-[2rem] border border-border bg-gradient-to-b from-secondary to-card p-6 text-center sm:p-10">
-        <p className="mb-2 text-sm font-bold tracking-wider text-accent uppercase">Codzienne misje <span aria-hidden>⭐</span></p>
+        <p className="mb-2 text-sm font-bold tracking-wider text-accent uppercase">Codzienne misje</p>
         <h1 className="font-heading text-4xl font-semibold tracking-tight text-balance sm:text-5xl">BrawlDaily ⭐</h1>
         <p className="mx-auto mt-3 max-w-xl leading-relaxed text-pretty text-muted-foreground">
           Misje, osiągnięcia, rankingi i punkty BrawlCoins dla graczy Brawl Stars.
