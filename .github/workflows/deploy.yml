@@ -16,6 +16,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Enable pnpm
+        run: corepack enable && corepack prepare pnpm@12.3.4 --activate
+
       - name: Install Vercel CLI
         run: npm install -g vercel
 
