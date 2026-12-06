@@ -1,0 +1,40 @@
+import type { Metadata, Viewport } from 'next'
+import { Nunito, Fredoka } from 'next/font/google'
+import { Analytics } from '@vercel/analytics/next'
+import { SettingsProvider } from '@/components/settings-provider'
+import { AppShell } from '@/components/app-shell'
+import { LanguageTranslator } from '@/components/language-translator'
+import './globals.css'
+
+const body = Nunito({ subsets: ['latin', 'latin-ext'], variable: '--font-body' })
+const display = Fredoka({ subsets: ['latin', 'latin-ext'], variable: '--font-display' })
+
+export const metadata: Metadata = {
+  title: { default: 'BrawlDaily — codzienne misje i BrawlCoins', template: '%s · BrawlDaily' },
+  description: 'Codzienne misje, osiągnięcia, rankingi i punkty BrawlCoins dla graczy Brawl Stars.',
+  manifest: '/manifest.webmanifest',
+  icons: { icon: '/icon.svg' },
+}
+
+export const viewport: Viewport = {
+  themeColor: '#070d1c',
+  width: 'device-width',
+  initialScale: 1,
+}
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="pl" className={`dark bg-background ${body.variable} ${display.variable}`} suppressHydrationWarning>
+      <body>
+        <SettingsProvider>
+          <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground">
+            Przejdź do treści
+          </a>
+          <AppShell>{children}</AppShell>
+          <LanguageTranslator />
+        </SettingsProvider>
+        <Analytics />
+      </body>
+    </html>
+  )
+}

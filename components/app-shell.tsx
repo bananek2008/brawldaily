@@ -1,0 +1,212 @@
+'use client'
+
+import Link from 'next/link'
+import { usePathname, useRouter } from 'next/navigation'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  Archive,
+  CalendarDays,
+  ChartColumn,
+  Coins,
+  Heart,
+  Home,
+  Layers,
+  Link2,
+  Menu,
+  Search,
+  Settings,
+  Shuffle,
+  Sparkles,
+  Target,
+  Trophy,
+  User,
+  Users,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
+import { useSettings } from './settings-provider'
+import { BrandMark } from './brand-mark'
+
+type Item = { href: string; pl: string; en: string; icon: LucideIcon }
+
+const MAIN: Item[] = [
+  { href: '/', pl: 'Start', en: 'Home', icon: Home },
+  { href: '/missions', pl: 'Misje', en: 'Missions', icon: Target },
+  { href: '/achievements', pl: 'Osiągnięcia', en: 'Achievements', icon: Sparkles },
+  { href: '/wallet', pl: 'BrawlCoins', en: 'BrawlCoins', icon: Coins },
+  { href: '/rankings', pl: 'Rankingi', en: 'Rankings', icon: Trophy },
+  { href: '/friends', pl: 'Znajomi', en: 'Friends', icon: Users },
+  { href: '/profile/me', pl: 'Profil', en: 'Profile', icon: User },
+  { href: '/connect', pl: 'Połącz konto', en: 'Connect account', icon: Link2 },
+  { href: '/analytics', pl: 'Statystyki', en: 'Stats', icon: ChartColumn },
+  { href: '/wrapped', pl: 'Wrapped', en: 'Wrapped', icon: Sparkles },
+]
+
+const DISCOVER: Item[] = [
+  { href: '/brawlers', pl: 'Zadymiarze', en: 'Brawlers', icon: Layers },
+  { href: '/clubs', pl: 'Kluby', en: 'Clubs', icon: Users },
+  { href: '/maps', pl: 'Mapy', en: 'Maps', icon: CalendarDays },
+  { href: '/search', pl: 'Wyszukiwarka', en: 'Search', icon: Search },
+  { href: '/random', pl: 'Losowy element', en: 'Random item', icon: Shuffle },
+  { href: '/favorites', pl: 'Ulubione', en: 'Favorites', icon: Heart },
+  { href: '/reports', pl: 'Zgłoszenia', en: 'Reports', icon: Archive },
+  { href: '/help', pl: 'Pomoc', en: 'Help', icon: Search },
+  { href: '/settings', pl: 'Ustawienia', en: 'Settings', icon: Settings },
+]
+
+function NavGroup({ title, items, onNavigate }: { title?: string; items: Item[]; onNavigate?: () => void }) {
+  const pathname = usePathname()
+  const { settings } = useSettings()
+  return (
+    <div className="flex flex-col gap-1">
+      {title && <p className="px-3 pt-2 pb-1 text-xs font-bold tracking-wider text-muted-foreground uppercase">{title}</p>}
+      {items.map(({ href, pl, en, icon: Icon }) => {
+        const active = href === '/' ? pathname === '/' : pathname.startsWith(href)
+        return (
+          <Link
+            key={href}
+            href={href}
+            onClick={onNavigate}
+            aria-current={active ? 'page' : undefined}
+            className={`flex min-h-12 items-center gap-3 rounded-2xl px-3 text-[0.95rem] font-semibold transition-colors hover:bg-secondary ${
+              active ? 'bg-secondary text-foreground' : 'text-foreground/85'
+            }`}
+          >
+            <span className={`flex size-9 items-center justify-center rounded-xl ${active ? 'bg-primary text-primary-foreground' : 'bg-secondary text-primary'}`}>
+              <Icon className="size-5" aria-hidden />
+            </span>
+            {settings.lang === 'pl' ? pl : en}
+          </Link>
+        )
+      })}
+    </div>
+  )
+}
+
+function NavContent({ onNavigate }: { onNavigate?: () => void }) {
+  const { settings } = useSettings()
+  const pl = settings.lang === 'pl'
+  return (
+    <nav aria-label={pl ? 'Główna nawigacja' : 'Main navigation'} className="flex flex-col gap-2">
+      <NavGroup items={MAIN} onNavigate={onNavigate} />
+      <hr className="my-2 border-border" />
+      <NavGroup title={pl ? 'Odkrywaj' : 'Discover'} items={DISCOVER} onNavigate={onNavigate} />
+    </nav>
+  )
+}
+
+function LogoButton() {
+  const router = useRouter()
+  const clicks = useRef<number[]>([])
+  const onClick = (e: React.MouseEvent) => {
+    const now = Date.now()
+    clicks.current = [...clicks.current.filter((t) => now - t < 2000), now]
+    if (clicks.current.length >= 5) {
+      clicks.current = []
+      e.preventDefault()
+      router.push('/admin/login')
+    }
+  }
+  return (
+    <Link href="/" onClick={onClick} className="flex items-center gap-2 rounded-xl py-1 pr-2" aria-label="BrawlDaily — strona główna">
+      <BrandMark className="size-9" />
+      <span className="font-heading text-xl font-semibold tracking-tight">BrawlDaily</span>
+    </Link>
+  )
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const pathname = usePathname()
+  const { settings } = useSettings()
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const drawerRef = useRef<HTMLDivElement>(null)
+  const close = useCallback(() => {
+    setOpen(false)
+    triggerRef.current?.focus()
+  }, [])
+
+  useEffect(() => setOpen(false), [pathname])
+
+  useEffect(() => {
+    if (!open) return
+    closeRef.current?.focus()
+    document.body.style.overflow = 'hidden'
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close()
+      if (e.key === 'Tab' && drawerRef.current) {
+        const f = drawerRef.current.querySelectorAll<HTMLElement>('a[href],button')
+        const first = f[0]
+        const last = f[f.length - 1]
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault()
+          last.focus()
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault()
+          first.focus()
+        }
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = ''
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open, close])
+
+  const pl = settings.lang === 'pl'
+
+  return (
+    <div className="min-h-dvh lg:pl-72">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 overflow-y-auto border-r border-sidebar-border bg-sidebar p-4 lg:block">
+        <div className="mb-4 px-1">
+          <LogoButton />
+        </div>
+        <NavContent />
+      </aside>
+
+      <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-border bg-background/85 px-4 backdrop-blur lg:hidden">
+        <LogoButton />
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label={pl ? 'Otwórz menu' : 'Open menu'}
+          aria-expanded={open}
+          className="flex size-12 items-center justify-center rounded-2xl bg-secondary"
+        >
+          <Menu className="size-6" aria-hidden />
+        </button>
+      </header>
+
+      {open && (
+        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label={pl ? 'Menu' : 'Menu'}>
+          <button type="button" aria-label={pl ? 'Zamknij menu' : 'Close menu'} tabIndex={-1} onClick={close} className="absolute inset-0 bg-black/60" />
+          <div ref={drawerRef} className="absolute inset-y-0 right-0 flex w-[min(22rem,90vw)] flex-col overflow-y-auto border-l border-sidebar-border bg-sidebar p-4 shadow-2xl">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="font-heading text-lg font-semibold">Menu</span>
+              <button ref={closeRef} type="button" onClick={close} aria-label={pl ? 'Zamknij menu' : 'Close menu'} className="flex size-12 items-center justify-center rounded-2xl bg-secondary">
+                <X className="size-6" aria-hidden />
+              </button>
+            </div>
+            <NavContent onNavigate={close} />
+          </div>
+        </div>
+      )}
+
+      <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-5xl flex-col px-4 py-6 lg:min-h-dvh lg:px-8 lg:py-10">
+        <main id="content" className="flex-1">
+          {children}
+        </main>
+        <footer className="mt-12 flex flex-col gap-2 border-t border-border pt-6 text-sm leading-relaxed text-muted-foreground">
+          <p className="flex gap-4">
+            <Link className="underline underline-offset-4" href="/legal/privacy">Prywatność</Link>
+            <Link className="underline underline-offset-4" href="/legal/terms">Regulamin</Link>
+            <Link className="underline underline-offset-4" href="/faq">FAQ</Link>
+          </p>
+        </footer>
+      </div>
+    </div>
+  )
+}
