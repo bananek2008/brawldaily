@@ -124,7 +124,7 @@ export function ensureMarketSchema() {
       ('theme-collector','Motyw kolekcjonera','Wyjątkowy motyw tła za komplet.','profile_theme','legendary',1600,'💠',47,'{}',false,'arena-style')
       ON CONFLICT(id) DO NOTHING;
       UPDATE market_items SET offer_type='new', starts_at=COALESCE(starts_at,now()-interval '1 day'), ends_at=COALESCE(ends_at,now()+interval '6 days'), updated_at=clock_timestamp()
-        WHERE id IN ('theme-neon','theme-collector') AND offer_type='standard' AND updated_at=created_at;
+        WHERE id IN ('pin-starr-drop','spray-crown') AND offer_type='standard' AND updated_at=created_at;
       UPDATE market_items SET offer_type='limited', starts_at=COALESCE(starts_at,now()-interval '1 day'), ends_at=COALESCE(ends_at,now()+interval '14 days'), updated_at=clock_timestamp()
         WHERE id IN ('spray-starr','title-legend','icon-starr') AND offer_type='standard' AND updated_at=created_at;
       UPDATE market_items SET offer_type='seasonal', starts_at=COALESCE(starts_at,now()-interval '1 day'), ends_at=COALESCE(ends_at,now()+interval '30 days'), updated_at=clock_timestamp()
