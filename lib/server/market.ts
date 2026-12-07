@@ -126,11 +126,11 @@ export function ensureMarketSchema() {
       ON CONFLICT(id) DO UPDATE SET
         bonus_config=EXCLUDED.bonus_config, collection_id=EXCLUDED.collection_id,
         category=EXCLUDED.category, offer_type='standard';
-      UPDATE market_items SET offer_type='new', starts_at=now()-interval '1 day', ends_at=now()+interval '6 days'
+      UPDATE market_items SET offer_type='new', starts_at=COALESCE(starts_at,now()-interval '1 day'), ends_at=COALESCE(ends_at,now()+interval '6 days')
         WHERE id IN ('frame-starr','theme-neon');
-      UPDATE market_items SET offer_type='limited', starts_at=now()-interval '1 day', ends_at=now()+interval '14 days'
+      UPDATE market_items SET offer_type='limited', starts_at=COALESCE(starts_at,now()-interval '1 day'), ends_at=COALESCE(ends_at,now()+interval '14 days')
         WHERE id IN ('spray-starr','collectible-star','title-legend');
-      UPDATE market_items SET offer_type='seasonal', starts_at=now()-interval '1 day', ends_at=now()+interval '30 days'
+      UPDATE market_items SET offer_type='seasonal', starts_at=COALESCE(starts_at,now()-interval '1 day'), ends_at=COALESCE(ends_at,now()+interval '30 days')
         WHERE id IN ('theme-neon','badge-ace');
       UPDATE market_items SET offer_type='rotating', featured=true, starts_at=NULL, ends_at=NULL
         WHERE id IN ('pin-happy-brawler','icon-trophy','title-champion');
