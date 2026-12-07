@@ -5,6 +5,7 @@ import { bsFetch, normalizeTag } from '@/lib/brawlstars'
 import { MISSIONS, type Category, type Mission } from '@/lib/missions'
 import { ACHIEVEMENTS } from '@/lib/achievements'
 import { ensureMarketSchema, getEquippedBonus } from '@/lib/server/market'
+import { ensureSeasonsSchema, awardSeasonXpInTransaction } from '@/lib/server/seasons'
 
 export const CATEGORIES: Category[] = ['daily', 'weekly', 'monthly', 'seasonal', 'unlimited']
 export const DAILY_BC_CAP = 800
@@ -318,6 +319,7 @@ export async function credit(opts: CreditOptions) {
 
 export async function claimMission(userId: string, missionId: string) {
   await ensureMarketSchema()
+  await ensureSeasonsSchema()
   const m = MISSIONS.find((x) => x.id === missionId)
   if (!m) return { error: 'not_found' as const }
   const { items } = await computeProgress(userId)
@@ -344,8 +346,9 @@ export async function claimMission(userId: string, missionId: string) {
       userId,amount:rewardBc,reason:`Misja ${m.code}: ${m.title}`,sourceType:'mission',sourceId:m.id,
       idempotencyKey:`mission:${userId}:${m.id}:${p.periodKey}`,capDaily:true,
     })
+    const seasonXp = await awardSeasonXpInTransaction(client,userId,m.category,m.id,p.periodKey)
     await client.query('COMMIT')
-    return { ok:true as const,balance:result.balance,bc:rewardBc,baseBc:p.bc,bonusPercent,bonusBc:rewardBc-p.bc }
+    return { ok:true as const,balance:result.balance,bc:rewardBc,baseBc:p.bc,bonusPercent,bonusBc:rewardBc-p.bc,seasonXp }
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {})
     if (e instanceof EconomyError) return { error:e.message as 'daily_cap' }
