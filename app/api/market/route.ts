@@ -1,7 +1,9 @@
 import { pool } from '@/lib/db'
 import { body, json, withUser } from '@/lib/server/api'
+import { ensureMarketSchema } from '@/lib/server/market'
 
 export const GET = withUser(async (user) => {
+  await ensureMarketSchema()
   const [items, owned, balance] = await Promise.all([
     pool.query(
       `SELECT id, name, description, category, rarity, price, image_url, emoji
@@ -19,6 +21,7 @@ export const GET = withUser(async (user) => {
 })
 
 export const POST = withUser(async (user, req) => {
+  await ensureMarketSchema()
   const input = await body<{ itemId?: unknown }>(req)
   if (typeof input.itemId !== 'string' || input.itemId.length < 1 || input.itemId.length > 100) {
     return json({ error: 'invalid_item' }, 400)
