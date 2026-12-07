@@ -37,7 +37,7 @@ export const POST=withUser(async(user,req)=>{
    if(!claim.rowCount)continue
    if(reward.type==='brawlcoins'){
     const amount=Number(reward.amount);if(!Number.isInteger(amount)||amount<0||amount>100000)throw new Error('Invalid season reward amount')
-    if(amount>0){balance+=amount;await c.query(`INSERT INTO bc_ledger(user_id,amount,reason,source_type,source_id,idempotency_key,balance_after,actor) VALUES($1,$2,$3,'season',$4,$5,$6,'system') ON CONFLICT(idempotency_key) DO NOTHING`,[user.id,amount,'Season reward '+reward.level+': '+reward.name,seasonId,'season-reward:'+user.id+':'+seasonId+':'+reward.level+':'+reward.track,balance])}
+    if(amount>0){balance+=amount;await c.query(`INSERT INTO bc_ledger(user_id,amount,reason,source_type,source_id,idempotency_key,balance_after,actor) VALUES($1,$2,$3,'season',$4,$5,$6,'system')`,[user.id,amount,'Season reward '+reward.level+': '+reward.name,seasonId,'season-reward:'+user.id+':'+seasonId+':'+reward.level+':'+reward.track,balance])}
    }else{
     let cosmeticId=String(reward.cosmetic_id??'')
     if(cosmeticId){const exists=await c.query('SELECT id FROM season_cosmetics WHERE id=$1',[cosmeticId]);if(!exists.rowCount)cosmeticId=''}
