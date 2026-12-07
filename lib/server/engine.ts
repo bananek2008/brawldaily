@@ -531,6 +531,7 @@ export async function claimAchievement(userId: string, id: string) {
     return { ok: true as const, balance: res.balance, bc: rewardBc, baseBc: a.bc, bonusPercent, bonusBc: rewardBc - a.bc }
   } catch (e) {
     await pool.query('UPDATE user_achievements SET claimed_at=NULL,base_bc=NULL,bonus_percent=0 WHERE user_id=$1 AND achievement_id=$2', [userId, id])
+    if (e instanceof EconomyError) return { error: e.message as 'daily_cap' }
     throw e
   }
 }
