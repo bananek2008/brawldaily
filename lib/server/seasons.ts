@@ -54,7 +54,10 @@ export function ensureSeasonsSchema() {
     level integer NOT NULL, track text NOT NULL, reward_type text NOT NULL, reward_name text NOT NULL, metadata jsonb NOT NULL DEFAULT '{}',
     created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(user_id,season_id,level,track)
    );
-   ALTER TABLE season_xp_events ADD COLUMN IF NOT EXISTS source_type text NOT NULL DEFAULT 'other';\n   ALTER TABLE season_xp_events ADD COLUMN IF NOT EXISTS period_category text;\n   ALTER TABLE season_xp_events ADD COLUMN IF NOT EXISTS period_key text;\n   CREATE INDEX IF NOT EXISTS season_progress_user ON season_progress(user_id,updated_at DESC);
+   ALTER TABLE season_xp_events ADD COLUMN IF NOT EXISTS source_type text NOT NULL DEFAULT 'other';
+   ALTER TABLE season_xp_events ADD COLUMN IF NOT EXISTS period_category text;
+   ALTER TABLE season_xp_events ADD COLUMN IF NOT EXISTS period_key text;
+   CREATE INDEX IF NOT EXISTS season_progress_user ON season_progress(user_id,updated_at DESC);
   `)
   const cur=await pool.query(`SELECT date_trunc('month',now() AT TIME ZONE '${TZ}') AS local_start,
     (date_trunc('month',now() AT TIME ZONE '${TZ}')+interval '1 month') AS local_end,
