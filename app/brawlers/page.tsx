@@ -7,7 +7,8 @@ import { getBrawlerAssetMap } from '@/lib/server/brawler-assets'
 export const metadata = { title: 'Zadymiarze' }
 
 export default async function Page() {
-  const [list, assets] = await Promise.all([getBrawlers(), getBrawlerAssetMap()])
+  const list = await getBrawlers()
+  const assets = list ? await getBrawlerAssetMap(list.map((b) => `brawler:${b.id}`)) : {}
   return (
     <>
       <PageHeader title="Zadymiarze" lead="Poznaj zadymiarzy, ich gadżety, wyposażenie, gwiezdne moce i hiperdoładowania." />
