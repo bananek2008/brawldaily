@@ -7,7 +7,7 @@ async function pendingFor(userId:string,seasonId?:string){
  const seasons=await pool.query(`SELECT d.id,d.season_number,d.name,d.ends_at,p.xp_total,
   EXISTS(SELECT 1 FROM season_premium_purchases pm WHERE pm.user_id=$1 AND pm.season_id=d.id) premium
   FROM season_definitions d JOIN season_progress p ON p.season_id=d.id AND p.user_id=$1
-  WHERE d.published=true AND d.ends_at<=now() AND p.xp_total>0 AND ($2::text IS NULL OR d.id=$2)
+  WHERE d.published=true AND d.paused=false AND d.ends_at<=now() AND p.xp_total>0 AND ($2::text IS NULL OR d.id=$2)
   ORDER BY d.ends_at DESC LIMIT 30`,[userId,seasonId??null])
  for(const season of seasons.rows){
   const [levels,claims]=await Promise.all([
