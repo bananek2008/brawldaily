@@ -6,7 +6,7 @@ export const GET = withUser(async (user) => {
   await ensureMarketSchema()
   const [items, owned, balance, collections, bundles, dailyBonus, weeklyBonus, monthlyBonus, eventBonus] = await Promise.all([
     pool.query(
-      `SELECT id, name, description, category, rarity, price, image_url, emoji
+      `SELECT id, name, description, category, rarity, price, image_url, emoji, bonus_config, offer_type, starts_at, ends_at, featured
        FROM market_items WHERE active=true ORDER BY sort_order, name`,
     ),
     pool.query('SELECT item_id FROM market_purchases WHERE user_id=$1', [user.id]),
