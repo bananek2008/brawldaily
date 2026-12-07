@@ -96,6 +96,10 @@ export async function getTaskProgress(client:PoolClient,userId:string,task:any,p
    r=await client.query("SELECT count(*)::int c FROM market_purchases WHERE user_id=$1 AND purchased_at >= "+effectiveStart+" AND purchased_at < "+effectiveEnd,args);break
   case 'achievement_claims':
    r=await client.query("SELECT count(*)::int c FROM user_achievements WHERE user_id=$1 AND unlocked_at >= "+effectiveStart+" AND unlocked_at < "+effectiveEnd,args);break
+  case 'market_visit':
+   r=await client.query("SELECT count(*)::int c FROM activity WHERE user_id=$1 AND kind='market_visit' AND day >= ("+effectiveStart+" AT TIME ZONE 'Europe/Warsaw')::date AND day <= (("+effectiveEnd+" - interval '1 microsecond') AT TIME ZONE 'Europe/Warsaw')::date",args);break
+  case 'inventory_visit':
+   r=await client.query("SELECT count(*)::int c FROM activity WHERE user_id=$1 AND kind='inventory_visit' AND day >= ("+effectiveStart+" AT TIME ZONE 'Europe/Warsaw')::date AND day <= (("+effectiveEnd+" - interval '1 microsecond') AT TIME ZONE 'Europe/Warsaw')::date",args);break
   case 'battle_count':
    r=await client.query("SELECT count(*)::int c FROM battles WHERE user_id=$1 AND battle_time >= "+effectiveStart+" AND battle_time < "+effectiveEnd,args);break
   default:return 0
