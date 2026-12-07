@@ -23,7 +23,8 @@ export default async function Home() {
     <div className="flex flex-col gap-6">
       <section className="rise relative overflow-hidden rounded-[2rem] border border-border bg-gradient-to-b from-secondary to-card bg-cover bg-center p-6 text-center sm:p-10" style={themeImage?{backgroundImage:`linear-gradient(180deg,rgba(8,10,20,.78),rgba(8,10,20,.58)),url("${themeImage}")`}:undefined}>
         <p className={`mb-2 text-sm font-bold tracking-wider uppercase ${themeImage?"text-white/80":"text-accent"}`}>Codzienne misje</p>
-        <BrandMark className="mx-auto mb-3 size-24 rounded-[22%] border-[3px] border-black object-cover sm:size-28" />\n        <h1 className={`font-heading text-4xl font-semibold tracking-tight text-balance sm:text-5xl ${themeImage?"text-white":"text-foreground"}`}>BrawlDaily</h1>
+        <BrandMark className="mx-auto mb-3 size-24 rounded-[22%] border-[3px] border-black object-cover sm:size-28" />
+        <h1 className={`font-heading text-4xl font-semibold tracking-tight text-balance sm:text-5xl ${themeImage?"text-white":"text-foreground"}`}>BrawlDaily</h1>
         <p className={`mx-auto mt-3 max-w-xl leading-relaxed text-pretty ${themeImage?"text-white/85":"text-muted-foreground"}`}>
           Misje, osiągnięcia, rankingi i punkty BrawlCoins dla graczy Brawl Stars.
         </p>
