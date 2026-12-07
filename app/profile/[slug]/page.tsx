@@ -60,6 +60,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
             {p.loadout.theme && <span className={`rounded-xl px-3 py-2 ${p.loadout.theme.image_url?"bg-black/30 text-white":"bg-secondary"}`}>{p.loadout.theme.emoji} Tło: {p.loadout.theme.name}</span>}
             {p.loadout.title && <span className="rounded-xl bg-secondary px-3 py-2">{p.loadout.title.image_url?<img src={p.loadout.title.image_url} alt="" className="mr-2 inline size-6 object-contain"/>:'🏷️'} {p.loadout.title.name}</span>}
             {[...p.loadout.pins, ...p.loadout.sprays].map((item, i) => <span key={i} className="rounded-xl bg-secondary px-3 py-2">{item.image_url?<img src={item.image_url} alt="" className="mr-2 inline size-6 object-contain"/>:item.emoji} {item.name}</span>)}
+            {p.loadout.seasonCosmetics?.map((item,i)=><span key={item.slot+i} className="inline-flex items-center gap-2 rounded-xl border border-violet-400/30 bg-violet-500/10 px-3 py-2"><span className="flex size-8 items-center justify-center overflow-hidden rounded-lg bg-secondary">{item.image_url?<img src={item.image_url} alt="" className="size-full object-contain"/>:<span className="text-[9px] font-black uppercase">{item.slot.slice(0,3)}</span>}</span><span><span className="block text-[10px] font-bold uppercase tracking-wider text-violet-300">{item.slot.replace('_',' ')}</span><span className="font-semibold">{item.name}</span></span></span>)}
           </div>
           </div>
         </Card>
