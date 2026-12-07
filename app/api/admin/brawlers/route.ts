@@ -8,7 +8,7 @@ function catalogItems(brawlers: NonNullable<Awaited<ReturnType<typeof getBrawler
   return brawlers.flatMap((b) => [
     { key: `brawler:${b.id}`, brawlerId: b.id, brawlerName: b.name, type: 'brawler', label: b.name, fallback: '🥊' },
     ...b.gadgets.map((x) => ({ key: `gadget:${b.id}:${x.id}`, brawlerId: b.id, brawlerName: b.name, type: 'gadget', label: x.name, fallback: '🧰' })),
-    ...b.gears.map((x) => ({ key: `gear:${b.id}:${x.id}`, brawlerId: b.id, brawlerName: b.name, type: 'gear', label: x.name, fallback: '⚙️' })),
+    ...(b.gears ?? []).map((x) => ({ key: `gear:${b.id}:${x.id}`, brawlerId: b.id, brawlerName: b.name, type: 'gear', label: x.name, fallback: '⚙️' })),
     ...b.starPowers.map((x) => ({ key: `star_power:${b.id}:${x.id}`, brawlerId: b.id, brawlerName: b.name, type: 'star_power', label: x.name, fallback: '⭐' })),
     { key: `hypercharge:${b.id}`, brawlerId: b.id, brawlerName: b.name, type: 'hypercharge', label: 'Hiperdoładowanie', fallback: '⚡' },
   ])
