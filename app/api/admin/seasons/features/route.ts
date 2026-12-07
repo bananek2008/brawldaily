@@ -2,6 +2,7 @@ import { pool } from '@/lib/db'
 import { json, withUser } from '@/lib/server/api'
 import { audit, getUser, isAdminEmail } from '@/lib/server/session'
 import { ensureSeasonFeaturesSchema } from '@/lib/server/seasons-features'
+import { credit } from '@/lib/server/engine'
 
 async function admin(){const u=await getUser();return u&&isAdminEmail(u.email)?u:null}
 const sources=['mission_claims','login_days','daily_bonus','market_purchases','achievement_claims','battle_count','market_visit','inventory_visit']
@@ -21,6 +22,28 @@ export async function GET(){
 export async function POST(req:Request){
  const u=await admin();if(!u)return json({error:'forbidden'},403);await ensureSeasonFeaturesSchema()
  const b=await req.json().catch(()=>({}))
+ if(b.action==='grant_user'){
+  const username=String(b.username??'').trim().toLowerCase(),kind=String(b.kind??''),amount=Number(b.amount),profile=await pool.query('SELECT user_id FROM profiles WHERE username=$1',[username])
+  if(!profile.rows[0])return json({error:'user_not_found'},404)
+  const userId=String(profile.rows[0].user_id)
+  if(kind==='brawlcoins'){
+   if(!Number.isInteger(amount)||amount<1||amount>100000)return json({error:'invalid_amount'},400)
+   const result=await credit({userId,amount,reason:'Nagroda sezonowa od administratora',sourceType:'admin',sourceId:u.email,idempotencyKey:'season-admin-bc:'+crypto.randomUUID(),actor:u.email})
+   await audit(u.email,'season_manual_brawlcoins',{username,amount});return json({ok:true,balance:result.balance})
+  }
+  if(kind==='season_xp'){
+   if(!Number.isInteger(amount)||amount<1||amount>100000)return json({error:'invalid_amount'},400)
+   const seasonId=String(b.seasonId??''),c=await pool.connect();try{await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['season-xp:'+userId]);const season=await c.query('SELECT id FROM season_definitions WHERE id=$1 AND published=true AND starts_at<=now() AND ends_at>now() FOR UPDATE',[seasonId]);if(!season.rowCount){await c.query('ROLLBACK');return json({error:'no_active_season'},404)}const event=await c.query("INSERT INTO season_xp_events(user_id,season_id,source_key,xp,source_type) VALUES($1,$2,$3,$4,'admin') ON CONFLICT DO NOTHING RETURNING xp",[userId,seasonId,'admin-grant:'+crypto.randomUUID(),amount]);if(event.rowCount)await c.query('INSERT INTO season_progress(user_id,season_id,xp_total) VALUES($1,$2,$3) ON CONFLICT(user_id,season_id) DO UPDATE SET xp_total=season_progress.xp_total+EXCLUDED.xp_total,updated_at=now()',[userId,seasonId,amount]);await c.query('COMMIT');await audit(u.email,'season_manual_xp',{username,amount,seasonId});return json({ok:true,xp:event.rows[0]?.xp??0})}catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
+  }
+  if(kind==='cosmetic'){
+   const cosmeticId=String(b.cosmeticId??''),seasonId=String(b.seasonId??'');const item=await pool.query('SELECT id,season_id,name,category FROM season_cosmetics WHERE id=$1',[cosmeticId]);if(!item.rows[0])return json({error:'cosmetic_not_found'},404)
+   const sid=seasonId||item.rows[0].season_id;if(!sid)return json({error:'season_required'},400)
+   const level=-Date.now()-Math.floor(Math.random()*1000000)
+   await pool.query('INSERT INTO season_entitlements(user_id,season_id,level,track,reward_type,reward_name,metadata,cosmetic_id) VALUES($1,$2,$3,\'admin\',$4,$5,$6,$7)',[userId,sid,level,item.rows[0].category,item.rows[0].name,JSON.stringify({adminGrant:true}),cosmeticId])
+   await audit(u.email,'season_manual_cosmetic',{username,cosmeticId,seasonId:sid});return json({ok:true})
+  }
+  return json({error:'invalid_grant_type'},400)
+ }
  if(b.action==='save_task'){
   const id=String(b.id??'').trim()||'task-'+crypto.randomUUID(),seasonId=String(b.seasonId??''),category=String(b.category??''),title=String(b.title??'').trim(),description=String(b.description??'').trim(),source=String(b.sourceType??''),difficulty=String(b.difficulty??'normal'),xp=Number(b.xpReward),target=Number(b.targetCount),img=image(b.imageUrl)
   const start=String(b.startsAt??''),end=String(b.endsAt??'')
