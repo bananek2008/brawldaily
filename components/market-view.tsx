@@ -123,10 +123,10 @@ function MarketInner() {
     }catch{setMessage({text:'Błąd połączenia.',good:false})}finally{setBusy(false)}
   }
 
+  const shown = useMemo(() => (data?.items ?? []).filter((item) => (category === 'all' || item.category === category) && (`${item.name} ${item.description}`.toLowerCase().includes(search.toLowerCase()))), [data?.items, category, search])
+
   if (error) return <p role="alert" className="text-sm text-destructive">Nie udało się wczytać sklepu.</p>
   if (!data) return <p role="status" className="text-sm text-muted-foreground">Ładowanie sklepu…</p>
-
-  const shown = useMemo(() => data.items.filter((item) => (category === 'all' || item.category === category) && (`${item.name} ${item.description}`.toLowerCase().includes(search.toLowerCase()))), [data.items, category, search])
   const chip = (active: boolean) =>
     `min-h-11 shrink-0 rounded-full border px-4 text-sm font-semibold transition-colors ${active ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-secondary'}`
 
