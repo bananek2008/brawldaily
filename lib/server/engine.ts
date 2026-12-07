@@ -2,7 +2,8 @@ import 'server-only'
 import { pool } from '@/lib/db'
 import { bsFetch, normalizeTag } from '@/lib/brawlstars'
 import { MISSIONS, type Category, type Mission } from '@/lib/missions'
-import { ACHIEVEMENTS } from '@/lib/achievements'\nimport { getEquippedBonus } from '@/lib/server/market'
+import { ACHIEVEMENTS } from '@/lib/achievements'
+import { getEquippedBonus } from '@/lib/server/market'
 
 export const CATEGORIES: Category[] = ['daily', 'weekly', 'monthly', 'seasonal', 'unlimited']
 export const DAILY_BC_CAP = 800
