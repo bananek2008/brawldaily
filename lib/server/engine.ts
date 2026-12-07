@@ -1,5 +1,6 @@
 import 'server-only'
 import { pool } from '@/lib/db'
+import type { PoolClient } from 'pg'
 import { bsFetch, normalizeTag } from '@/lib/brawlstars'
 import { MISSIONS, type Category, type Mission } from '@/lib/missions'
 import { ACHIEVEMENTS } from '@/lib/achievements'
@@ -263,7 +264,7 @@ export async function computeProgress(userId: string): Promise<{ items: Record<s
 
 export class EconomyError extends Error {}
 
-export async function credit(opts: {
+type CreditOptions = {
   userId: string
   amount: number
   reason: string
@@ -272,35 +273,41 @@ export async function credit(opts: {
   idempotencyKey: string
   actor?: string
   capDaily?: boolean
-}) {
+}
+
+/** Append a reward while the caller owns the user's bc advisory lock and transaction. */
+export async function creditInTransaction(client: PoolClient, opts: CreditOptions) {
+  if (!Number.isSafeInteger(opts.amount) || opts.amount === 0) throw new EconomyError('invalid_amount')
+  const dup = await client.query('SELECT id,balance_after FROM bc_ledger WHERE idempotency_key=$1', [opts.idempotencyKey])
+  if (dup.rows[0]) return { duplicate: true as const, balance: dup.rows[0].balance_after as number }
+  if (opts.capDaily && opts.amount > 0) {
+    const today = await client.query(
+      `SELECT COALESCE(sum(amount),0)::int AS s FROM bc_ledger
+       WHERE user_id=$1 AND amount>0 AND source_type IN ('mission','achievement')
+       AND (created_at AT TIME ZONE '${TZ}')::date = (now() AT TIME ZONE '${TZ}')::date`,
+      [opts.userId],
+    )
+    if (today.rows[0].s + opts.amount > DAILY_BC_CAP) throw new EconomyError('daily_cap')
+  }
+  const bal = await client.query('SELECT COALESCE(sum(amount),0)::int AS b FROM bc_ledger WHERE user_id=$1', [opts.userId])
+  const after = bal.rows[0].b + opts.amount
+  if (after < 0) throw new EconomyError('insufficient')
+  await client.query(
+    `INSERT INTO bc_ledger (user_id,amount,reason,source_type,source_id,idempotency_key,balance_after,actor)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [opts.userId,opts.amount,opts.reason,opts.sourceType,opts.sourceId,opts.idempotencyKey,after,opts.actor??'system'],
+  )
+  return { duplicate: false as const, balance: after }
+}
+
+export async function credit(opts: CreditOptions) {
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`bc:${opts.userId}`])
-    const dup = await client.query('SELECT id, balance_after FROM bc_ledger WHERE idempotency_key=$1', [opts.idempotencyKey])
-    if (dup.rows[0]) {
-      await client.query('ROLLBACK')
-      return { duplicate: true as const, balance: dup.rows[0].balance_after as number }
-    }
-    if (opts.capDaily && opts.amount > 0) {
-      const today = await client.query(
-        `SELECT COALESCE(sum(amount),0)::int AS s FROM bc_ledger
-         WHERE user_id=$1 AND amount>0 AND source_type IN ('mission','achievement')
-         AND (created_at AT TIME ZONE '${TZ}')::date = (now() AT TIME ZONE '${TZ}')::date`,
-        [opts.userId],
-      )
-      if (today.rows[0].s + opts.amount > DAILY_BC_CAP) throw new EconomyError('daily_cap')
-    }
-    const bal = await client.query('SELECT COALESCE(sum(amount),0)::int AS b FROM bc_ledger WHERE user_id=$1', [opts.userId])
-    const after = bal.rows[0].b + opts.amount
-    if (after < 0) throw new EconomyError('insufficient')
-    await client.query(
-      `INSERT INTO bc_ledger (user_id, amount, reason, source_type, source_id, idempotency_key, balance_after, actor)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [opts.userId, opts.amount, opts.reason, opts.sourceType, opts.sourceId, opts.idempotencyKey, after, opts.actor ?? 'system'],
-    )
+    const result = await creditInTransaction(client, opts)
     await client.query('COMMIT')
-    return { duplicate: false as const, balance: after }
+    return result
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {})
     throw e
