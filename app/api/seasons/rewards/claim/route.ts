@@ -8,7 +8,7 @@ export const POST=withUser(async(user,req)=>{
  if(!Number.isInteger(level)||level<1||level>200)return json({error:'invalid'},400)
  const c=await pool.connect();try{
   await c.query('BEGIN'); await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`bc:${user.id}`])
-  const s=await c.query(`SELECT id,level_count FROM season_definitions WHERE published=true AND starts_at<=now() AND ends_at>now() ORDER BY starts_at DESC LIMIT 1`)
+  const s=await c.query(`SELECT id,level_count FROM season_definitions WHERE published=true AND paused=false AND starts_at<=now() AND ends_at>now() ORDER BY starts_at DESC LIMIT 1`)
   if(!s.rows[0]){await c.query('ROLLBACK');return json({error:'no_season'},404)} const sid=s.rows[0].id
   if(level>Number(s.rows[0].level_count)){await c.query('ROLLBACK');return json({error:'invalid_level'},400)}
   if(track==='premium'){const p=await c.query('SELECT 1 FROM season_premium_purchases WHERE user_id=$1 AND season_id=$2',[user.id,sid]);if(!p.rowCount){await c.query('ROLLBACK');return json({error:'premium_required'},403)}}
