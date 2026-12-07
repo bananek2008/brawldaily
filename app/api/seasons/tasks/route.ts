@@ -16,7 +16,7 @@ export const GET=withUser(async user=>{
   const set=new Set(claims.rows.map((x:any)=>x.task_id+':'+x.period_key))
   const rows=[]
   let seasonalUnlocked=true
-  for(const t of tasks.rows){const key=taskPeriod(t.category,t.id),claimed=set.has(t.id+':'+key),locked=t.category==='seasonal'&&!seasonalUnlocked;const progress=locked?0:await getTaskProgress(c,user.id,t,key);rows.push({...t,period_key:key,progress,claimed,locked,complete:!locked&&progress>=Number(t.target_count)});if(t.category==='seasonal'&&!claimed)seasonalUnlocked=false}
+  for(const t of tasks.rows){const key=taskPeriod(t.category,t.id),claimed=set.has(t.id+':'+key),sequential=t.category==='seasonal'&&/-seasonal-\\d{2}$/.test(t.id),locked=sequential&&!seasonalUnlocked;const progress=locked?0:await getTaskProgress(c,user.id,t,key);rows.push({...t,period_key:key,progress,claimed,locked,complete:!locked&&progress>=Number(t.target_count)});if(sequential&&!claimed)seasonalUnlocked=false}
   return json({season,tasks:rows})
  }finally{c.release()}
 })
