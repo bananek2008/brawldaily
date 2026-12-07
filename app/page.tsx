@@ -4,11 +4,23 @@ import { ResetCountdown } from '@/components/reset-countdown'
 import { Dashboard } from '@/components/dashboard'
 import { MISSIONS } from '@/lib/missions'
 import { ACHIEVEMENTS } from '@/lib/achievements'
+import { getUser } from '@/lib/server/session'
+import { pool } from '@/lib/db'
+import { ensureMarketSchema } from '@/lib/server/market'
+
+export const dynamic = 'force-dynamic'
 
 export default async function Home() {
+  const user=await getUser()
+  let themeImage:string|null=null
+  if(user){
+    await ensureMarketSchema()
+    const theme=await pool.query(`SELECT i.image_url FROM market_loadouts l JOIN market_items i ON i.id=l.profile_theme_id AND i.category='profile_theme' WHERE l.user_id=$1`,[user.id])
+    themeImage=theme.rows[0]?.image_url??null
+  }
   return (
     <div className="flex flex-col gap-6">
-      <section className="rise relative overflow-hidden rounded-[2rem] border border-border bg-gradient-to-b from-secondary to-card p-6 text-center sm:p-10">
+      <section className="rise relative overflow-hidden rounded-[2rem] border border-border bg-gradient-to-b from-secondary to-card bg-cover bg-center p-6 text-center sm:p-10" style={themeImage?{backgroundImage:`linear-gradient(180deg,rgba(8,10,20,.78),rgba(8,10,20,.58)),url("${themeImage}")`}:undefined}>
         <p className="mb-2 text-sm font-bold tracking-wider text-accent uppercase">Codzienne misje</p>
         <h1 className="font-heading text-4xl font-semibold tracking-tight text-balance sm:text-5xl">BrawlDaily ⭐</h1>
         <p className="mx-auto mt-3 max-w-xl leading-relaxed text-pretty text-muted-foreground">
