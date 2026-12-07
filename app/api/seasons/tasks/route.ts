@@ -58,13 +58,6 @@ export const POST=withUser(async(user,req)=>{
   await c.query('COMMIT');return json({ok:true,xp:award,bonus})
  }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
 })
-  const claims=await c.query("SELECT task_id,period_key FROM season_task_claims WHERE user_id=$1 AND season_id=$2",[user.id,season.id])
-  const set=new Set(claims.rows.map((x:any)=>x.task_id+':'+x.period_key))
-  const rows=[]
-  for(const t of tasks.rows){const key=taskPeriod(t.category,t.id);const progress=await getTaskProgress(c,user.id,t,key);rows.push({...t,period_key:key,progress,claimed:set.has(t.id+':'+key),complete:progress>=Number(t.target_count)})}
-  return json({season,tasks:rows})
- }finally{c.release()}
-})
 export const POST=withUser(async(user,req)=>{
  await ensureSeasonFeaturesSchema()
  if(!rateLimit('season-task-claim:'+user.id,30,60000))return json({error:'rate_limited'},429)
