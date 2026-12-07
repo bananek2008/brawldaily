@@ -5,11 +5,12 @@ import { rateLimit } from '@/lib/server/session'
 export const POST=withUser(async(user,req)=>{
  await ensureSeasonFeaturesSchema(); if(!rateLimit(`season-claim:${user.id}`,30,60000))return json({error:'rate_limited'},429)
  const b=await req.json().catch(()=>({})); const level=Number(b.level),track=b.track==='premium'?'premium':'free'
- if(!Number.isInteger(level)||level<1||level>35)return json({error:'invalid'},400)
+ if(!Number.isInteger(level)||level<1||level>200)return json({error:'invalid'},400)
  const c=await pool.connect();try{
   await c.query('BEGIN'); await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`bc:${user.id}`])
-  const s=await c.query(`SELECT id FROM season_definitions WHERE published=true AND starts_at<=now() AND ends_at>now() ORDER BY starts_at DESC LIMIT 1`)
+  const s=await c.query(`SELECT id,level_count FROM season_definitions WHERE published=true AND starts_at<=now() AND ends_at>now() ORDER BY starts_at DESC LIMIT 1`)
   if(!s.rows[0]){await c.query('ROLLBACK');return json({error:'no_season'},404)} const sid=s.rows[0].id
+  if(level>Number(s.rows[0].level_count)){await c.query('ROLLBACK');return json({error:'invalid_level'},400)}
   if(track==='premium'){const p=await c.query('SELECT 1 FROM season_premium_purchases WHERE user_id=$1 AND season_id=$2',[user.id,sid]);if(!p.rowCount){await c.query('ROLLBACK');return json({error:'premium_required'},403)}}
   const [pr,r]=await Promise.all([c.query('SELECT xp_total FROM season_progress WHERE user_id=$1 AND season_id=$2',[user.id,sid]),c.query('SELECT xp_required,free_reward,premium_reward FROM season_levels WHERE season_id=$1 AND level=$2',[sid,level])])
   if(!r.rows[0]||Number(pr.rows[0]?.xp_total??0)<Number(r.rows[0].xp_required)){await c.query('ROLLBACK');return json({error:'level_locked'},409)}
