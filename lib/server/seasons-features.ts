@@ -23,7 +23,7 @@ export async function ensureSeasonFeaturesSchema(){
     task_id text NOT NULL REFERENCES season_tasks(id) ON DELETE CASCADE,
     season_id text NOT NULL REFERENCES season_definitions(id) ON DELETE CASCADE,
     period_key text NOT NULL, xp integer NOT NULL CHECK(xp>=0), claimed_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY(user_id,task_id,period_key)
+    PRIMARY KEY(user_id,task_id,season_id,period_key)
    );
    CREATE TABLE IF NOT EXISTS season_cosmetics(
     id text PRIMARY KEY, season_id text REFERENCES season_definitions(id) ON DELETE SET NULL,
