@@ -25,7 +25,8 @@ export async function POST(req:Request){
  const month=String(b.month??'');if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))return json({error:'invalid_month'},400)
  const name=String(b.name??'').trim().slice(0,80),subtitle=String(b.subtitle??'').trim().slice(0,180),theme=String(b.theme??'neon-frontier').replace(/[^a-z0-9-]/g,'').slice(0,40),accent=/^#[0-9a-fA-F]{6}$/.test(String(b.accent))?String(b.accent):'#8b5cf6'
  if(!name)return json({error:'name_required'},400)
- const price=Number(b.premium_price??2100);if(!Number.isInteger(price)||price<500||price>10000)return json({error:'invalid_price'},400)\n const [yr,mo]=month.split('-').map(Number),num=(yr-2026)*12+mo,id='season-'+month
+ const price=Number(b.premium_price??2100);if(!Number.isInteger(price)||price<500||price>10000)return json({error:'invalid_price'},400)
+ const [yr,mo]=month.split('-').map(Number),num=(yr-2026)*12+mo,id='season-'+month
  const c=await pool.connect();try{
   await c.query('BEGIN')
   const s=await c.query(`INSERT INTO season_definitions(id,season_number,name,subtitle,theme,accent,starts_at,ends_at,published,premium_price)
