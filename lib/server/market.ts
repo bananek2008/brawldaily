@@ -122,6 +122,8 @@ export function ensureMarketSchema() {
         WHERE id IN ('spray-starr','collectible-star','title-legend');
       UPDATE market_items SET offer_type='seasonal', starts_at=now()-interval '1 day', ends_at=now()+interval '30 days'
         WHERE id IN ('theme-neon','badge-ace');
+      UPDATE market_items SET offer_type='rotating', featured=true, starts_at=NULL, ends_at=NULL
+        WHERE id IN ('pin-happy-brawler','icon-trophy','title-champion');
       INSERT INTO market_collections(id,name,description,item_ids,reward_bc,emoji) VALUES
         ('starr-starters','Gwiezdny start','Pierwsze kroki w kosmicznym stylu.',ARRAY['pin-happy-brawler','pin-thumbs-up','pin-starr-drop','frame-starr','effect-spark'],180,'🌟'),
         ('arena-style','Styl areny','Zestaw dla graczy z charakterem.',ARRAY['spray-crown','spray-boom','spray-starr','badge-ace','theme-neon'],300,'⚔️'),
