@@ -35,8 +35,10 @@ export async function POST(req:Request){
   const id=String(b.id??'').trim()||'cosmetic-'+crypto.randomUUID(),seasonId=b.seasonId?String(b.seasonId):null,name=String(b.name??'').trim(),description=String(b.description??'').trim(),category=String(b.category??''),rarity=String(b.rarity??'rare'),img=image(b.imageUrl)
   if(!name||name.length>100||description.length>500||!/^[a-z][a-z0-9_-]{1,39}$/.test(category)||!rarities.includes(rarity)||img===undefined)return json({error:'invalid_cosmetic'},400)
   if(seasonId){const s=await pool.query("SELECT 1 FROM season_definitions WHERE id=$1",[seasonId]);if(!s.rowCount)return json({error:'season_not_found'},404)}
+  if(b.id){const old=await pool.query("SELECT category FROM season_cosmetics WHERE id=$1",[id]);if(old.rows[0]&&old.rows[0].category!==category){const usage=await pool.query("SELECT 1 FROM season_entitlements WHERE cosmetic_id=$1 UNION ALL SELECT 1 FROM season_cosmetic_loadouts WHERE cosmetic_id=$1 LIMIT 1",[id]);if(usage.rowCount)return json({error:'category_locked'},409)}}
   await pool.query("INSERT INTO season_cosmetics(id,season_id,name,description,category,rarity,image_url,active,visible,equippable) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(id) DO UPDATE SET season_id=EXCLUDED.season_id,name=EXCLUDED.name,description=EXCLUDED.description,category=EXCLUDED.category,rarity=EXCLUDED.rarity,image_url=EXCLUDED.image_url,active=EXCLUDED.active,visible=EXCLUDED.visible,equippable=EXCLUDED.equippable,updated_at=now()",
    [id,seasonId,name,description,category,rarity,img,b.active!==false,b.visible!==false,b.equippable!==false])
+  if(b.active===false||b.equippable===false)await pool.query("DELETE FROM season_cosmetic_loadouts WHERE cosmetic_id=$1",[id])
   await audit(u.email,'season_cosmetic_save',{id,category,rarity,active:b.active!==false,visible:b.visible!==false});return json({ok:true,id})
  }
  return json({error:'invalid_action'},400)
