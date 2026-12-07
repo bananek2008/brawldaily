@@ -11,8 +11,8 @@ const labels: Record<AssetItem['type'],string> = { brawler:'Zadymiarz', gadget:'
 const input = 'min-h-11 w-full rounded-xl border border-input bg-background px-3 text-sm'
 
 export function BrawlersAdminPanel() {
-  const {data,mutate,error} = useSWR<Data>(brawlerId ? '/api/admin/brawlers?brawlerId='+brawlerId : '/api/admin/brawlers',fetcher)
   const [brawlerId,setBrawlerId] = useState('')
+  const {data,mutate,error} = useSWR<Data>(brawlerId ? '/api/admin/brawlers?brawlerId='+brawlerId : '/api/admin/brawlers',fetcher)
   const [selectedKey,setSelectedKey] = useState('')
   const [emoji,setEmoji] = useState('')
   const [label,setLabel] = useState('')
