@@ -44,6 +44,11 @@ export async function POST(req:Request){
   }
   return json({error:'invalid_grant_type'},400)
  }
+ if(b.action==='delete_task'){
+  const id=String(b.id??'');if(!id)return json({error:'invalid_task'},400)
+  const r=await pool.query('UPDATE season_tasks SET active=false WHERE id=$1 RETURNING id',[id]);if(!r.rowCount)return json({error:'task_not_found'},404)
+  await audit(u.email,'season_task_deactivate',{id});return json({ok:true})
+ }
  if(b.action==='save_task'){
   const id=String(b.id??'').trim()||'task-'+crypto.randomUUID(),seasonId=String(b.seasonId??''),category=String(b.category??''),title=String(b.title??'').trim(),description=String(b.description??'').trim(),source=String(b.sourceType??''),difficulty=String(b.difficulty??'normal'),xp=Number(b.xpReward),target=Number(b.targetCount),img=image(b.imageUrl)
   const start=String(b.startsAt??''),end=String(b.endsAt??'')
