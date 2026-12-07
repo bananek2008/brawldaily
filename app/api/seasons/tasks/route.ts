@@ -31,7 +31,7 @@ export const POST=withUser(async(user,req)=>{
   const s=await activeSeason(c);if(!s){await c.query('ROLLBACK');return json({error:'no_season'},404)}
   const found=await c.query("SELECT * FROM season_tasks WHERE id=$1 AND season_id=$2 AND active=true AND starts_at<=now() AND ends_at>now() FOR SHARE",[id,s.id])
   const t=found.rows[0];if(!t){await c.query('ROLLBACK');return json({error:'task_unavailable'},404)}
-  const sequential=String(t.id).match(/-seasonal-(\\d{2})$/)
+  const sequential=String(t.id).match(/-seasonal-(\d{2})$/)
   if(t.category==='seasonal'&&sequential&&Number(sequential[1])>1){const previous=s.id+'-seasonal-'+String(Number(sequential[1])-1).padStart(2,'0');const priorClaim=await c.query("SELECT 1 FROM season_task_claims WHERE user_id=$1 AND season_id=$2 AND task_id=$3 AND period_key='season'",[user.id,s.id,previous]);if(!priorClaim.rowCount){await c.query('ROLLBACK');return json({error:'mission_locked'},409)}}
   const period=taskPeriod(t.category,t.id),progress=await getTaskProgress(c,user.id,t,period)
   if(progress<Number(t.target_count)){await c.query('ROLLBACK');return json({error:'not_complete',progress,target:t.target_count},409)}
