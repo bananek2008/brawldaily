@@ -9,6 +9,7 @@ ALTER TABLE market_items ADD COLUMN IF NOT EXISTS starts_at timestamptz;
 ALTER TABLE market_items ADD COLUMN IF NOT EXISTS ends_at timestamptz;
 ALTER TABLE market_items ADD COLUMN IF NOT EXISTS featured boolean NOT NULL DEFAULT false;
 ALTER TABLE market_items ADD COLUMN IF NOT EXISTS collection_id text;
+ALTER TABLE market_purchases ADD COLUMN IF NOT EXISTS grant_type text NOT NULL DEFAULT 'purchase';
 ALTER TABLE mission_claims ADD COLUMN IF NOT EXISTS base_bc integer;
 ALTER TABLE mission_claims ADD COLUMN IF NOT EXISTS bonus_percent integer NOT NULL DEFAULT 0;
 
