@@ -59,7 +59,8 @@ export const POST = withUser(async (user,req) => {
     }
     if(typeof input.itemId!=='string'||input.itemId.length<1||input.itemId.length>100){await client.query('ROLLBACK');return json({error:'invalid_item'},400)}
     const found=await client.query(`SELECT id,name,price FROM market_items WHERE id=$1 AND active=true
-      AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>now())\n      AND (offer_type<>'rotating' OR mod(extract(week from now())::int + (sort_order/10),2)=0) FOR SHARE`,[input.itemId])
+      AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>now())
+      AND (offer_type<>'rotating' OR mod(extract(week from now())::int + (sort_order/10),2)=0) FOR SHARE`,[input.itemId])
     const item=found.rows[0]
     if(!item){await client.query('ROLLBACK');return json({error:'not_found'},404)}
     const prior=await client.query('SELECT 1 FROM market_purchases WHERE user_id=$1 AND item_id=$2',[user.id,item.id])
