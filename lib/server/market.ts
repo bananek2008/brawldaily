@@ -78,6 +78,8 @@ export function ensureMarketSchema() {
       );
       ALTER TABLE mission_claims ADD COLUMN IF NOT EXISTS base_bc integer;
       ALTER TABLE mission_claims ADD COLUMN IF NOT EXISTS bonus_percent integer NOT NULL DEFAULT 0;
+      ALTER TABLE user_achievements ADD COLUMN IF NOT EXISTS base_bc integer;
+      ALTER TABLE user_achievements ADD COLUMN IF NOT EXISTS bonus_percent integer NOT NULL DEFAULT 0;
       CREATE TABLE IF NOT EXISTS market_collection_claims (
         user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
         collection_id text NOT NULL REFERENCES market_collections(id) ON DELETE CASCADE,
