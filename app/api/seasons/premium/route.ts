@@ -8,7 +8,7 @@ export const POST=withUser(async user=>{
  const c=await pool.connect()
  try{
   await c.query('BEGIN'); await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`bc:${user.id}`])
-  const s=await c.query(`SELECT id,premium_price FROM season_definitions WHERE published=true AND starts_at<=now() AND ends_at>now() ORDER BY starts_at DESC LIMIT 1 FOR SHARE`)
+  const s=await c.query(`SELECT id,premium_price FROM season_definitions WHERE published=true AND paused=false AND starts_at<=now() AND ends_at>now() ORDER BY starts_at DESC LIMIT 1 FOR SHARE`)
   if(!s.rows[0]){await c.query('ROLLBACK');return json({error:'no_season'},404)}
   const id=s.rows[0].id,price=Number(s.rows[0].premium_price)
   const ins=await c.query('INSERT INTO season_premium_purchases(user_id,season_id,price_paid) VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING 1',[user.id,id,price])
