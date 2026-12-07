@@ -7,7 +7,16 @@ function left(v:string){const ms=new Date(v).getTime()-Date.now();if(ms<=0)retur
 export function SeasonsTasks(){
  const {data,mutate,isLoading}=useSWR('/api/seasons/tasks',fetcher,{refreshInterval:60000})
  const [tab,setTab]=useState('daily'),[busy,setBusy]=useState(''),[note,setNote]=useState('')
- async function claim(id:string){setBusy(id);const r=await send<any>('/api/seasons/tasks','POST',{taskId:id});setBusy('');setNote(r.ok?'Przyznano '+r.data.xp+' Season XP'+(r.data.bonus?' + '+r.data.bonus+' XP bonusu za komplet!':'')+'.':r.data.error==='not_complete'?'To zadanie nie jest jeszcze ukończone.':r.data.error==='already_claimed'?'Nagroda została już odebrana.':'Nie udało się odebrać XP.');if(r.ok)await mutate()}
+ async function claim(id:string){
+  setBusy(id)
+  const r=await send<any>('/api/seasons/tasks','POST',{taskId:id})
+  setBusy('')
+  if(r.ok)setNote('Przyznano '+r.data.xp+' Season XP'+(r.data.bonus?' + '+r.data.bonus+' XP bonusu za komplet!':'')+'.')
+  else if(r.data.error==='not_complete')setNote('To zadanie nie jest jeszcze ukończone.')
+  else if(r.data.error==='already_claimed')setNote('Nagroda została już odebrana.')
+  else setNote('Nie udało się odebrać XP.')
+  if(r.ok)await mutate()
+ }
  if(isLoading)return <p className="text-sm text-muted-foreground">Ładowanie zadań sezonowych…</p>
  const items=(data?.tasks??[]).filter((x:any)=>x.category===tab)
  return <section className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-4 sm:p-6">
