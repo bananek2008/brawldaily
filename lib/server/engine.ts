@@ -3,6 +3,7 @@ import { pool } from '@/lib/db'
 import { bsFetch, normalizeTag } from '@/lib/brawlstars'
 import { MISSIONS, type Category, type Mission } from '@/lib/missions'
 import { ACHIEVEMENTS } from '@/lib/achievements'
+import { ensureMarketSchema, getEquippedBonus } from '@/lib/server/market'
 
 export const CATEGORIES: Category[] = ['daily', 'weekly', 'monthly', 'seasonal', 'unlimited']
 export const DAILY_BC_CAP = 800
@@ -309,6 +310,7 @@ export async function credit(opts: {
 }
 
 export async function claimMission(userId: string, missionId: string) {
+  await ensureMarketSchema()
   const m = MISSIONS.find((x) => x.id === missionId)
   if (!m) return { error: 'not_found' as const }
   const { items } = await computeProgress(userId)
@@ -316,12 +318,16 @@ export async function claimMission(userId: string, missionId: string) {
   if (p.state === 'claimed') return { error: 'already_claimed' as const }
   if (p.state !== 'ready') return { error: 'not_ready' as const }
   try {
+    const bonusType = m.category === 'daily' ? 'daily' : m.category === 'weekly' ? 'weekly' : m.category === 'monthly' ? 'monthly' : m.category === 'seasonal' ? 'event' : null
+    const bonusPercent = bonusType ? await getEquippedBonus(userId, bonusType) : 0
+    const rewardBc = p.bc + Math.floor((p.bc * bonusPercent) / 100)
     const client = await pool.connect()
     try {
       await client.query('BEGIN')
       const ins = await client.query(
-        `INSERT INTO mission_claims (user_id, mission_id, period_key, bc) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING 1`,
-        [userId, m.id, p.periodKey, p.bc],
+        `INSERT INTO mission_claims (user_id, mission_id, period_key, bc, base_bc, bonus_percent)
+         VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING 1`,
+        [userId, m.id, p.periodKey, rewardBc, p.bc, bonusPercent],
       )
       if (!ins.rowCount) {
         await client.query('ROLLBACK')
@@ -334,16 +340,15 @@ export async function claimMission(userId: string, missionId: string) {
     try {
       const res = await credit({
         userId,
-        amount: p.bc,
+        amount: rewardBc,
         reason: `Misja ${m.code}: ${m.title}`,
         sourceType: 'mission',
         sourceId: m.id,
         idempotencyKey: `mission:${userId}:${m.id}:${p.periodKey}`,
         capDaily: true,
       })
-      return { ok: true as const, balance: res.balance, bc: p.bc }
+      return { ok: true as const, balance: res.balance, bc: rewardBc, baseBc: p.bc, bonusPercent, bonusBc: rewardBc - p.bc }
     } catch (e) {
-      // roll the claim back if the ledger refused (e.g. daily cap) so the user can retry later
       await pool.query('DELETE FROM mission_claims WHERE user_id=$1 AND mission_id=$2 AND period_key=$3', [userId, m.id, p.periodKey])
       if (e instanceof EconomyError) return { error: e.message as 'daily_cap' }
       throw e
@@ -504,23 +509,29 @@ export async function evaluateAchievements(userId: string, user: { emailVerified
 export async function claimAchievement(userId: string, id: string) {
   const a = ACHIEVEMENTS.find((x) => x.id === id)
   if (!a) return { error: 'not_found' as const }
+  await ensureMarketSchema()
+  const bonusPercent = await getEquippedBonus(userId, 'event')
+  const rewardBc = a.bc + Math.floor((a.bc * bonusPercent) / 100)
   const r = await pool.query(
-    `UPDATE user_achievements SET claimed_at=now() WHERE user_id=$1 AND achievement_id=$2 AND claimed_at IS NULL RETURNING 1`,
-    [userId, id],
+    `UPDATE user_achievements SET claimed_at=now(),base_bc=$3,bonus_percent=$4
+     WHERE user_id=$1 AND achievement_id=$2 AND claimed_at IS NULL RETURNING 1`,
+    [userId, id, a.bc, bonusPercent],
   )
   if (!r.rowCount) return { error: 'not_ready' as const }
   try {
     const res = await credit({
       userId,
-      amount: a.bc,
+      amount: rewardBc,
       reason: `Osiągnięcie: ${a.name}`,
       sourceType: 'achievement',
       sourceId: id,
       idempotencyKey: `achievement:${userId}:${id}`,
+      capDaily: true,
     })
-    return { ok: true as const, balance: res.balance, bc: a.bc }
+    return { ok: true as const, balance: res.balance, bc: rewardBc, baseBc: a.bc, bonusPercent, bonusBc: rewardBc - a.bc }
   } catch (e) {
-    await pool.query('UPDATE user_achievements SET claimed_at=NULL WHERE user_id=$1 AND achievement_id=$2', [userId, id])
+    await pool.query('UPDATE user_achievements SET claimed_at=NULL,base_bc=NULL,bonus_percent=0 WHERE user_id=$1 AND achievement_id=$2', [userId, id])
+    if (e instanceof EconomyError) return { error: e.message as 'daily_cap' }
     throw e
   }
 }

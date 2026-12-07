@@ -9,7 +9,7 @@ export default function MarketPage() {
     <>
       <PageHeader
         title="BrawlDaily Market"
-        lead="Wymieniaj BrawlCoins na piny, spraye, ikony profilu i tytuły. Każdy zakup jest przypisany do Twojego konta."
+        lead="Odkrywaj rotujące oferty, kolekcje i zestawy. Wyposażone kosmetyki mogą zwiększać nagrody BrawlCoins."
       />
       <MarketView />
     </>

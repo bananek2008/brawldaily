@@ -56,6 +56,11 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
           <h2 className="mb-3 font-heading text-lg font-semibold">Wyposażenie profilu</h2>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             {p.loadout.profileIcon && <span className="rounded-xl bg-secondary px-3 py-2">{p.loadout.profileIcon.emoji} {p.loadout.profileIcon.name}</span>}
+            {p.loadout.frame && <span className="rounded-xl border border-primary/40 px-3 py-2">{p.loadout.frame.emoji} {p.loadout.frame.name}</span>}
+            {p.loadout.theme && <span className="rounded-xl bg-secondary px-3 py-2">{p.loadout.theme.emoji} {p.loadout.theme.name}</span>}
+            {p.loadout.effect && <span className="rounded-xl bg-secondary px-3 py-2">{p.loadout.effect.emoji} {p.loadout.effect.name}</span>}
+            {p.loadout.badges.map((item,i)=><span key={'badge-'+i} className="rounded-xl bg-secondary px-3 py-2">{item.emoji} {item.name}</span>)}
+            {p.loadout.collectibles.map((item,i)=><span key={'collectible-'+i} className="rounded-xl border border-primary/30 px-3 py-2">{item.emoji} {item.name}</span>)}
             {p.loadout.title && <span className="rounded-xl bg-secondary px-3 py-2">🏷️ {p.loadout.title.name}</span>}
             {[...p.loadout.pins, ...p.loadout.sprays].map((item, i) => <span key={i} className="rounded-xl bg-secondary px-3 py-2">{item.emoji} {item.name}</span>)}
           </div>
