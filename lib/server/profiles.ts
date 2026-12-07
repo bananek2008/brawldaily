@@ -1,6 +1,7 @@
 import 'server-only'
 import { pool } from '@/lib/db'
 import { getUser } from './session'
+import { ensureMarketSchema } from './market'
 
 export type PublicProfile = {
   username: string
@@ -12,6 +13,7 @@ export type PublicProfile = {
   stats?: { name: string; tag: string; trophies: number | null; expLevel: number | null; clubName: string | null; status: string }
   achievements?: { count: number }
   earned?: number
+  loadout?: { pins: { name: string; emoji: string }[]; sprays: { name: string; emoji: string }[]; profileIcon: { name: string; emoji: string } | null; title: { name: string; emoji: string } | null }
   memberSince: string
   hidden?: boolean
 }
@@ -41,6 +43,16 @@ export async function loadProfile(slug: string): Promise<PublicProfile | null> {
   const base = { username: p.username, displayName: p.display_name, bio: p.bio, isMe, isFriend, memberSince: new Date(p.created_at).toISOString() }
   if (!can(p.vis_profile)) return { ...base, displayName: 'Profil prywatny', bio: '', hidden: true }
   const out: PublicProfile = { ...base }
+  await ensureMarketSchema()
+  const equipped = await pool.query(
+    `SELECT
+      COALESCE((SELECT json_agg(json_build_object('name',i.name,'emoji',i.emoji)) FROM unnest(l.pin_ids) x(id) JOIN market_items i ON i.id=x.id),'[]'::json) AS pins,
+      COALESCE((SELECT json_agg(json_build_object('name',i.name,'emoji',i.emoji)) FROM unnest(l.spray_ids) x(id) JOIN market_items i ON i.id=x.id),'[]'::json) AS sprays,
+      (SELECT json_build_object('name',i.name,'emoji',i.emoji) FROM market_items i WHERE i.id=l.profile_icon_id) AS profile_icon,
+      (SELECT json_build_object('name',i.name,'emoji',i.emoji) FROM market_items i WHERE i.id=l.title_id) AS title
+      FROM market_loadouts l WHERE l.user_id=$1`, [p.user_id],
+  )
+  if (equipped.rows[0]) out.loadout = { pins: equipped.rows[0].pins, sprays: equipped.rows[0].sprays, profileIcon: equipped.rows[0].profile_icon, title: equipped.rows[0].title }
   if (can(p.vis_bc)) {
     const r = await pool.query(
       `SELECT COALESCE(sum(amount),0)::int AS b, COALESCE(sum(amount) FILTER (WHERE amount>0 AND source_type IN ('mission','achievement')),0)::int AS e FROM bc_ledger WHERE user_id=$1`,

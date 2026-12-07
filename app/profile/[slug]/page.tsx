@@ -51,6 +51,16 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
           </Card>
         </div>
       )}
+      {!p.hidden && p.loadout && (
+        <Card className="mt-4">
+          <h2 className="mb-3 font-heading text-lg font-semibold">Wyposażenie profilu</h2>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            {p.loadout.profileIcon && <span className="rounded-xl bg-secondary px-3 py-2">{p.loadout.profileIcon.emoji} {p.loadout.profileIcon.name}</span>}
+            {p.loadout.title && <span className="rounded-xl bg-secondary px-3 py-2">🏷️ {p.loadout.title.name}</span>}
+            {[...p.loadout.pins, ...p.loadout.sprays].map((item, i) => <span key={i} className="rounded-xl bg-secondary px-3 py-2">{item.emoji} {item.name}</span>)}
+          </div>
+        </Card>
+      )}
       {!p.isMe && (
         <p className="mt-4 text-sm"><Link href="/reports" className="font-semibold text-primary underline underline-offset-4">Zgłoś ten profil</Link></p>
       )}

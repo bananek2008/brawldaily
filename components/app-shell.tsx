@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Archive,
+  Backpack,
   CalendarDays,
   ChartColumn,
   Coins,
@@ -36,6 +37,7 @@ const MAIN: Item[] = [
   { href: '/achievements', pl: 'Osiągnięcia', en: 'Achievements', icon: Sparkles },
   { href: '/wallet', pl: 'BrawlCoins', en: 'BrawlCoins', icon: Coins },
   { href: '/market', pl: 'Market', en: 'Market', icon: ShoppingBag },
+  { href: '/inventory', pl: 'Ekwipunek', en: 'Inventory', icon: Backpack },
   { href: '/rankings', pl: 'Rankingi', en: 'Rankings', icon: Trophy },
   { href: '/friends', pl: 'Znajomi', en: 'Friends', icon: Users },
   { href: '/profile/me', pl: 'Profil', en: 'Profile', icon: User },
