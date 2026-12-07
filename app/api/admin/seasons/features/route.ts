@@ -14,7 +14,7 @@ export async function GET(){
  const [tasks,items,seasons]=await Promise.all([
   pool.query("SELECT * FROM season_tasks ORDER BY starts_at DESC,category,title"),
   pool.query("SELECT * FROM season_cosmetics ORDER BY created_at DESC"),
-  pool.query("SELECT id,season_number,name,subtitle,theme,accent,banner_url,starts_at,ends_at,published,premium_price FROM season_definitions ORDER BY starts_at DESC LIMIT 18")
+  pool.query("SELECT id,season_number,name,subtitle,theme,accent,banner_url,starts_at,ends_at,published,premium_price,level_count FROM season_definitions ORDER BY starts_at DESC LIMIT 18")
  ])
  return json({tasks:tasks.rows,cosmetics:items.rows,seasons:seasons.rows,sources,categories,cosmeticCategories:cosmetics,rarities})
 }
