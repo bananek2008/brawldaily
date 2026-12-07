@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   title: { default: 'BrawlDaily — codzienne misje i BrawlCoins', template: '%s · BrawlDaily' },
   description: 'Codzienne misje, osiągnięcia, rankingi i punkty BrawlCoins dla graczy Brawl Stars.',
   manifest: '/manifest.webmanifest',
-  icons: { icon: '/icon.svg' },
+  icons: { icon: '/api/site-assets/icon' },
 }
 
 export const viewport: Viewport = {
