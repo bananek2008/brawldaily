@@ -1,7 +1,8 @@
 import 'server-only'
 import { pool } from '@/lib/db'
 import { getUser } from './session'
-import { ensureMarketSchema } from './market'\nimport { ensureSeasonFeaturesSchema } from './seasons-features'
+import { ensureMarketSchema } from './market'
+import { ensureSeasonFeaturesSchema } from './seasons-features'
 
 export type PublicProfile = {
   username: string
