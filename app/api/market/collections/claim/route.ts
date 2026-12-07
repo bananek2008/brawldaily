@@ -31,6 +31,7 @@ export const POST = withUser(async (user, req) => {
       return json({ok:true,rewardBc:reward,balance:balance.rows[0].b})
     } catch(error) {
       await pool.query('DELETE FROM market_collection_claims WHERE user_id=$1 AND collection_id=$2',[user.id,collection.id])
+      if(collection.reward_item_id) await pool.query("DELETE FROM market_purchases WHERE user_id=$1 AND item_id=$2 AND grant_type='collection_reward'",[user.id,collection.reward_item_id])
       if(error instanceof EconomyError)return json({error:error.message},429)
       throw error
     }
