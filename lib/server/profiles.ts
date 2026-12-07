@@ -44,7 +44,8 @@ export async function loadProfile(slug: string): Promise<PublicProfile | null> {
   const base = { username: p.username, displayName: p.display_name, bio: p.bio, isMe, isFriend, memberSince: new Date(p.created_at).toISOString() }
   if (!can(p.vis_profile)) return { ...base, displayName: 'Profil prywatny', bio: '', hidden: true }
   const out: PublicProfile = { ...base }
-  await ensureMarketSchema()\n  await ensureSeasonFeaturesSchema()
+  await ensureMarketSchema()
+  await ensureSeasonFeaturesSchema()
   const equipped = await pool.query(
     `SELECT
       COALESCE((SELECT json_agg(json_build_object('name',i.name,'emoji',i.emoji,'image_url',i.image_url)) FROM unnest(l.pin_ids) x(id) JOIN market_items i ON i.id=x.id),'[]'::json) AS pins,
