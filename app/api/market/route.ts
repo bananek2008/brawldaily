@@ -11,7 +11,7 @@ export const GET = withUser(async (user) => {
       ORDER BY featured DESC,sort_order,name`),
     pool.query('SELECT item_id FROM market_purchases WHERE user_id=$1',[user.id]),
     pool.query('SELECT COALESCE(sum(amount),0)::int AS balance FROM bc_ledger WHERE user_id=$1',[user.id]),
-    pool.query('SELECT id,name,description,item_ids,reward_bc,emoji FROM market_collections WHERE active=true ORDER BY name'),
+    pool.query('SELECT c.id,c.name,c.description,c.item_ids,c.reward_bc,c.emoji,c.reward_item_id,i.name AS reward_item_name FROM market_collections c LEFT JOIN market_items i ON i.id=c.reward_item_id WHERE c.active=true ORDER BY c.name'),
     pool.query(`SELECT id,name,description,item_ids,price,emoji,ends_at FROM market_bundles
       WHERE active=true AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>now()) ORDER BY name`),
     getEquippedBonus(user.id,'daily'),getEquippedBonus(user.id,'weekly'),getEquippedBonus(user.id,'monthly'),getEquippedBonus(user.id,'event'),
@@ -23,7 +23,7 @@ export const GET = withUser(async (user) => {
     balance:balance.rows[0].balance,
     items:items.rows.map(item=>({...item,owned:ownedIds.has(item.id)})),
     ownedCount:owned.rows.length,
-    collections:collections.rows.map(x=>{const count=x.item_ids.filter((id:string)=>ownedIds.has(id)).length;return {...x,ownedCount:count,totalCount:x.item_ids.length,completion:Math.round(count/x.item_ids.length*100),claimed:claimedIds.has(x.id)}}),
+    collections:collections.rows.map(x=>{const count=x.item_ids.filter((id:string)=>ownedIds.has(id)).length;return {...x,ownedCount:count,totalCount:x.item_ids.length,completion:Math.round(count/x.item_ids.length*100),claimed:claimedIds.has(x.id),rewardItemId:x.reward_item_id,rewardItemName:x.reward_item_name}}),
     bundles:bundles.rows.map(x=>({...x,ownedCount:x.item_ids.filter((id:string)=>ownedIds.has(id)).length,totalCount:x.item_ids.length,available:x.item_ids.every((id:string)=>!ownedIds.has(id))})),
     bonuses:{daily,weekly,monthly,event,cap:{daily:20,weekly:20,monthly:20,event:15}},
   })
