@@ -44,6 +44,7 @@ import { SeasonThemeSync } from './season-theme-sync'
 import { SeasonEndRewards } from './season-end-rewards'
 import useSWR from 'swr'
 import { fetcher } from './use-api'
+import { TesterBanner } from './tester-banner'
 
 type Item = { href: string; pl: string; en: string; icon: LucideIcon }
 type NavOverride = { pl: string; en: string; icon: string }
@@ -146,6 +147,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
   const pathname = usePathname()
   const { settings } = useSettings()
+  const { data: me } = useSWR<any>('/api/me', fetcher)
   const { data: navData } = useSWR<{items:Array<{href:string;pl:string;en:string;icon:string}>}>('/api/nav-config', fetcher)
   const overrides = Object.fromEntries((navData?.items ?? []).map(item => [item.href, {pl:item.pl,en:item.en,icon:item.icon}]))
   const closeRef = useRef<HTMLButtonElement>(null)
