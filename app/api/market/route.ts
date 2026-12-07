@@ -9,7 +9,7 @@ export const GET = withUser(async (user) => {
       FROM market_items WHERE active=true AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>now())
       AND (offer_type<>'rotating' OR mod(extract(week from now())::int + (sort_order/10),2)=0)
       ORDER BY featured DESC,sort_order,name`),
-    pool.query('SELECT item_id FROM market_purchases WHERE user_id=$1',[user.id]),
+    pool.query(`SELECT p.item_id FROM market_purchases p JOIN market_items i ON i.id=p.item_id WHERE p.user_id=$1 AND i.category=ANY(ARRAY['pin','spray','profile_icon','title','profile_theme'])`,[user.id]),
     pool.query('SELECT COALESCE(sum(amount),0)::int AS balance FROM bc_ledger WHERE user_id=$1',[user.id]),
     pool.query('SELECT c.id,c.name,c.description,c.item_ids,c.reward_bc,c.emoji,c.reward_item_id,i.name AS reward_item_name FROM market_collections c LEFT JOIN market_items i ON i.id=c.reward_item_id WHERE c.active=true ORDER BY c.name'),
     pool.query(`SELECT id,name,description,item_ids,price,emoji,ends_at FROM market_bundles
