@@ -1,6 +1,6 @@
 import { pool } from '@/lib/db'
 import { body, json, withUser } from '@/lib/server/api'
-import { ensureMarketSchema, getEquippedBonus } from '@/lib/server/market'
+import { ensureMarketSchema, getEquippedBonus, getActiveBonusEvents } from '@/lib/server/market'
 
 type LoadoutInput = Record<string, unknown>
 const validIds=(v:unknown,max=5):v is string[]=>Array.isArray(v)&&v.length<=max&&v.every(x=>typeof x==='string'&&x.length<=100)&&new Set(v).size===v.length
@@ -18,18 +18,18 @@ const SLOTS = {
 
 export const GET=withUser(async user=>{
   await ensureMarketSchema()
-  const [items,loadout,daily,weekly,monthly,event]=await Promise.all([
+  const [items,loadout,daily,weekly,monthly,event,activeEvents]=await Promise.all([
     pool.query(`SELECT i.id,i.name,i.description,i.category,i.rarity,i.image_url,i.emoji,i.bonus_config,p.purchased_at
       FROM market_purchases p JOIN market_items i ON i.id=p.item_id WHERE p.user_id=$1 ORDER BY p.purchased_at DESC`,[user.id]),
     pool.query('SELECT * FROM market_loadouts WHERE user_id=$1',[user.id]),
-    getEquippedBonus(user.id,'daily'),getEquippedBonus(user.id,'weekly'),getEquippedBonus(user.id,'monthly'),getEquippedBonus(user.id,'event'),
+    getEquippedBonus(user.id,'daily'),getEquippedBonus(user.id,'weekly'),getEquippedBonus(user.id,'monthly'),getEquippedBonus(user.id,'event'),getActiveBonusEvents(),
   ])
   const l=loadout.rows[0]??{}
   return json({items:items.rows,equipped:{
     pinIds:l.pin_ids??[],sprayIds:l.spray_ids??[],badgeIds:l.badge_ids??[],collectibleIds:l.collectible_ids??[],
     profileIconId:l.profile_icon_id??null,titleId:l.title_id??null,profileFrameId:l.profile_frame_id??null,
     profileThemeId:l.profile_theme_id??null,effectId:l.effect_id??null,
-  },bonuses:{daily,weekly,monthly,event,cap:{daily:20,weekly:20,monthly:20,event:15}}})
+  },bonuses:{daily,weekly,monthly,event,cap:{daily:20,weekly:20,monthly:20,event:15}},activeEvents})
 })
 
 export const PATCH=withUser(async(user,req)=>{
