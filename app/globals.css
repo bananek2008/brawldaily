@@ -187,3 +187,7 @@ main > *:nth-child(4) { animation-delay: 125ms; }
   main, main > *, .rise { animation: none !important; }
   button:not(:disabled), [role='button'] { transition: none !important; }
 }
+
+.bd-hero { position: relative; isolation: isolate; }
+.bd-hero::before { content:''; position:absolute; z-index:-1; inset:0; background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb,var(--primary) 25%,transparent),transparent 58%), radial-gradient(circle at 8% 85%, color-mix(in srgb,var(--accent) 12%,transparent),transparent 28%); pointer-events:none; }
+.bd-hero > * { position: relative; }
