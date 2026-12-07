@@ -10,7 +10,7 @@ import { fetcher } from './use-api'
 type Category = 'all' | 'pin' | 'spray' | 'profile_icon' | 'title' | 'profile_frame' | 'badge' | 'profile_theme' | 'effect' | 'collectible'
 type Item = { id:string; name:string; description:string; category:Exclude<Category,'all'>; rarity:string; image_url:string|null; emoji:string; purchased_at:string; bonus_config:Record<string,number> }
 type Equipped = { pinIds:string[]; sprayIds:string[]; badgeIds:string[]; collectibleIds:string[]; profileIconId:string|null; titleId:string|null; profileFrameId:string|null; profileThemeId:string|null; effectId:string|null }
-type Data = { items:Item[]; equipped:Equipped; bonuses:{daily:number;weekly:number;monthly:number;event:number;cap:Record<string,number>} }
+type Data = { items:Item[]; equipped:Equipped; bonuses:{daily:number;weekly:number;monthly:number;event:number;cap:Record<string,number>}; activeEvents:{id:string;name:string;ends_at:string;bonus_config:Record<string,number>}[] }
 const cats:{id:Category;label:string}[]=[{id:'all',label:'Wszystko'},{id:'pin',label:'Piny'},{id:'spray',label:'Spraye'},{id:'profile_icon',label:'Ikony'},{id:'title',label:'Tytuły'},{id:'profile_frame',label:'Ramki'},{id:'badge',label:'Odznaki'},{id:'profile_theme',label:'Motywy'},{id:'effect',label:'Efekty'},{id:'collectible',label:'Kolekcjonerskie'}]
 const rarities=['common','rare','epic','mythic','legendary','limited']
 const rarityName:Record<string,string>={common:'Pospolity',rare:'Rzadki',epic:'Epicki',mythic:'Mityczny',legendary:'Legendarny',limited:'Limitowany'}
