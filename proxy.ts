@@ -19,6 +19,7 @@ export async function proxy(request: NextRequest) {
 
   const current = await auth.api.getSession({ headers: request.headers })
   if (!current?.user) {
+    if (!beforeLaunch) return NextResponse.next()
     if (path.startsWith('/api/')) return NextResponse.json({ error: 'prelaunch_login_required' }, { status: 401 })
     return NextResponse.redirect(new URL('/sign-in', request.url))
   }
