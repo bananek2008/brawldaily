@@ -18,6 +18,11 @@ export const POST = withUser(async (user, req) => {
     if(Number(owned.rows[0].c)!==collection.item_ids.length){await client.query('ROLLBACK');return json({error:'incomplete'},409)}
     const claimed=await client.query('INSERT INTO market_collection_claims(user_id,collection_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING 1',[user.id,collection.id])
     if(!claimed.rowCount){await client.query('ROLLBACK');return json({error:'already_claimed'},409)}
+    if(collection.reward_item_id){
+      await client.query(`INSERT INTO market_purchases(user_id,item_id,price_paid,grant_type)
+        SELECT $1,id,price,'collection_reward' FROM market_items WHERE id=$2
+        ON CONFLICT(user_id,item_id) DO NOTHING`,[user.id,collection.reward_item_id])
+    }
     await client.query('COMMIT')
     try {
       const reward=Number(collection.reward_bc)
