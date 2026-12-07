@@ -116,6 +116,9 @@
   --sidebar-accent-foreground: #0d1530;
 }
 
+html:not(.light) { --primary: var(--season-ui-accent, #7c8cff); --ring: var(--season-ui-accent, #7c8cff); --sidebar-primary: var(--season-ui-accent, #7c8cff); }
+html.light { --primary: var(--season-ui-accent, #3d4fe0); --ring: var(--season-ui-accent, #3d4fe0); --sidebar-primary: var(--season-ui-accent, #3d4fe0); }
+
 html[data-contrast='high'] {
   --border: rgb(255 255 255 / 55%);
   --muted-foreground: #dbe3ff;

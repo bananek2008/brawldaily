@@ -4,6 +4,7 @@ import { ensureMarketSchema, getEquippedBonus, getActiveBonusEvents } from '@/li
 
 export const GET = withUser(async (user) => {
   await ensureMarketSchema()
+  await pool.query("INSERT INTO activity(user_id,kind,day) VALUES($1,'market_visit',(now() AT TIME ZONE 'Europe/Warsaw')::date) ON CONFLICT DO NOTHING",[user.id])
   const [items, owned, balance, collections, bundles, daily, weekly, monthly, event, activeEvents] = await Promise.all([
     pool.query(`SELECT id,name,description,category,rarity,price,image_url,emoji,bonus_config,offer_type,starts_at,ends_at,featured
       FROM market_items WHERE active=true AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>now())

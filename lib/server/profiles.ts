@@ -2,6 +2,7 @@ import 'server-only'
 import { pool } from '@/lib/db'
 import { getUser } from './session'
 import { ensureMarketSchema } from './market'
+import { ensureSeasonFeaturesSchema } from './seasons-features'
 
 export type PublicProfile = {
   username: string
@@ -13,7 +14,7 @@ export type PublicProfile = {
   stats?: { name: string; tag: string; trophies: number | null; expLevel: number | null; clubName: string | null; status: string }
   achievements?: { count: number }
   earned?: number
-  loadout?: { pins: { name: string; emoji: string; image_url:string|null }[]; sprays: { name: string; emoji: string; image_url:string|null }[]; profileIcon: { name: string; emoji: string; image_url:string|null } | null; title: { name: string; emoji: string; image_url:string|null } | null; theme:{name:string;emoji:string;image_url:string|null}|null }
+  loadout?: { pins: { name: string; emoji: string; image_url:string|null }[]; sprays: { name: string; emoji: string; image_url:string|null }[]; profileIcon: { name: string; emoji: string; image_url:string|null } | null; title: { name: string; emoji: string; image_url:string|null } | null; theme:{name:string;emoji:string;image_url:string|null}|null; seasonCosmetics:{slot:string;name:string;description:string;category:string;rarity:string;image_url:string|null}[] }
   memberSince: string
   hidden?: boolean
 }
@@ -44,6 +45,7 @@ export async function loadProfile(slug: string): Promise<PublicProfile | null> {
   if (!can(p.vis_profile)) return { ...base, displayName: 'Profil prywatny', bio: '', hidden: true }
   const out: PublicProfile = { ...base }
   await ensureMarketSchema()
+  await ensureSeasonFeaturesSchema()
   const equipped = await pool.query(
     `SELECT
       COALESCE((SELECT json_agg(json_build_object('name',i.name,'emoji',i.emoji,'image_url',i.image_url)) FROM unnest(l.pin_ids) x(id) JOIN market_items i ON i.id=x.id),'[]'::json) AS pins,
@@ -53,7 +55,8 @@ export async function loadProfile(slug: string): Promise<PublicProfile | null> {
       (SELECT json_build_object('name',i.name,'emoji',i.emoji,'image_url',i.image_url) FROM market_items i WHERE i.id=l.profile_theme_id AND i.category='profile_theme') AS theme
       FROM market_loadouts l WHERE l.user_id=$1`, [p.user_id],
   )
-  if (equipped.rows[0]) out.loadout = { pins: equipped.rows[0].pins, sprays: equipped.rows[0].sprays, profileIcon: equipped.rows[0].profile_icon, title: equipped.rows[0].title, theme:equipped.rows[0].theme }
+  const seasonCosmetics=await pool.query(`SELECT l.slot,c.name,c.description,c.category,c.rarity,c.image_url FROM season_cosmetic_loadouts l JOIN season_cosmetics c ON c.id=l.cosmetic_id JOIN season_entitlements e ON e.cosmetic_id=c.id AND e.user_id=l.user_id WHERE l.user_id=$1 ORDER BY l.slot`,[p.user_id])
+  if (equipped.rows[0]||seasonCosmetics.rowCount) out.loadout = { pins: equipped.rows[0]?.pins??[], sprays: equipped.rows[0]?.sprays??[], profileIcon: equipped.rows[0]?.profile_icon??null, title: equipped.rows[0]?.title??null, theme:equipped.rows[0]?.theme??null, seasonCosmetics:seasonCosmetics.rows }
   if (can(p.vis_bc)) {
     const r = await pool.query(
       `SELECT COALESCE(sum(amount),0)::int AS b, COALESCE(sum(amount) FILTER (WHERE amount>0 AND source_type IN ('mission','achievement')),0)::int AS e FROM bc_ledger WHERE user_id=$1`,

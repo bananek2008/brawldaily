@@ -2,8 +2,10 @@
 import useSWR from 'swr'
 import { useState } from 'react'
 import { fetcher, send } from '@/components/use-api'
+import Link from 'next/link'
+import { SeasonsTasks } from '@/components/seasons-tasks'
 
-type Reward={type:string;name:string;amount?:number;rarity?:string}
+type Reward={type:string;name:string;amount?:number;rarity?:string;image_url?:string|null;description?:string}
 type Level={level:number;xp_required:number;free_reward:Reward;premium_reward:Reward;freeClaimed:boolean;premiumClaimed:boolean}
 function dateLabel(value:string){return new Intl.DateTimeFormat('pl-PL',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Warsaw'}).format(new Date(value))}
 function countdown(end:string){const d=new Date(end).getTime()-Date.now();if(d<=0)return 'Sezon zakończony';const days=Math.floor(d/86400000),h=Math.floor(d%86400000/3600000),m=Math.floor(d%3600000/60000);return `${days} d ${h} godz. ${m} min`}
@@ -21,7 +23,7 @@ export function SeasonsView(){
  if(!s)return <section className="rounded-3xl border border-border bg-card p-8"><h1 className="font-heading text-3xl font-bold">BrawlDaily Seasons</h1><p className="mt-2 text-muted-foreground">Obecnie nie ma opublikowanego sezonu.</p></section>
  const claimedXp=Number(s.xp),level=Number(s.level),premium=!!s.premium
  return <div className="flex flex-col gap-5">
-  <section className="relative overflow-hidden rounded-[2rem] border border-violet-400/30 bg-gradient-to-br from-[#101b36] via-[#30205b] to-[#071b35] p-5 sm:p-8">
+  <section className="relative overflow-hidden rounded-[2rem] border border-violet-400/30 bg-gradient-to-br from-[#101b36] via-[#30205b] to-[#071b35] p-5 sm:p-8" style={s.season.banner_url?{backgroundImage:'linear-gradient(120deg,rgba(8,13,31,.94),rgba(22,16,55,.72)),url('+JSON.stringify(s.season.banner_url)+')',backgroundSize:'cover',backgroundPosition:'center'}:undefined}>
    <div className="absolute -right-12 -top-20 size-64 rounded-full bg-fuchsia-500/20 blur-3xl"/>
    <div className="relative">
     <p className="text-xs font-black uppercase tracking-[.25em] text-violet-200">BRAWLDAILY SEASONS · SEZON {s.season.season_number}</p>
@@ -48,16 +50,18 @@ export function SeasonsView(){
      <div className="z-10 flex items-start justify-center pt-4 sm:col-start-2"><span className={`flex size-11 items-center justify-center rounded-2xl border-2 text-sm font-black shadow-lg ${active?'border-amber-300 bg-amber-300 text-slate-950':unlocked?'border-emerald-400 bg-emerald-500 text-white':'border-border bg-card text-muted-foreground'}`}>{l.level}</span></div>
      <div className="col-start-2 grid gap-2 sm:col-start-1 sm:row-start-1 sm:grid-cols-2 sm:gap-3 sm:contents">
       <div className={`rounded-2xl border p-3 ${unlocked?'border-emerald-400/40 bg-emerald-500/5':'border-border bg-card'} sm:col-start-1 sm:row-start-1`}>
-       <p className="text-[10px] font-black uppercase tracking-widest text-emerald-300">Bezpłatna</p><p className="mt-1 text-sm font-bold">{l.free_reward.name}</p><p className="mt-1 text-xs text-muted-foreground">{l.free_reward.type==='brawlcoins'? `+ ${l.free_reward.amount} BC`:l.free_reward.type}</p>
+       <p className="text-[10px] font-black uppercase tracking-widest text-emerald-300">Bezpłatna</p><div className="mt-2 flex items-center gap-2"><div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-secondary">{l.free_reward.image_url?<img src={l.free_reward.image_url} alt="" className="size-full object-contain"/>:<span className="text-[9px] font-black uppercase">{l.free_reward.type}</span>}</div><p className="text-sm font-bold">{l.free_reward.name}</p></div><p className="mt-1 text-xs text-muted-foreground">{l.free_reward.type==='brawlcoins'? `+ ${l.free_reward.amount} BC`:l.free_reward.type}</p>
        <button disabled={!unlocked||l.freeClaimed||busy} onClick={()=>void action('/api/seasons/rewards/claim',{level:l.level,track:'free'})} className="mt-2 min-h-10 w-full rounded-xl bg-secondary px-3 text-xs font-bold disabled:opacity-40">{l.freeClaimed?'Odebrano':unlocked?'Odbierz':'Zablokowana'}</button>
       </div>
       <div className={`rounded-2xl border p-3 ${unlocked&&premium?'border-amber-300/50 bg-amber-400/5':'border-violet-400/20 bg-card'} sm:col-start-3 sm:row-start-1`}>
-       <p className="text-[10px] font-black uppercase tracking-widest text-amber-300">Premium</p><p className="mt-1 text-sm font-bold">{l.premium_reward.name}</p><p className="mt-1 text-xs text-muted-foreground">{l.premium_reward.type==='brawlcoins'? `+ ${l.premium_reward.amount} BC`:l.premium_reward.type}</p>
+       <p className="text-[10px] font-black uppercase tracking-widest text-amber-300">Premium</p><div className="mt-2 flex items-center gap-2"><div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-secondary">{l.premium_reward.image_url?<img src={l.premium_reward.image_url} alt="" className="size-full object-contain"/>:<span className="text-[9px] font-black uppercase">{l.premium_reward.type}</span>}</div><p className="text-sm font-bold">{l.premium_reward.name}</p></div><p className="mt-1 text-xs text-muted-foreground">{l.premium_reward.type==='brawlcoins'? `+ ${l.premium_reward.amount} BC`:l.premium_reward.type}</p>
        <button disabled={!unlocked||!premium||l.premiumClaimed||busy} onClick={()=>void action('/api/seasons/rewards/claim',{level:l.level,track:'premium'})} className="mt-2 min-h-10 w-full rounded-xl bg-secondary px-3 text-xs font-bold disabled:opacity-40">{l.premiumClaimed?'Odebrano':!premium?'Wymaga Premium':unlocked?'Odbierz':'Zablokowana'}</button>
       </div>
      </div>
     </article>
    })}
   </div>
+  <div className="flex justify-end"><Link href="/seasons/collection" className="min-h-11 rounded-xl border border-violet-400/30 bg-violet-500/10 px-4 py-3 text-sm font-bold text-violet-200">Otwórz kolekcję kosmetyków →</Link></div>
+  <SeasonsTasks/>
  </div>
 }
