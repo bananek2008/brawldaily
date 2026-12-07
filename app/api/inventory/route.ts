@@ -3,7 +3,7 @@ import { body, json, withUser } from '@/lib/server/api'
 import { ensureMarketSchema } from '@/lib/server/market'
 
 type LoadoutInput = { pinIds?: unknown; sprayIds?: unknown; profileIconId?: unknown; titleId?: unknown }
-const validIds = (v: unknown) => Array.isArray(v) && v.length <= 3 && v.every((x) => typeof x === 'string' && x.length <= 100) && new Set(v).size === v.length
+const validIds = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 3 && v.every((x) => typeof x === 'string' && x.length <= 100) && new Set(v).size === v.length
 
 export const GET = withUser(async (user) => {
   await ensureMarketSchema()
@@ -20,21 +20,21 @@ export const GET = withUser(async (user) => {
 export const PATCH = withUser(async (user, req) => {
   await ensureMarketSchema()
   const input = await body<LoadoutInput>(req)
-  const pinIds = input.pinIds === undefined ? null : input.pinIds
-  const sprayIds = input.sprayIds === undefined ? null : input.sprayIds
-  const iconId = input.profileIconId === undefined ? null : input.profileIconId
-  const titleId = input.titleId === undefined ? null : input.titleId
-  if (pinIds !== null && !validIds(pinIds)) return json({ error: 'invalid_pins' }, 400)
-  if (sprayIds !== null && !validIds(sprayIds)) return json({ error: 'invalid_sprays' }, 400)
-  if (iconId !== null && iconId !== '' && typeof iconId !== 'string') return json({ error: 'invalid_icon' }, 400)
-  if (titleId !== null && titleId !== '' && typeof titleId !== 'string') return json({ error: 'invalid_title' }, 400)
+  const hasPins = Object.prototype.hasOwnProperty.call(input, 'pinIds')
+  const hasSprays = Object.prototype.hasOwnProperty.call(input, 'sprayIds')
+  const hasIcon = Object.prototype.hasOwnProperty.call(input, 'profileIconId')
+  const hasTitle = Object.prototype.hasOwnProperty.call(input, 'titleId')
+  if (hasPins && !validIds(input.pinIds)) return json({ error: 'invalid_pins' }, 400)
+  if (hasSprays && !validIds(input.sprayIds)) return json({ error: 'invalid_sprays' }, 400)
+  if (hasIcon && input.profileIconId !== null && input.profileIconId !== '' && (typeof input.profileIconId !== 'string' || input.profileIconId.length > 100)) return json({ error: 'invalid_icon' }, 400)
+  if (hasTitle && input.titleId !== null && input.titleId !== '' && (typeof input.titleId !== 'string' || input.titleId.length > 100)) return json({ error: 'invalid_title' }, 400)
 
   const current = await pool.query('SELECT pin_ids,spray_ids,profile_icon_id,title_id FROM market_loadouts WHERE user_id=$1', [user.id])
   const old = current.rows[0] ?? { pin_ids: [], spray_ids: [], profile_icon_id: null, title_id: null }
-  const nextPins = pinIds ?? old.pin_ids ?? []
-  const nextSprays = sprayIds ?? old.spray_ids ?? []
-  const nextIcon = iconId === null ? old.profile_icon_id : (iconId || null)
-  const nextTitle = titleId === null ? old.title_id : (titleId || null)
+  const nextPins: string[] = hasPins ? input.pinIds as string[] : old.pin_ids ?? []
+  const nextSprays: string[] = hasSprays ? input.sprayIds as string[] : old.spray_ids ?? []
+  const nextIcon: string | null = hasIcon ? (input.profileIconId as string | null) || null : old.profile_icon_id
+  const nextTitle: string | null = hasTitle ? (input.titleId as string | null) || null : old.title_id
   const ids = [...nextPins, ...nextSprays, ...(nextIcon ? [nextIcon] : []), ...(nextTitle ? [nextTitle] : [])]
   if (ids.length) {
     const owned = await pool.query('SELECT i.id,i.category FROM market_purchases p JOIN market_items i ON i.id=p.item_id WHERE p.user_id=$1 AND i.id=ANY($2::text[])', [user.id, ids])
