@@ -17,5 +17,10 @@ export function withUser<A extends unknown[]>(fn: (user: SessionUser, req: Reque
 }
 
 export async function body<T = Record<string, unknown>>(req: Request): Promise<T> {
+  const user = await getUser()
+  if (user && !isPrelaunch()) {
+    const tester = await isTesterUser(user.id)
+    if (tester.tester) throw new Error('tester_read_only')
+  }
   return (await req.json().catch(() => ({}))) as T
 }
