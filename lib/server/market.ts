@@ -72,6 +72,7 @@ export function ensureMarketSchema() {
       ALTER TABLE market_loadouts ADD COLUMN IF NOT EXISTS profile_theme_id text REFERENCES market_items(id) ON DELETE SET NULL;
       ALTER TABLE market_loadouts ADD COLUMN IF NOT EXISTS effect_id text REFERENCES market_items(id) ON DELETE SET NULL;
       ALTER TABLE market_loadouts ADD COLUMN IF NOT EXISTS collectible_ids text[] NOT NULL DEFAULT '{}';
+      UPDATE market_loadouts SET badge_ids='{}',collectible_ids='{}',profile_frame_id=NULL,effect_id=NULL;
       CREATE TABLE IF NOT EXISTS market_collections (
         id text PRIMARY KEY, name text NOT NULL, description text NOT NULL DEFAULT '',
         item_ids text[] NOT NULL, reward_bc integer NOT NULL DEFAULT 0 CHECK(reward_bc>=0),
