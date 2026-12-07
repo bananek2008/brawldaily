@@ -1,13 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import useSWR from 'swr'
 import { Coins, PackageCheck, ShoppingBag, Sparkles } from 'lucide-react'
 import { AuthGate } from './auth-gate'
 import { Card } from './ui-bits'
 import { fetcher } from './use-api'
 
-type Category = 'all' | 'pin' | 'spray' | 'profile_icon' | 'title' | 'profile_frame' | 'badge' | 'profile_theme' | 'effect' | 'collectible'
+type Category = 'all' | 'pin' | 'spray' | 'profile_icon' | 'title' | 'profile_theme'
 type Rarity = 'common' | 'rare' | 'epic' | 'mythic' | 'legendary' | 'limited'
 type Item = {
   id: string
@@ -32,11 +32,7 @@ const CATEGORIES: { id: Category; label: string }[] = [
   { id: 'spray', label: 'Spraye' },
   { id: 'profile_icon', label: 'Ikony profilu' },
   { id: 'title', label: 'Tytuły' },
-  { id: 'profile_frame', label: 'Ramki' },
-  { id: 'badge', label: 'Odznaki' },
   { id: 'profile_theme', label: 'Motywy' },
-  { id: 'effect', label: 'Efekty' },
-  { id: 'collectible', label: 'Kolekcjonerskie' },
 ]
 const RARITY: Record<Rarity, { label: string; color: string }> = {
   common: { label: 'Pospolity', color: '#a1a1aa' },
@@ -50,7 +46,7 @@ const CATEGORY_LABEL: Record<Exclude<Category, 'all'>, string> = {
   pin: 'Pin',
   spray: 'Spray',
   profile_icon: 'Ikona profilu',
-  title: 'Tytuł', profile_frame:'Ramka profilu', badge:'Odznaka', profile_theme:'Motyw profilu', effect:'Efekt', collectible:'Kolekcjonerski',
+  title: 'Tytuł', profile_theme:'Tło profilu',
 }
 const ERROR_LABEL: Record<string, string> = {
   insufficient_funds: 'Masz za mało BrawlCoins na ten zakup.',
@@ -74,6 +70,7 @@ function OfferCountdown({endsAt,weekly=false}:{endsAt:string|null;weekly?:boolea
 function MarketInner() {
   const { data, error, mutate } = useSWR<MarketData>('/api/market', fetcher)
   const [category, setCategory] = useState<Category>('all')
+  const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<Item | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ text: string; good: boolean } | null>(null)
@@ -129,7 +126,7 @@ function MarketInner() {
   if (error) return <p role="alert" className="text-sm text-destructive">Nie udało się wczytać sklepu.</p>
   if (!data) return <p role="status" className="text-sm text-muted-foreground">Ładowanie sklepu…</p>
 
-  const shown = data.items.filter((item) => category === 'all' || item.category === category)
+  const shown = useMemo(() => data.items.filter((item) => (category === 'all' || item.category === category) && (`${item.name} ${item.description}`.toLowerCase().includes(search.toLowerCase()))), [data.items, category, search])
   const chip = (active: boolean) =>
     `min-h-11 shrink-0 rounded-full border px-4 text-sm font-semibold transition-colors ${active ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-secondary'}`
 
@@ -150,6 +147,7 @@ function MarketInner() {
         </Card>
       </div>
 
+      <label className="relative block"><span className="sr-only">Szukaj w Market</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Szukaj przedmiotów…" className="min-h-12 w-full rounded-2xl border border-border bg-card px-4 text-sm outline-none focus:border-primary" /></label>
       <div role="tablist" aria-label="Kategorie sklepu" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {CATEGORIES.map((item) => (
           <button key={item.id} type="button" role="tab" aria-selected={category === item.id} className={chip(category === item.id)} onClick={() => setCategory(item.id)}>
@@ -176,9 +174,9 @@ function MarketInner() {
             return (
               <li key={item.id} className="rise">
                 <article className="flex h-full flex-col overflow-hidden rounded-3xl border border-border bg-card">
-                  <div className="relative flex min-h-40 items-center justify-center overflow-hidden bg-gradient-to-br from-secondary via-card to-secondary p-5">
+                  <div className={`relative flex min-h-40 items-center justify-center overflow-hidden bg-gradient-to-br from-secondary via-card to-secondary p-5 ${item.category==='profile_theme'?'p-2':''}`}>
                     {item.image_url ? (
-                      <img src={item.image_url} alt={item.name} loading="lazy" className="max-h-32 max-w-full object-contain drop-shadow-xl" />
+                      <img src={item.image_url} alt={item.name} loading="lazy" className={item.category==='profile_theme'?'h-32 w-full rounded-xl object-cover':'max-h-32 max-w-full object-contain drop-shadow-xl'} />
                     ) : (
                       <span aria-hidden className="text-7xl drop-shadow-xl">{item.emoji}</span>
                     )}
