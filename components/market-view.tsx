@@ -24,7 +24,7 @@ type Item = {
   ends_at: string | null
   featured: boolean
 }
-type MarketData = { balance:number; items:Item[]; ownedCount:number; bonuses:{daily:number;weekly:number;monthly:number;event:number;cap:Record<string,number>}; collections:{id:string;name:string;description:string;emoji:string;reward_bc:number;rewardItemName:string|null;ownedCount:number;totalCount:number;completion:number;claimed:boolean}[]; bundles:{id:string;name:string;description:string;emoji:string;price:number;ends_at:string|null;ownedCount:number;totalCount:number;available:boolean}[] }
+type MarketData = { balance:number; items:Item[]; ownedCount:number; bonuses:{daily:number;weekly:number;monthly:number;event:number;cap:Record<string,number>}; activeEvents:{id:string;name:string;ends_at:string;bonus_config:Record<string,number>}[]; collections:{id:string;name:string;description:string;emoji:string;reward_bc:number;rewardItemName:string|null;ownedCount:number;totalCount:number;completion:number;claimed:boolean}[]; bundles:{id:string;name:string;description:string;emoji:string;price:number;ends_at:string|null;ownedCount:number;totalCount:number;available:boolean}[] }
 
 const CATEGORIES: { id: Category; label: string }[] = [
   { id: 'all', label: 'Wszystkie' },
@@ -201,6 +201,8 @@ function MarketInner() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {([['daily','Misje dzienne'],['weekly','Misje tygodniowe'],['monthly','Misje miesięczne'],['event','Wydarzenia']] as const).map(([key,label])=><div key={key} className="rounded-2xl bg-secondary p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="font-heading text-2xl font-bold text-primary">+{data.bonuses[key]}%</p><p className="text-[11px] text-muted-foreground">Limit +{data.bonuses.cap[key]}%</p></div>)}
         </div>
+        {data.activeEvents.map(e=><p key={e.id} className="mt-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-xs"><strong>{e.name}</strong> — czasowy bonus +{e.bonus_config.event??0}% do {new Date(e.ends_at).toLocaleString('pl-PL')}</p>)}
+        <p className="mt-2 text-xs text-muted-foreground">Bonusy z wyposażenia są stałe, dopóki przedmiot pozostaje założony. Bonus wydarzenia wygasa automatycznie.</p>
       </section>
       <section className="flex flex-col gap-3">
         <h2 className="font-heading text-xl font-bold">Nowości i oferty limitowane</h2>
