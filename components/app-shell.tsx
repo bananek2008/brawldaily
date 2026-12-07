@@ -45,6 +45,7 @@ import { SeasonEndRewards } from './season-end-rewards'
 import useSWR from 'swr'
 import { fetcher } from './use-api'
 import { TesterBanner } from './tester-banner'
+import { AccountSwitcher } from './account-switcher'
 
 type Item = { href: string; pl: string; en: string; icon: LucideIcon }
 type NavOverride = { pl: string; en: string; icon: string }
@@ -201,6 +202,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <header className="bd-app-header sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-border bg-background/85 px-4 backdrop-blur">
         <LogoButton />
+        <div className="flex items-center gap-2">
+        <AccountSwitcher />
         <button
           ref={triggerRef}
           type="button"
@@ -211,6 +214,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <Menu className="size-6" aria-hidden />
         </button>
+        </div>
       </header>
 
       {open && (
@@ -231,6 +235,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-2xl flex-col px-4 py-4 sm:px-5">
         <main id="content" className="flex-1">
           {me?.isTester && pathname === '/' && <div className="mb-5"><TesterBanner /></div>}
+          {me?.isTester && Date.now() >= new Date('2027-01-01T00:00:00+01:00').getTime() && <div className="mb-5 rounded-2xl border border-accent/50 bg-accent/10 p-3 text-sm font-bold">Konto testowe — tryb archiwalny. Możesz przeglądać zapisane dane, ale funkcje rozgrywki są wyłączone.</div>}
+          {me?.mustChangePassword && pathname !== '/settings' && <section className="bd-card mx-auto mt-10 max-w-lg rounded-3xl border p-6 text-center"><h1 className="font-heading text-2xl font-black">Zmień hasło tymczasowe</h1><p className="mt-2 text-sm text-muted-foreground">Zanim zaczniesz korzystać z konta testowego, ustaw własne hasło w ustawieniach.</p><Link href="/settings" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-primary px-5 font-bold text-primary-foreground">Przejdź do ustawień</Link></section>}
           {Date.now() < new Date('2027-01-01T00:00:00+01:00').getTime() && !me?.authenticated && pathname !== '/sign-in' && pathname !== '/admin/login' ? (
             <section className="bd-card mx-auto mt-10 max-w-lg rounded-3xl border p-6 text-center">
               <h1 className="font-heading text-2xl font-black">Dostęp przed premierą</h1>
