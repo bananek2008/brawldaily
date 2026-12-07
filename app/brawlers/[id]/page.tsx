@@ -34,7 +34,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         const key = `${type}:${b.id}:${item.id}`
         return <li key={item.id} className="flex items-center gap-3 rounded-2xl border border-border bg-secondary/60 p-3">
           {artwork(key, fallback, item.name, 'size-14')}
-          <span className="min-w-0"><span className="block text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{title.slice(0,-1)}</span><strong className="block text-sm leading-snug">{item.name}</strong></span>
+          <span className="min-w-0"><span className="block text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{type==='gadget'?'Gadżet':type==='gear'?'Wyposażenie':'Gwiezdna moc'}</span><strong className="block text-sm leading-snug">{item.name}</strong></span>
         </li>
       })}</ul> : <p className="rounded-2xl bg-secondary/50 p-4 text-sm text-muted-foreground">{description}</p>}
     </Card>
