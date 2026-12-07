@@ -36,7 +36,7 @@ export function AdminPanel() {
   if (error || !data) return <p role="status" className="text-sm text-muted-foreground">Ładowanie panelu…</p>
 
   const c = data.counts
-  const tabs = [['overview','Przegląd'],['seasons','Karnet'],['missions','Misje'],['currencies','Waluty'],['branding','Wygląd'],['brawlers','Zadymiarze'],['navigation','Menu'],['economy','Ekonomia BC'],['reports','Zgłoszenia'],['audit','Dziennik'],['market','Market panel']]
+  const tabs = [['overview','Przegląd'],['seasons','Karnet'],['missions','Misje'],['currencies','Waluty'],['branding','Wygląd i grafiki'],['brawlers','Zadymiarze'],['navigation','Menu'],['economy','Ekonomia BC'],['reports','Zgłoszenia'],['audit','Dziennik'],['market','Market panel']]
   return (
     <div className="flex flex-col gap-4">
       <nav aria-label="Sekcje panelu administratora" className="flex gap-2 overflow-x-auto pb-1">{tabs.map(([id,label])=><button key={id} type="button" role="tab" aria-selected={tab===id} onClick={()=>setTab(id)} className={`min-h-11 shrink-0 rounded-xl border px-4 text-sm font-semibold ${tab===id?'border-primary bg-primary text-primary-foreground':'border-border bg-card'}`}>{label}</button>)}</nav>
