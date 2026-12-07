@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 import { Coins, PackageCheck, ShoppingBag, Sparkles } from 'lucide-react'
 import { AuthGate } from './auth-gate'
@@ -58,6 +58,17 @@ const ERROR_LABEL: Record<string, string> = {
   not_found: 'Ten przedmiot nie jest już dostępny.',
   server: 'Nie udało się zrealizować zakupu. Spróbuj ponownie.',
   bundle_contains_owned: 'Masz już co najmniej jeden przedmiot z tego zestawu.',
+}
+
+
+function OfferCountdown({endsAt,weekly=false}:{endsAt:string|null;weekly?:boolean}){
+  const [now,setNow]=useState(0)
+  useEffect(()=>{const tick=()=>setNow(Date.now());tick();const timer=setInterval(tick,60_000);return()=>clearInterval(timer)},[])
+  let end=endsAt?new Date(endsAt).getTime():0
+  if(weekly&&now){const next=new Date(now);const days=(8-next.getDay())%7||7;next.setDate(next.getDate()+days);next.setHours(0,0,0,0);end=next.getTime()}
+  if(!now||!end)return <span>—</span>
+  const left=Math.max(0,end-now),days=Math.floor(left/86_400_000),hours=Math.floor((left%86_400_000)/3_600_000),minutes=Math.floor((left%3_600_000)/60_000)
+  return <span>{days>0?days+'d ':''}{hours}h {minutes}m</span>
 }
 
 function MarketInner() {
@@ -206,7 +217,7 @@ function MarketInner() {
       </section>
       <section className="flex flex-col gap-3">
         <h2 className="font-heading text-xl font-bold">Nowości i oferty limitowane</h2>
-        <div className="grid gap-3 sm:grid-cols-2">{data.items.filter(i=>i.featured||i.offer_type!=='standard').slice(0,4).map(i=><div key={i.id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3"><span className="text-3xl">{i.emoji}</span><div className="min-w-0 flex-1"><p className="font-semibold">{i.name}</p><p className="text-xs text-muted-foreground">{i.offer_type==='rotating'?'Rotacja tygodniowa':i.offer_type==='limited'?'Oferta limitowana':i.offer_type==='seasonal'?'Sezonowy':i.offer_type==='new'?'Nowość':'Polecane'}{i.ends_at?' · do '+new Date(i.ends_at).toLocaleDateString('pl-PL'):''}</p></div><span className="text-sm font-bold text-accent">{i.price} BC</span></div>)}</div>
+        <div className="grid gap-3 sm:grid-cols-2">{data.items.filter(i=>i.featured||i.offer_type!=='standard').slice(0,4).map(i=><div key={i.id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3"><span className="text-3xl">{i.emoji}</span><div className="min-w-0 flex-1"><p className="font-semibold">{i.name}</p><p className="text-xs text-muted-foreground">{i.offer_type==='rotating'?'Rotacja tygodniowa':i.offer_type==='limited'?'Oferta limitowana':i.offer_type==='seasonal'?'Sezonowy':i.offer_type==='new'?'Nowość':'Polecane'}{(i.ends_at||i.offer_type==='rotating')?' · pozostało ':''}{(i.ends_at||i.offer_type==='rotating')&&<OfferCountdown endsAt={i.ends_at} weekly={i.offer_type==='rotating'}/ >}</p></div><span className="text-sm font-bold text-accent">{i.price} BC</span></div>)}</div>
       </section>
       {data.bundles.length>0&&<section className="flex flex-col gap-3"><h2 className="font-heading text-xl font-bold">Zestawy</h2><div className="grid gap-3 sm:grid-cols-2">{data.bundles.map(b=><Card key={b.id} className="flex items-center gap-3"><span className="text-4xl">{b.emoji}</span><div className="min-w-0 flex-1"><h3 className="font-semibold">{b.name}</h3><p className="text-xs text-muted-foreground">{b.description} · {b.totalCount} przedmioty</p><p className="font-bold text-accent">{b.price} BC</p></div><button disabled={busy||!b.available||data.balance<b.price} onClick={()=>buyBundle(b.id)} className="min-h-10 rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground disabled:opacity-40">{!b.available?'Część posiadana':data.balance<b.price?'Brak BC':'Kup zestaw'}</button></Card>)}</div></section>}
       {data.collections.length>0&&<section className="flex flex-col gap-3"><h2 className="font-heading text-xl font-bold">Kolekcje</h2><div className="grid gap-3 sm:grid-cols-2">{data.collections.map(col=><Card key={col.id}><div className="flex items-center gap-3"><span className="text-3xl">{col.emoji}</span><div className="min-w-0 flex-1"><h3 className="font-heading font-bold">{col.name}</h3><p className="text-xs text-muted-foreground">{col.description}</p></div><b>{col.completion}%</b></div><div className="mt-3 h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary" style={{width:col.completion+'%'}}/></div><div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>{col.ownedCount}/{col.totalCount} elementów</span><span>Nagroda: {col.reward_bc} BC{col.rewardItemName?' + '+col.rewardItemName:''}</span></div><button disabled={busy||col.claimed||col.completion<100} onClick={()=>claimCollection(col.id)} className="mt-3 min-h-10 w-full rounded-xl bg-secondary px-3 text-sm font-bold disabled:opacity-40">{col.claimed?'Nagroda odebrana':col.completion===100?'Odbierz nagrodę':'Zbieraj dalej'}</button></Card>)}</div></section>}
