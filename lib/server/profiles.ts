@@ -1,6 +1,6 @@
 import 'server-only'
 import { pool } from '@/lib/db'
-import { getUser } from './session'
+import { getUser, ensureTesterSchema, isTesterUser } from './session'
 import { ensureMarketSchema } from './market'
 import { ensureSeasonFeaturesSchema } from './seasons-features'
 
@@ -30,6 +30,9 @@ export async function loadProfile(slug: string): Promise<PublicProfile | null> {
   const p = lookup.rows[0]
   if (!p) return null
   const isMe = viewer?.id === p.user_id
+  await ensureTesterSchema()
+  const tester = await isTesterUser(p.user_id)
+  if (tester.tester && !isMe) return null
   let isFriend = false
   if (viewer && !isMe) {
     const f = await pool.query(
