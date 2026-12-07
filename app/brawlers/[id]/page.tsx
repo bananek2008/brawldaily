@@ -11,10 +11,12 @@ type Ability = { id: number; name: string }
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const [list, assets] = await Promise.all([getBrawlers(), getBrawlerAssetMap()])
+  const list = await getBrawlers()
   if (!list) return <ApiDown what="danych zadymiarza" />
   const b = list.find((x) => String(x.id) === id)
   if (!b) notFound()
+  const assetKeys = [`brawler:${b.id}`, `hypercharge:${b.id}`, ...b.gadgets.map((x) => `gadget:${b.id}:${x.id}`), ...(b.gears ?? []).map((x) => `gear:${b.id}:${x.id}`), ...b.starPowers.map((x) => `star_power:${b.id}:${x.id}`)]
+  const assets = await getBrawlerAssetMap(assetKeys)
 
   const artwork = (key: string, fallback: string, alt: string, size = 'size-16') => {
     const saved = assets[key]
