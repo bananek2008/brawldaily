@@ -124,16 +124,17 @@ function NavContent({ onNavigate, overrides }: { onNavigate?: () => void; overri
   )
 }
 
-function LogoButton() {
+function LogoButton({ isAdmin }: { isAdmin: boolean }) {
   const router = useRouter()
   const clicks = useRef<number[]>([])
   const onClick = (e: React.MouseEvent) => {
+    if (!isAdmin) return
     const now = Date.now()
-    clicks.current = [...clicks.current.filter((t) => now - t < 2000), now]
+    clicks.current = [...clicks.current.filter((t) => now - t < 2500), now]
     if (clicks.current.length >= 5) {
       clicks.current = []
       e.preventDefault()
-      router.push('/admin/login')
+      router.push('/admin')
     }
   }
   return (
