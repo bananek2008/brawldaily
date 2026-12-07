@@ -12,6 +12,8 @@ ALTER TABLE market_items ADD COLUMN IF NOT EXISTS collection_id text;
 ALTER TABLE market_purchases ADD COLUMN IF NOT EXISTS grant_type text NOT NULL DEFAULT 'purchase';
 ALTER TABLE mission_claims ADD COLUMN IF NOT EXISTS base_bc integer;
 ALTER TABLE mission_claims ADD COLUMN IF NOT EXISTS bonus_percent integer NOT NULL DEFAULT 0;
+ALTER TABLE user_achievements ADD COLUMN IF NOT EXISTS base_bc integer;
+ALTER TABLE user_achievements ADD COLUMN IF NOT EXISTS bonus_percent integer NOT NULL DEFAULT 0;
 
 ALTER TABLE market_loadouts ADD COLUMN IF NOT EXISTS profile_frame_id text REFERENCES market_items(id) ON DELETE SET NULL;
 ALTER TABLE market_loadouts ADD COLUMN IF NOT EXISTS badge_ids text[] NOT NULL DEFAULT '{}';
