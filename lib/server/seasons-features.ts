@@ -60,7 +60,7 @@ export async function ensureSeasonFeaturesSchema(){
    ] as const
    for(const t of seeds){
     await pool.query("INSERT INTO season_tasks(id,season_id,category,title,description,difficulty,xp_reward,source_type,target_count,starts_at,ends_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT(id) DO NOTHING",
-    [t[0],s.id,t[1],t[2],t[3],t[7],t[6],t[4],t[5],s.starts_at,s.ends_at])
+    [s.id+'-'+t[0],s.id,t[1],t[2],t[3],t[7],t[6],t[4],t[5],s.starts_at,s.ends_at])
    }
   }
  })()
