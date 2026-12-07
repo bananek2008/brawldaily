@@ -4,87 +4,76 @@ import { ensureMarketSchema, getEquippedBonus } from '@/lib/server/market'
 
 export const GET = withUser(async (user) => {
   await ensureMarketSchema()
-  const [items, owned, balance, collections, bundles, dailyBonus, weeklyBonus, monthlyBonus, eventBonus] = await Promise.all([
-    pool.query(
-      `SELECT id, name, description, category, rarity, price, image_url, emoji, bonus_config, offer_type, starts_at, ends_at, featured
-       FROM market_items WHERE active=true ORDER BY sort_order, name`,
-    ),
-    pool.query('SELECT item_id FROM market_purchases WHERE user_id=$1', [user.id]),
-    pool.query('SELECT COALESCE(sum(amount),0)::int AS balance FROM bc_ledger WHERE user_id=$1', [user.id]),
+  const [items, owned, balance, collections, bundles, daily, weekly, monthly, event] = await Promise.all([
+    pool.query(`SELECT id,name,description,category,rarity,price,image_url,emoji,bonus_config,offer_type,starts_at,ends_at,featured
+      FROM market_items WHERE active=true AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>now())
+      ORDER BY featured DESC,sort_order,name`),
+    pool.query('SELECT item_id FROM market_purchases WHERE user_id=$1',[user.id]),
+    pool.query('SELECT COALESCE(sum(amount),0)::int AS balance FROM bc_ledger WHERE user_id=$1',[user.id]),
+    pool.query('SELECT id,name,description,item_ids,reward_bc,emoji FROM market_collections WHERE active=true ORDER BY name'),
+    pool.query(`SELECT id,name,description,item_ids,price,emoji,ends_at FROM market_bundles
+      WHERE active=true AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>now()) ORDER BY name`),
+    getEquippedBonus(user.id,'daily'),getEquippedBonus(user.id,'weekly'),getEquippedBonus(user.id,'monthly'),getEquippedBonus(user.id,'event'),
   ])
-  const ownedIds = new Set(owned.rows.map((row) => row.item_id as string))
+  const ownedIds=new Set(owned.rows.map(x=>x.item_id as string))
+  const claimed=await pool.query('SELECT collection_id FROM market_collection_claims WHERE user_id=$1',[user.id])
+  const claimedIds=new Set(claimed.rows.map(x=>x.collection_id as string))
   return json({
-    balance: balance.rows[0].balance,
-    items: items.rows.map((item) => ({ ...item, owned: ownedIds.has(item.id) })),
-    ownedCount: owned.rows.length,
+    balance:balance.rows[0].balance,
+    items:items.rows.map(item=>({...item,owned:ownedIds.has(item.id)})),
+    ownedCount:owned.rows.length,
+    collections:collections.rows.map(x=>{const count=x.item_ids.filter((id:string)=>ownedIds.has(id)).length;return {...x,ownedCount:count,totalCount:x.item_ids.length,completion:Math.round(count/x.item_ids.length*100),claimed:claimedIds.has(x.id)}}),
+    bundles:bundles.rows.map(x=>({...x,ownedCount:x.item_ids.filter((id:string)=>ownedIds.has(id)).length,totalCount:x.item_ids.length,available:x.item_ids.every((id:string)=>!ownedIds.has(id))})),
+    bonuses:{daily,weekly,monthly,event,cap:{daily:20,weekly:20,monthly:20,event:15}},
   })
 })
 
-export const POST = withUser(async (user, req) => {
+export const POST = withUser(async (user,req) => {
   await ensureMarketSchema()
-  const input = await body<{ itemId?: unknown }>(req)
-  if (typeof input.itemId !== 'string' || input.itemId.length < 1 || input.itemId.length > 100) {
-    return json({ error: 'invalid_item' }, 400)
-  }
-
-  const client = await pool.connect()
+  const input=await body<{itemId?:unknown;bundleId?:unknown}>(req)
+  const client=await pool.connect()
   try {
     await client.query('BEGIN')
-    // Serialize all wallet mutations for this account, using the same lock as the BC engine.
-    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`bc:${user.id}`])
-
-    const item = await client.query(
-      'SELECT id, name, price FROM market_items WHERE id=$1 AND active=true FOR SHARE',
-      [input.itemId],
-    )
-    if (!item.rows[0]) {
-      await client.query('ROLLBACK')
-      return json({ error: 'not_found' }, 404)
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',['bc:'+user.id])
+    if(typeof input.bundleId==='string'){
+      const found=await client.query(`SELECT * FROM market_bundles WHERE id=$1 AND active=true
+        AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>now()) FOR SHARE`,[input.bundleId])
+      const bundle=found.rows[0]
+      if(!bundle){await client.query('ROLLBACK');return json({error:'not_found'},404)}
+      const prior=await client.query('SELECT 1 FROM market_bundle_purchases WHERE user_id=$1 AND bundle_id=$2',[user.id,bundle.id])
+      if(prior.rowCount){await client.query('ROLLBACK');return json({error:'already_owned'},409)}
+      const already=await client.query('SELECT item_id FROM market_purchases WHERE user_id=$1 AND item_id=ANY($2::text[])',[user.id,bundle.item_ids])
+      if(already.rowCount){await client.query('ROLLBACK');return json({error:'bundle_contains_owned'},409)}
+      const current=await client.query('SELECT COALESCE(sum(amount),0)::int AS balance FROM bc_ledger WHERE user_id=$1',[user.id])
+      const balance=Number(current.rows[0].balance)
+      if(balance<Number(bundle.price)){await client.query('ROLLBACK');return json({error:'insufficient_funds',balance,price:bundle.price},402)}
+      await client.query('INSERT INTO market_bundle_purchases(user_id,bundle_id,price_paid) VALUES($1,$2,$3)',[user.id,bundle.id,bundle.price])
+      await client.query('INSERT INTO market_purchases(user_id,item_id,price_paid) SELECT $1,id,price FROM market_items WHERE id=ANY($2::text[]) ON CONFLICT(user_id,item_id) DO NOTHING',[user.id,bundle.item_ids])
+      const after=balance-Number(bundle.price)
+      await client.query(`INSERT INTO bc_ledger(user_id,amount,reason,source_type,source_id,idempotency_key,balance_after,actor)
+        VALUES($1,$2,$3,'market',$4,$5,$6,'system')`,[user.id,-Number(bundle.price),'BrawlDaily Market: '+bundle.name,bundle.id,'market-bundle:'+user.id+':'+bundle.id,after])
+      await client.query('COMMIT')
+      return json({ok:true,balance:after,bundleId:bundle.id,bundleName:bundle.name,price:bundle.price})
     }
-
-    const selected = item.rows[0]
-    const existing = await client.query(
-      'SELECT id FROM market_purchases WHERE user_id=$1 AND item_id=$2',
-      [user.id, selected.id],
-    )
-    if (existing.rowCount) {
-      await client.query('ROLLBACK')
-      return json({ error: 'already_owned' }, 409)
-    }
-
-    const current = await client.query(
-      'SELECT COALESCE(sum(amount),0)::int AS balance FROM bc_ledger WHERE user_id=$1',
-      [user.id],
-    )
-    const balance = current.rows[0].balance as number
-    if (balance < selected.price) {
-      await client.query('ROLLBACK')
-      return json({ error: 'insufficient_funds', balance, price: selected.price }, 402)
-    }
-
-    const purchase = await client.query(
-      'INSERT INTO market_purchases (user_id, item_id, price_paid) VALUES ($1,$2,$3) ON CONFLICT (user_id,item_id) DO NOTHING RETURNING id',
-      [user.id, selected.id, selected.price],
-    )
-    if (!purchase.rowCount) {
-      await client.query('ROLLBACK')
-      return json({ error: 'already_owned' }, 409)
-    }
-
-    const after = balance - (selected.price as number)
-    await client.query(
-      `INSERT INTO bc_ledger (user_id, amount, reason, source_type, source_id, idempotency_key, balance_after, actor)
-       VALUES ($1,$2,$3,'market',$4,$5,$6,'system')`,
-      [user.id, -(selected.price as number), `BrawlDaily Market: ${selected.name}`, selected.id, `market:${user.id}:${selected.id}`, after],
-    )
-
+    if(typeof input.itemId!=='string'||input.itemId.length<1||input.itemId.length>100){await client.query('ROLLBACK');return json({error:'invalid_item'},400)}
+    const found=await client.query(`SELECT id,name,price FROM market_items WHERE id=$1 AND active=true
+      AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>now()) FOR SHARE`,[input.itemId])
+    const item=found.rows[0]
+    if(!item){await client.query('ROLLBACK');return json({error:'not_found'},404)}
+    const prior=await client.query('SELECT 1 FROM market_purchases WHERE user_id=$1 AND item_id=$2',[user.id,item.id])
+    if(prior.rowCount){await client.query('ROLLBACK');return json({error:'already_owned'},409)}
+    const current=await client.query('SELECT COALESCE(sum(amount),0)::int AS balance FROM bc_ledger WHERE user_id=$1',[user.id])
+    const balance=Number(current.rows[0].balance)
+    if(balance<Number(item.price)){await client.query('ROLLBACK');return json({error:'insufficient_funds',balance,price:item.price},402)}
+    await client.query('INSERT INTO market_purchases(user_id,item_id,price_paid) VALUES($1,$2,$3)',[user.id,item.id,item.price])
+    const after=balance-Number(item.price)
+    await client.query(`INSERT INTO bc_ledger(user_id,amount,reason,source_type,source_id,idempotency_key,balance_after,actor)
+      VALUES($1,$2,$3,'market',$4,$5,$6,'system')`,[user.id,-Number(item.price),'BrawlDaily Market: '+item.name,item.id,'market:'+user.id+':'+item.id,after])
     await client.query('COMMIT')
-    return json({ ok: true, balance: after, itemId: selected.id, itemName: selected.name, price: selected.price })
-  } catch (error) {
-    await client.query('ROLLBACK').catch(() => {})
-    console.error('[market] purchase failed', error)
-    return json({ error: 'server' }, 500)
-  } finally {
-    client.release()
-  }
+    return json({ok:true,balance:after,itemId:item.id,itemName:item.name,price:item.price})
+  }catch(error){
+    await client.query('ROLLBACK').catch(()=>{})
+    console.error('[market] transaction failed',error)
+    return json({error:'server'},500)
+  }finally{client.release()}
 })
