@@ -5,7 +5,8 @@ import { fetcher, send } from '@/components/use-api'
 
 type Reward={type:string;name:string;amount?:number;rarity?:string}
 type Level={level:number;xp_required:number;free_reward:Reward;premium_reward:Reward;freeClaimed:boolean;premiumClaimed:boolean}
-function dateLabel(value:string){return new Intl.DateTimeFormat('pl-PL',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Warsaw'}).format(new Date(value))}\nfunction countdown(end:string){const d=new Date(end).getTime()-Date.now();if(d<=0)return 'Sezon zakończony';const days=Math.floor(d/86400000),h=Math.floor(d%86400000/3600000),m=Math.floor(d%3600000/60000);return `${days} d ${h} godz. ${m} min`}
+function dateLabel(value:string){return new Intl.DateTimeFormat('pl-PL',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Warsaw'}).format(new Date(value))}
+function countdown(end:string){const d=new Date(end).getTime()-Date.now();if(d<=0)return 'Sezon zakończony';const days=Math.floor(d/86400000),h=Math.floor(d%86400000/3600000),m=Math.floor(d%3600000/60000);return `${days} d ${h} godz. ${m} min`}
 export function SeasonsView(){
  const {data,mutate,isLoading}=useSWR('/api/seasons',fetcher,{refreshInterval:60000})
  const [note,setNote]=useState('')
