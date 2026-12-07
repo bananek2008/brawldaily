@@ -45,6 +45,13 @@ export async function POST(req:Request) {
   }
   const itemId=id||('custom-'+crypto.randomUUID())
   if(itemId.length>100)return json({error:'invalid_id'},400)
+  if(id){
+    const existing=await pool.query('SELECT category FROM market_items WHERE id=$1',[id])
+    if(existing.rows[0]&&existing.rows[0].category!==category){
+      const owned=await pool.query('SELECT 1 FROM market_purchases WHERE item_id=$1 LIMIT 1',[id])
+      if(owned.rowCount)return json({error:'category_locked'},409)
+    }
+  }
   await pool.query(`INSERT INTO market_items(id,name,description,category,rarity,price,image_url,emoji,bonus_config,offer_type,featured,active,starts_at,ends_at,updated_at)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,true,$12,$13,now())
     ON CONFLICT(id) DO UPDATE SET name=EXCLUDED.name,description=EXCLUDED.description,category=EXCLUDED.category,rarity=EXCLUDED.rarity,
