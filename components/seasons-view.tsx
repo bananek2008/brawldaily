@@ -5,7 +5,7 @@ import { fetcher, send } from '@/components/use-api'
 import Link from 'next/link'
 import { SeasonsTasks } from '@/components/seasons-tasks'
 
-type Reward={type:string;name:string;amount?:number;rarity?:string}
+type Reward={type:string;name:string;amount?:number;rarity?:string;image_url?:string|null;description?:string}
 type Level={level:number;xp_required:number;free_reward:Reward;premium_reward:Reward;freeClaimed:boolean;premiumClaimed:boolean}
 function dateLabel(value:string){return new Intl.DateTimeFormat('pl-PL',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Warsaw'}).format(new Date(value))}
 function countdown(end:string){const d=new Date(end).getTime()-Date.now();if(d<=0)return 'Sezon zakończony';const days=Math.floor(d/86400000),h=Math.floor(d%86400000/3600000),m=Math.floor(d%3600000/60000);return `${days} d ${h} godz. ${m} min`}
@@ -50,11 +50,11 @@ export function SeasonsView(){
      <div className="z-10 flex items-start justify-center pt-4 sm:col-start-2"><span className={`flex size-11 items-center justify-center rounded-2xl border-2 text-sm font-black shadow-lg ${active?'border-amber-300 bg-amber-300 text-slate-950':unlocked?'border-emerald-400 bg-emerald-500 text-white':'border-border bg-card text-muted-foreground'}`}>{l.level}</span></div>
      <div className="col-start-2 grid gap-2 sm:col-start-1 sm:row-start-1 sm:grid-cols-2 sm:gap-3 sm:contents">
       <div className={`rounded-2xl border p-3 ${unlocked?'border-emerald-400/40 bg-emerald-500/5':'border-border bg-card'} sm:col-start-1 sm:row-start-1`}>
-       <p className="text-[10px] font-black uppercase tracking-widest text-emerald-300">Bezpłatna</p><p className="mt-1 text-sm font-bold">{l.free_reward.name}</p><p className="mt-1 text-xs text-muted-foreground">{l.free_reward.type==='brawlcoins'? `+ ${l.free_reward.amount} BC`:l.free_reward.type}</p>
+       <p className="text-[10px] font-black uppercase tracking-widest text-emerald-300">Bezpłatna</p><div className="mt-2 flex items-center gap-2"><div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-secondary">{l.free_reward.image_url?<img src={l.free_reward.image_url} alt="" className="size-full object-contain"/>:<span className="text-[9px] font-black uppercase">{l.free_reward.type}</span>}</div><p className="text-sm font-bold">{l.free_reward.name}</p></div><p className="mt-1 text-xs text-muted-foreground">{l.free_reward.type==='brawlcoins'? `+ ${l.free_reward.amount} BC`:l.free_reward.type}</p>
        <button disabled={!unlocked||l.freeClaimed||busy} onClick={()=>void action('/api/seasons/rewards/claim',{level:l.level,track:'free'})} className="mt-2 min-h-10 w-full rounded-xl bg-secondary px-3 text-xs font-bold disabled:opacity-40">{l.freeClaimed?'Odebrano':unlocked?'Odbierz':'Zablokowana'}</button>
       </div>
       <div className={`rounded-2xl border p-3 ${unlocked&&premium?'border-amber-300/50 bg-amber-400/5':'border-violet-400/20 bg-card'} sm:col-start-3 sm:row-start-1`}>
-       <p className="text-[10px] font-black uppercase tracking-widest text-amber-300">Premium</p><p className="mt-1 text-sm font-bold">{l.premium_reward.name}</p><p className="mt-1 text-xs text-muted-foreground">{l.premium_reward.type==='brawlcoins'? `+ ${l.premium_reward.amount} BC`:l.premium_reward.type}</p>
+       <p className="text-[10px] font-black uppercase tracking-widest text-amber-300">Premium</p><div className="mt-2 flex items-center gap-2"><div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-secondary">{l.premium_reward.image_url?<img src={l.premium_reward.image_url} alt="" className="size-full object-contain"/>:<span className="text-[9px] font-black uppercase">{l.premium_reward.type}</span>}</div><p className="text-sm font-bold">{l.premium_reward.name}</p></div><p className="mt-1 text-xs text-muted-foreground">{l.premium_reward.type==='brawlcoins'? `+ ${l.premium_reward.amount} BC`:l.premium_reward.type}</p>
        <button disabled={!unlocked||!premium||l.premiumClaimed||busy} onClick={()=>void action('/api/seasons/rewards/claim',{level:l.level,track:'premium'})} className="mt-2 min-h-10 w-full rounded-xl bg-secondary px-3 text-xs font-bold disabled:opacity-40">{l.premiumClaimed?'Odebrano':!premium?'Wymaga Premium':unlocked?'Odbierz':'Zablokowana'}</button>
       </div>
      </div>
