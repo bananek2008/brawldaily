@@ -317,12 +317,16 @@ export async function claimMission(userId: string, missionId: string) {
   if (p.state === 'claimed') return { error: 'already_claimed' as const }
   if (p.state !== 'ready') return { error: 'not_ready' as const }
   try {
+    const bonusType = m.category === 'daily' ? 'daily' : m.category === 'weekly' ? 'weekly' : m.category === 'monthly' ? 'monthly' : m.category === 'seasonal' ? 'event' : null
+    const bonusPercent = bonusType ? await getEquippedBonus(userId, bonusType) : 0
+    const rewardBc = p.bc + Math.floor((p.bc * bonusPercent) / 100)
     const client = await pool.connect()
     try {
       await client.query('BEGIN')
       const ins = await client.query(
-        `INSERT INTO mission_claims (user_id, mission_id, period_key, bc) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING 1`,
-        [userId, m.id, p.periodKey, p.bc],
+        `INSERT INTO mission_claims (user_id, mission_id, period_key, bc, base_bc, bonus_percent)
+         VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING 1`,
+        [userId, m.id, p.periodKey, rewardBc, p.bc, bonusPercent],
       )
       if (!ins.rowCount) {
         await client.query('ROLLBACK')
@@ -344,7 +348,6 @@ export async function claimMission(userId: string, missionId: string) {
       })
       return { ok: true as const, balance: res.balance, bc: rewardBc, baseBc: p.bc, bonusPercent, bonusBc: rewardBc - p.bc }
     } catch (e) {
-      // roll the claim back if the ledger refused (e.g. daily cap) so the user can retry later
       await pool.query('DELETE FROM mission_claims WHERE user_id=$1 AND mission_id=$2 AND period_key=$3', [userId, m.id, p.periodKey])
       if (e instanceof EconomyError) return { error: e.message as 'daily_cap' }
       throw e
