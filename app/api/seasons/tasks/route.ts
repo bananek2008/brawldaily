@@ -58,7 +58,6 @@ export const POST=withUser(async(user,req)=>{
   await c.query('COMMIT');return json({ok:true,xp:award,bonus})
  }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
 })
-)::int ELSE 0 END,title",[season.id])
   const claims=await c.query("SELECT task_id,period_key FROM season_task_claims WHERE user_id=$1 AND season_id=$2",[user.id,season.id])
   const set=new Set(claims.rows.map((x:any)=>x.task_id+':'+x.period_key))
   const rows=[]
