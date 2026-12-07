@@ -47,7 +47,7 @@ export async function ensureSeasonFeaturesSchema(){
    CREATE INDEX IF NOT EXISTS season_entitlements_user ON season_entitlements(user_id,created_at DESC);
 `)})()
  await featureReady
- const active=await pool.query("SELECT id,starts_at,ends_at FROM season_definitions WHERE published=true AND starts_at<=now() AND ends_at>now() ORDER BY starts_at DESC LIMIT 1")
+ const active=await pool.query("SELECT id,starts_at,ends_at FROM season_definitions WHERE published=true AND paused=false AND starts_at<=now() AND ends_at>now() ORDER BY starts_at DESC LIMIT 1")
  if(!active.rows[0])return
  const s=active.rows[0]
  const legacy=['daily-missions','daily-login','daily-bonus','daily-market','daily-inventory','weekly-missions','weekly-active','weekly-battles','season-missions','season-active','season-achievements']
