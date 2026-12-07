@@ -99,7 +99,7 @@ function NavGroup({ title, items, onNavigate, overrides }: { title?: string; ite
               active ? 'bg-secondary text-foreground' : 'text-foreground/85'
             }`}
           >
-            <span className={`flex size-9 items-center justify-center rounded-xl ${active ? 'bg-primary text-primary-foreground' : 'bg-secondary text-primary'}`}>
+            <span className={`flex size-9 items-center justify-center rounded-xl transition-all duration-200 group-hover:scale-105 ${active ? 'bg-primary text-primary-foreground' : 'bg-secondary text-primary'}`}>
               <Icon className="size-5" aria-hidden />
             </span>
             {label}
@@ -190,7 +190,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh lg:pl-72">
       <SeasonThemeSync/>
       <SeasonEndRewards/>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 overflow-y-auto border-r border-sidebar-border bg-sidebar p-4 lg:block">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 overflow-y-auto border-r border-sidebar-border bg-sidebar/90 p-4 shadow-[12px_0_40px_-36px_rgba(0,0,0,.9)] backdrop-blur-xl lg:block">
         <div className="mb-4 px-1">
           <LogoButton />
         </div>
@@ -226,7 +226,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-5xl flex-col px-4 py-6 lg:min-h-dvh lg:px-8 lg:py-10">
+      <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-7xl flex-col px-4 py-5 sm:px-6 lg:min-h-dvh lg:px-10 lg:py-8">
         <main id="content" className="flex-1">
           {children}
         </main>
