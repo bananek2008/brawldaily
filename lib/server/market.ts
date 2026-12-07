@@ -36,8 +36,9 @@ export function ensureMarketSchema() {
         created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
       );
       ALTER TABLE market_items DROP CONSTRAINT IF EXISTS market_items_category_check;
+      UPDATE market_items SET category='archived',active=false WHERE category NOT IN ('pin','spray','profile_icon','title','profile_theme','archived');
       ALTER TABLE market_items ADD CONSTRAINT market_items_category_check
-        CHECK (category IN ('pin','spray','profile_icon','title','profile_theme'));
+        CHECK (category IN ('pin','spray','profile_icon','title','profile_theme','archived'));
       ALTER TABLE market_items ADD COLUMN IF NOT EXISTS bonus_config jsonb NOT NULL DEFAULT '{}'::jsonb;
       ALTER TABLE market_items ADD COLUMN IF NOT EXISTS offer_type text NOT NULL DEFAULT 'standard';
       ALTER TABLE market_items ADD COLUMN IF NOT EXISTS starts_at timestamptz;
