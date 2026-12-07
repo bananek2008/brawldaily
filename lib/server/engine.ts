@@ -3,7 +3,7 @@ import { pool } from '@/lib/db'
 import { bsFetch, normalizeTag } from '@/lib/brawlstars'
 import { MISSIONS, type Category, type Mission } from '@/lib/missions'
 import { ACHIEVEMENTS } from '@/lib/achievements'
-import { getEquippedBonus } from '@/lib/server/market'
+import { ensureMarketSchema, getEquippedBonus } from '@/lib/server/market'
 
 export const CATEGORIES: Category[] = ['daily', 'weekly', 'monthly', 'seasonal', 'unlimited']
 export const DAILY_BC_CAP = 800
@@ -310,6 +310,7 @@ export async function credit(opts: {
 }
 
 export async function claimMission(userId: string, missionId: string) {
+  await ensureMarketSchema()
   const m = MISSIONS.find((x) => x.id === missionId)
   if (!m) return { error: 'not_found' as const }
   const { items } = await computeProgress(userId)
