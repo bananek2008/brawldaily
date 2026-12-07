@@ -10,7 +10,7 @@ function threshold(level:number){return level<=1?0:Math.round((level-1)*75+((lev
 export async function GET(){
  const u=await admin();if(!u)return json({error:'forbidden'},403);await ensureSeasonsSchema()
  const [r,l,stats]=await Promise.all([
-  pool.query('SELECT id,season_number,name,subtitle,theme,accent,banner_url,starts_at,ends_at,published,premium_price,level_count FROM season_definitions ORDER BY starts_at DESC LIMIT 30'),
+  pool.query('SELECT id,season_number,name,subtitle,theme,accent,banner_url,starts_at,ends_at,published,paused,premium_price,level_count FROM season_definitions ORDER BY starts_at DESC LIMIT 30'),
   pool.query('SELECT season_id,level,xp_required,free_reward,premium_reward FROM season_levels ORDER BY season_id,level'),
   pool.query(`SELECT d.id,d.name,d.premium_price,d.level_count,
    (SELECT count(*)::int FROM season_progress p WHERE p.season_id=d.id) participants,
@@ -33,15 +33,16 @@ export async function POST(req:Request){
  const u=await admin();if(!u)return json({error:'forbidden'},403);await ensureSeasonsSchema()
  const b=await req.json().catch(()=>({}))
  if(b.action==='update_season'){
-  const id=String(b.id??''),price=Number(b.premium_price),count=Number(b.level_count??35)
+  const id=String(b.id??''),price=Number(b.premium_price),count=Number(b.level_count??35),startAt=new Date(b.starts_at),endAt=new Date(b.ends_at)
   if(!Number.isInteger(price)||price<500||price>10000)return json({error:'invalid_price'},400)
   if(!Number.isInteger(count)||count<1||count>200)return json({error:'invalid_level_count'},400)
+  if(!Number.isFinite(startAt.getTime())||!Number.isFinite(endAt.getTime())||endAt<=startAt)return json({error:'invalid_season_dates'},400)
   const banner=validImage(b.banner_url);if(banner===undefined)return json({error:'invalid_image'},400)
   const c=await pool.connect();try{await c.query('BEGIN');const existing=await c.query('SELECT name,theme,level_count FROM season_definitions WHERE id=$1 FOR UPDATE',[id]);if(!existing.rowCount){await c.query('ROLLBACK');return json({error:'not_found'},404)}
    const oldCount=Number(existing.rows[0].level_count)
    if(count<oldCount){const claims=await c.query('SELECT 1 FROM season_reward_claims WHERE season_id=$1 AND level>$2 LIMIT 1',[id,count]);if(claims.rowCount){await c.query('ROLLBACK');return json({error:'levels_already_claimed'},409)}await c.query('DELETE FROM season_levels WHERE season_id=$1 AND level>$2',[id,count])}
    if(count>oldCount){for(let level=oldCount+1;level<=count;level++){const rewards=defaults(level,String(b.name??existing.rows[0].name),String(b.theme??existing.rows[0].theme),count);await c.query('INSERT INTO season_levels(season_id,level,xp_required,free_reward,premium_reward) VALUES($1,$2,$3,$4::jsonb,$5::jsonb) ON CONFLICT DO NOTHING',[id,level,threshold(level),JSON.stringify(rewards.free),JSON.stringify(rewards.premium)])}}
-   await c.query('UPDATE season_definitions SET premium_price=$2,name=$3,subtitle=$4,theme=$5,accent=$6,banner_url=$7,level_count=$8 WHERE id=$1',[id,price,String(b.name??'').trim().slice(0,80),String(b.subtitle??'').trim().slice(0,180),String(b.theme??'').replace(/[^a-z0-9-]/g,'').slice(0,40),/^#[0-9a-fA-F]{6}$/.test(String(b.accent))?String(b.accent):'#8b5cf6',banner,count])
+   await c.query('UPDATE season_definitions SET premium_price=$2,name=$3,subtitle=$4,theme=$5,accent=$6,banner_url=$7,level_count=$8,starts_at=$9,ends_at=$10 WHERE id=$1',[id,price,String(b.name??'').trim().slice(0,80),String(b.subtitle??'').trim().slice(0,180),String(b.theme??'').replace(/[^a-z0-9-]/g,'').slice(0,40),/^#[0-9a-fA-F]{6}$/.test(String(b.accent))?String(b.accent):'#8b5cf6',banner,count,startAt.toISOString(),endAt.toISOString()])
    await c.query('COMMIT');await audit(u.email,'season_update',{id,price,level_count:count});return json({ok:true})
   }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
  }
@@ -55,6 +56,7 @@ export async function POST(req:Request){
   const r=await pool.query(`UPDATE season_levels SET ${column}=$3::jsonb,xp_required=$4 WHERE season_id=$1 AND level=$2`,[id,level,JSON.stringify(reward),xp]);if(!r.rowCount)return json({error:'level_not_found'},404)
   await audit(u.email,'season_level_update',{id,level,track});return json({ok:true})
  }
+ if(b.action==='pause'){const id=String(b.id??''),paused=b.paused===true;const r=await pool.query('UPDATE season_definitions SET paused=$2 WHERE id=$1 RETURNING id',[id,paused]);if(!r.rowCount)return json({error:'not_found'},404);await audit(u.email,'season_pause',{id,paused});return json({ok:true})}
  if(b.action==='publish'){
   const id=String(b.id??''),publishing=b.published===true
   if(publishing){const check=await pool.query(`SELECT d.level_count,d.starts_at,d.ends_at,count(l.level)::int levels,count(*) FILTER(WHERE l.free_reward IS NULL OR l.premium_reward IS NULL)::int missing FROM season_definitions d LEFT JOIN season_levels l ON l.season_id=d.id WHERE d.id=$1 GROUP BY d.id`,[id]);const x=check.rows[0];if(!x)return json({error:'not_found'},404);if(Number(x.levels)!==Number(x.level_count)||Number(x.missing)>0||new Date(x.ends_at)<=new Date(x.starts_at))return json({error:'season_incomplete'},409)}
@@ -66,7 +68,7 @@ export async function POST(req:Request){
   const id='season-'+month,[yr,mo]=month.split('-').map(Number),numInput=Number(b.season_number??0)
   const c=await pool.connect();try{await c.query('BEGIN');const source=await c.query('SELECT * FROM season_definitions WHERE id=$1',[sourceId]);if(!source.rowCount){await c.query('ROLLBACK');return json({error:'source_not_found'},404)}
    const src=source.rows[0],num=numInput||Number((await c.query('SELECT COALESCE(max(season_number),0)+1 n FROM season_definitions')).rows[0].n)
-   const created=await c.query(`INSERT INTO season_definitions(id,season_number,name,subtitle,theme,accent,starts_at,ends_at,published,premium_price,banner_url,level_count) VALUES($1,$2,$3,$4,$5,$6,(($7||'-01')::timestamp AT TIME ZONE 'Europe/Warsaw'),((($7||'-01')::date+interval '1 month')::timestamp AT TIME ZONE 'Europe/Warsaw'),false,$8,$9,$10) ON CONFLICT DO NOTHING RETURNING id`,[id,num,String(src.name)+' · kopia',src.subtitle,src.theme,src.accent,month,src.premium_price,src.banner_url,src.level_count])
+   const created=await c.query(`INSERT INTO season_definitions(id,season_number,name,subtitle,theme,accent,starts_at,ends_at,published,premium_price,banner_url,level_count) VALUES($1,$2,$3,$4,$5,$6,$7::timestamptz,$8::timestamptz,false,$9,$10,$11) ON CONFLICT DO NOTHING RETURNING id`,[id,num,String(src.name)+' · kopia',src.subtitle,src.theme,src.accent,month,src.premium_price,src.banner_url,src.level_count])
    if(!created.rowCount){await c.query('ROLLBACK');return json({error:'season_exists'},409)}
    const cosmetics=await c.query('SELECT * FROM season_cosmetics WHERE season_id=$1',[sourceId]),map=new Map<string,string>()
    for(let i=0;i<cosmetics.rows.length;i++){const x=cosmetics.rows[i],newCosmeticId=id+'-cos-'+(i+1);map.set(x.id,newCosmeticId);await c.query('INSERT INTO season_cosmetics(id,season_id,name,description,category,rarity,image_url,active,visible,equippable) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',[newCosmeticId,id,x.name,x.description,x.category,x.rarity,x.image_url,x.active,x.visible,x.equippable])}
@@ -81,15 +83,16 @@ export async function POST(req:Request){
  const month=String(b.month??'');if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))return json({error:'invalid_month'},400)
  const name=String(b.name??'').trim().slice(0,80),subtitle=String(b.subtitle??'').trim().slice(0,180),theme=String(b.theme??'neon-frontier').replace(/[^a-z0-9-]/g,'').slice(0,40),accent=/^#[0-9a-fA-F]{6}$/.test(String(b.accent))?String(b.accent):'#8b5cf6'
  if(!name)return json({error:'name_required'},400)
- const price=Number(b.premium_price??2100),count=Number(b.level_count??35),[yr,mo]=month.split('-').map(Number),num=Number(b.season_number??((yr-2026)*12+mo)),id='season-'+month
+ const price=Number(b.premium_price??2100),count=Number(b.level_count??35),[yr,mo]=month.split('-').map(Number),num=Number(b.season_number??((yr-2026)*12+mo)),id='season-'+month,startAt=new Date(b.starts_at),endAt=new Date(b.ends_at)
  if(!Number.isInteger(price)||price<500||price>10000)return json({error:'invalid_price'},400)
  if(!Number.isInteger(count)||count<1||count>200||!Number.isInteger(num)||num<1||num>9999)return json({error:'invalid_season_config'},400)
+ if(!Number.isFinite(startAt.getTime())||!Number.isFinite(endAt.getTime())||endAt<=startAt)return json({error:'invalid_season_dates'},400)
  const banner=validImage(b.banner_url);if(banner===undefined)return json({error:'invalid_image'},400)
  const c=await pool.connect();try{
   await c.query('BEGIN')
   const s=await c.query(`INSERT INTO season_definitions(id,season_number,name,subtitle,theme,accent,starts_at,ends_at,published,premium_price,banner_url,level_count)
    VALUES($1,$2,$3,$4,$5,$6,(($7||'-01')::timestamp AT TIME ZONE 'Europe/Warsaw'),((($7||'-01')::date+interval '1 month')::timestamp AT TIME ZONE 'Europe/Warsaw'),false,$8,$9,$10)
-   ON CONFLICT(id) DO NOTHING RETURNING id`,[id,num,name,subtitle,theme,accent,month,price,banner,count])
+   ON CONFLICT(id) DO NOTHING RETURNING id`,[id,num,name,subtitle,theme,accent,startAt.toISOString(),endAt.toISOString(),price,banner,count])
   if(!s.rowCount){await c.query('ROLLBACK');return json({error:'season_exists'},409)}
   for(let level=1;level<=count;level++){const rewards=defaults(level,name,theme,count);await c.query('INSERT INTO season_levels(season_id,level,xp_required,free_reward,premium_reward) VALUES($1,$2,$3,$4::jsonb,$5::jsonb)',[id,level,threshold(level),JSON.stringify(rewards.free),JSON.stringify(rewards.premium)])}
   await c.query('COMMIT');await audit(u.email,'season_create',{id,month,name,season_number:num,level_count:count});return json({ok:true,id})
