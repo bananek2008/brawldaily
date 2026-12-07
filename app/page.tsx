@@ -14,7 +14,10 @@ export const dynamic = 'force-dynamic'
 export default async function Home() {
   const user=await getUser()
   let themeImage:string|null=null
+  let hasLinkedAccount=false
   if(user){
+    const linked=await pool.query('SELECT 1 FROM linked_accounts WHERE "userId"=$1',[user.id])
+    hasLinkedAccount=Boolean(linked.rows[0])
     await ensureMarketSchema()
     const theme=await pool.query(`SELECT i.image_url FROM market_loadouts l JOIN market_items i ON i.id=l.profile_theme_id AND i.category='profile_theme' WHERE l.user_id=$1`,[user.id])
     themeImage=theme.rows[0]?.image_url??null
@@ -37,9 +40,7 @@ export default async function Home() {
           <Link href="/missions" className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-primary px-6 font-extrabold text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl">
             Katalog misji <ArrowRight className="size-4" aria-hidden />
           </Link>
-          <Link href="/connect" className="inline-flex min-h-12 items-center rounded-2xl border border-border bg-secondary/80 px-6 font-bold backdrop-blur transition-all duration-200 hover:-translate-y-0.5 hover:bg-secondary">
-            Połącz konto
-          </Link>
+          {!hasLinkedAccount && <Link href="/connect" className="inline-flex min-h-12 items-center rounded-2xl border border-border bg-secondary/80 px-6 font-bold backdrop-blur transition-all duration-200 hover:-translate-y-0.5 hover:bg-secondary">Połącz konto</Link>}
         </div>
       </section>
 

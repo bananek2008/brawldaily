@@ -20,6 +20,9 @@ function Inner({ me }: { me: any }) {
   const [f, setF] = useState({ username: p.username, displayName: p.display_name, bio: p.bio, visProfile: p.vis_profile, visBc: p.vis_bc, visStats: p.vis_stats, visAchievements: p.vis_achievements })
   const [note, setNote] = useState('')
   const [confirm, setConfirm] = useState('')
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [passwordNote, setPasswordNote] = useState('')
   const input = 'h-12 w-full rounded-2xl border border-input bg-background px-4 outline-none focus-visible:ring-2 focus-visible:ring-ring'
   const sel = (k: keyof typeof f, label: string) => (
     <label className="flex flex-col gap-1 text-sm font-semibold">{label}
@@ -28,6 +31,24 @@ function Inner({ me }: { me: any }) {
   )
   return (
     <div className="flex flex-col gap-4">
+      {me.mustChangePassword && <Card className="border-accent/60">
+        <h2 className="font-heading text-lg font-semibold">Ustaw własne hasło testera</h2>
+        <p className="mt-1 text-sm text-muted-foreground">To konto zostało utworzone z hasłem tymczasowym. Zmień je przed rozpoczęciem testów.</p>
+        <form className="mt-3 flex flex-col gap-3" onSubmit={async (e) => {
+          e.preventDefault()
+          setPasswordNote('')
+          const changed = await authClient.changePassword({ currentPassword, newPassword })
+          if (changed.error) { setPasswordNote('Nie udało się zmienić hasła. Sprawdź hasło tymczasowe.'); return }
+          const marked = await send('/api/tester/password', 'POST', { changed: true })
+          setPasswordNote(marked.ok ? 'Hasło zostało zmienione.' : 'Hasło zmieniono, ale nie udało się zaktualizować statusu.')
+          if (marked.ok) location.reload()
+        }}>
+          <input required type="password" autoComplete="current-password" placeholder="Hasło tymczasowe" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} className={input}/>
+          <input required minLength={10} type="password" autoComplete="new-password" placeholder="Nowe hasło (min. 10 znaków)" value={newPassword} onChange={e=>setNewPassword(e.target.value)} className={input}/>
+          <button className="min-h-11 rounded-xl bg-primary px-4 font-bold text-primary-foreground">Zmień hasło</button>
+          {passwordNote && <p role="status" className="text-sm">{passwordNote}</p>}
+        </form>
+      </Card>}
       <Card>
         <h2 className="mb-3 font-heading text-lg font-semibold">Profil i prywatność</h2>
         <form className="flex flex-col gap-3" onSubmit={async (e) => {

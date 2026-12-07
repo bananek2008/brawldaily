@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { BackButton } from './back-button'
 import { AlertTriangle, Circle, Gem, Shield, Swords, Flame, Leaf } from 'lucide-react'
 import { DIFFICULTY, CAPABILITY_LABEL, type Difficulty, type Capability } from '@/lib/missions'
 import { BLOCKER_LABEL, type Blocker } from '@/lib/modules'
@@ -7,6 +8,7 @@ import { CurrencyMark } from './currency-mark'
 export function PageHeader({ title, lead, children }: { title: string; lead?: string; children?: React.ReactNode }) {
   return (
     <div className="rise mb-7 flex flex-col gap-2.5">
+      <BackButton />
       <h1 className="font-heading text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{title}</h1>
       {lead && <p className="max-w-2xl leading-relaxed text-pretty text-muted-foreground">{lead}</p>}
       {children}

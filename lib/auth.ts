@@ -1,7 +1,9 @@
 import { betterAuth } from 'better-auth'
+import { multiSession } from 'better-auth/plugins'
 import { pool } from '@/lib/db'
 
 export const auth = betterAuth({
+  plugins: [multiSession({ maximumSessions: 2 })],
   database: pool,
   baseURL: process.env.BETTER_AUTH_URL ?? (process.env.NODE_ENV === 'development' ? process.env.V0_RUNTIME_URL : undefined),
   emailAndPassword: {
