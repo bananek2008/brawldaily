@@ -230,7 +230,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-2xl flex-col px-4 py-4 sm:px-5">
         <main id="content" className="flex-1">
-          {children}
+          {me?.isTester && pathname === '/' && <div className="mb-5"><TesterBanner /></div>}
+          {Date.now() < new Date('2027-01-01T00:00:00+01:00').getTime() && !me?.authenticated && pathname !== '/sign-in' && pathname !== '/admin/login' ? (
+            <section className="bd-card mx-auto mt-10 max-w-lg rounded-3xl border p-6 text-center">
+              <h1 className="font-heading text-2xl font-black">Dostęp przed premierą</h1>
+              <p className="mt-2 text-sm text-muted-foreground">BrawlDaily jest obecnie dostępne wyłącznie dla administratora i zaproszonych testerów. Zaloguj się przypisanym kontem.</p>
+              <Link href="/sign-in" className="mt-5 inline-flex min-h-12 items-center rounded-2xl bg-primary px-6 font-bold text-primary-foreground">Przejdź do logowania</Link>
+            </section>
+          ) : pathname === '/sign-up' && Date.now() < new Date('2027-01-01T00:00:00+01:00').getTime() ? (
+            <section className="bd-card rounded-3xl border p-6 text-center"><h1 className="font-heading text-xl font-black">Rejestracja przed premierą jest zamknięta</h1><p className="mt-2 text-sm text-muted-foreground">Konta testowe są tworzone przez administratora.</p><Link href="/sign-in" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-primary px-5 font-bold text-primary-foreground">Zaloguj się</Link></section>
+          ) : children}
         </main>
         <footer className="mt-12 flex flex-col gap-2 border-t border-border pt-6 text-sm leading-relaxed text-muted-foreground">
           <p className="flex gap-4">
