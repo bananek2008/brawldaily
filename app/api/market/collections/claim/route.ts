@@ -1,12 +1,12 @@
 import { pool } from '@/lib/db'
 import { json, body, withUser } from '@/lib/server/api'
 import { ensureMarketSchema } from '@/lib/server/market'
-import { credit, EconomyError } from '@/lib/server/engine'
+import { creditInTransaction, EconomyError } from '@/lib/server/engine'
 
 export const POST = withUser(async (user, req) => {
   await ensureMarketSchema()
   const input = await body<{ collectionId?: unknown }>(req)
-  if (typeof input.collectionId !== 'string' || input.collectionId.length > 100) return json({error:'invalid'},400)
+  if (typeof input.collectionId !== 'string' || input.collectionId.length < 1 || input.collectionId.length > 100) return json({error:'invalid'},400)
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
@@ -20,23 +20,20 @@ export const POST = withUser(async (user, req) => {
     if(!claimed.rowCount){await client.query('ROLLBACK');return json({error:'already_claimed'},409)}
     if(collection.reward_item_id){
       await client.query(`INSERT INTO market_purchases(user_id,item_id,price_paid,grant_type)
-        SELECT $1,id,price,'collection_reward' FROM market_items WHERE id=$2
+        SELECT $1,id,price,'collection_reward' FROM market_items WHERE id=$2 AND category=ANY(ARRAY['pin','spray','profile_icon','title','profile_theme'])
         ON CONFLICT(user_id,item_id) DO NOTHING`,[user.id,collection.reward_item_id])
     }
+    const reward=Number(collection.reward_bc)
+    const credited=reward>0?await creditInTransaction(client,{
+      userId:user.id,amount:reward,reason:'Ukończenie kolekcji: '+collection.name,sourceType:'achievement',
+      sourceId:'collection:'+collection.id,idempotencyKey:'market-collection:'+user.id+':'+collection.id,capDaily:true,
+    }):null
+    const balance=credited?.balance??Number((await client.query('SELECT COALESCE(sum(amount),0)::int AS b FROM bc_ledger WHERE user_id=$1',[user.id])).rows[0].b)
     await client.query('COMMIT')
-    try {
-      const reward=Number(collection.reward_bc)
-      if(reward>0) await credit({userId:user.id,amount:reward,reason:'Ukończenie kolekcji: '+collection.name,sourceType:'achievement',sourceId:'collection:'+collection.id,idempotencyKey:'market-collection:'+user.id+':'+collection.id,capDaily:true})
-      const balance=await pool.query('SELECT COALESCE(sum(amount),0)::int AS b FROM bc_ledger WHERE user_id=$1',[user.id])
-      return json({ok:true,rewardBc:reward,balance:balance.rows[0].b})
-    } catch(error) {
-      await pool.query('DELETE FROM market_collection_claims WHERE user_id=$1 AND collection_id=$2',[user.id,collection.id])
-      if(collection.reward_item_id) await pool.query("DELETE FROM market_purchases WHERE user_id=$1 AND item_id=$2 AND grant_type='collection_reward'",[user.id,collection.reward_item_id])
-      if(error instanceof EconomyError)return json({error:error.message},429)
-      throw error
-    }
+    return json({ok:true,rewardBc:reward,balance})
   } catch(error) {
     await client.query('ROLLBACK').catch(()=>{})
+    if(error instanceof EconomyError)return json({error:error.message},429)
     console.error('[market] collection reward failed',error)
     return json({error:'server'},500)
   } finally { client.release() }
