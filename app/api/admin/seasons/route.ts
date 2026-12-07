@@ -6,7 +6,8 @@ import { getUser, isAdminEmail, audit } from '@/lib/server/session'
 async function admin(){const u=await getUser();return u&&isAdminEmail(u.email)?u:null}
 function validImage(v:unknown){if(v===null||v==='')return null;const s=String(v);return s.length<=3000000&&(/^https:\/\//i.test(s)||/^data:image\/(png|jpeg|webp);base64,/i.test(s))?s:undefined}
 function defaults(level:number,name:string,theme:string){const free=level%3===0?{type:'profile_icon',name:'Ikona · '+name+' '+level,theme}:{type:'brawlcoins',name:'Nagroda BC',amount:40+level*5};const premium=level%2===0?{type:'visual_effect',name:'Efekt · '+name+' '+level,theme}:{type:'brawlcoins',name:'Nagroda Premium BC',amount:100+level*8};return {free:level%3===0?free:level===35?{type:'badge',name:'Odznaka finałowa · '+name,theme}:free,premium:level===35?{type:'profile_theme',name:'Motyw Premium · '+name,theme,rarity:'legendary'}:premium}}
-function validLocal(v:unknown){const s=String(v??'');return /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/.test(s)?s:''}\nfunction threshold(level:number){return level<=1?0:Math.round((level-1)*75+((level-2)*(level-1)/2)*4)}
+function validLocal(v:unknown){const s=String(v??'');return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)?s:''}
+function threshold(level:number){return level<=1?0:Math.round((level-1)*75+((level-2)*(level-1)/2)*4)}
 export async function GET(){
  const u=await admin();if(!u)return json({error:'forbidden'},403);await ensureSeasonsSchema()
  const [r,l,stats]=await Promise.all([
@@ -62,7 +63,7 @@ export async function POST(req:Request){
  }
  if(b.action==='duplicate'){
   const sourceId=String(b.id??''),month=String(b.month??'')
-  if(!/^20\\d{2}-(0[1-9]|1[0-2])$/.test(month))return json({error:'invalid_month'},400)
+  if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))return json({error:'invalid_month'},400)
   const id='season-'+month,[yr,mo]=month.split('-').map(Number),numInput=Number(b.season_number??0)
   const c=await pool.connect();try{await c.query('BEGIN');const source=await c.query('SELECT * FROM season_definitions WHERE id=$1',[sourceId]);if(!source.rowCount){await c.query('ROLLBACK');return json({error:'source_not_found'},404)}
    const src=source.rows[0],num=numInput||Number((await c.query('SELECT COALESCE(max(season_number),0)+1 n FROM season_definitions')).rows[0].n)
