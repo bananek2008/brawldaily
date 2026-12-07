@@ -40,17 +40,17 @@ export function MarketAdminPanel(){
   try{
    const dataUrl=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(file)})
    const img=await new Promise<HTMLImageElement>((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=reject;image.src=dataUrl})
-   const canvas=document.createElement('canvas');const scale=Math.min(1,512/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale))
+   const canvas=document.createElement('canvas');const maxDimension=form.category==='profile_theme'?1600:512;const scale=Math.min(1,maxDimension/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale))
    const ctx=canvas.getContext('2d');if(!ctx)throw new Error('canvas')
    ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height)
-   set('imageUrl',canvas.toDataURL('image/webp',0.84));setNotice('Grafika przygotowana (maks. 512 px, WebP). Zapisz ofertę, aby ją utrwalić.')
+   set('imageUrl',canvas.toDataURL('image/webp',0.84));setNotice('Grafika przygotowana i zoptymalizowana. Zapisz ofertę, aby ją utrwalić.')
   }catch{setNotice('Nie udało się przetworzyć grafiki.')}
  }
  if(error)return <p role="alert">Nie udało się załadować Market panelu.</p>
  if(!data)return <p role="status">Ładowanie ofert Marketu…</p>
  return <div className="flex flex-col gap-4">
   <Card><div className="flex flex-wrap gap-2" role="tablist" aria-label="Kategorie ofert Marketu">{cats.map(([id,label])=><button key={id} role="tab" aria-selected={category===id} onClick={()=>{setCategory(id);setForm({...blank(),category:id})}} className={`min-h-11 rounded-xl border px-3 text-sm font-semibold ${category===id?'border-primary bg-primary text-primary-foreground':'border-border bg-secondary'}`}>{label} <span className="opacity-70">({data.items.filter(x=>x.category===id&&x.active).length})</span></button>)}</div></Card>
-  <Card><div className="flex items-center justify-between gap-3"><div><h3 className="font-heading text-lg font-bold">{form.id?'Edytuj ofertę':'Dodaj ofertę'}</h3><p className="text-xs text-muted-foreground">Grafiki są automatycznie skalowane do 512 px i kompresowane do WebP.</p></div><button onClick={()=>setForm({...blank(),category})} className="min-h-10 rounded-xl bg-secondary px-3 text-sm font-semibold">Wyczyść</button></div>
+  <Card><div className="flex items-center justify-between gap-3"><div><h3 className="font-heading text-lg font-bold">{form.id?'Edytuj ofertę':'Dodaj ofertę'}</h3><p className="text-xs text-muted-foreground">Grafiki są automatycznie skalowane do 512 px (kosmetyki) lub 1600 px (tła) i kompresowane do WebP.</p></div><button onClick={()=>setForm({...blank(),category})} className="min-h-10 rounded-xl bg-secondary px-3 text-sm font-semibold">Wyczyść</button></div>
    <div className="mt-4 grid gap-3 sm:grid-cols-2">
     <label className="text-sm font-semibold">Nazwa<input className={input+' mt-1'} maxLength={80} value={form.name} onChange={e=>set('name',e.target.value)}/></label>
     <label className="text-sm font-semibold">Cena w BC<input className={input+' mt-1'} type="number" min="1" max="100000" value={form.price} onChange={e=>set('price',e.target.value)}/></label>
