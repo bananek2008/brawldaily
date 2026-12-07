@@ -83,7 +83,7 @@ export async function awardSeasonXpInTransaction(client:PoolClient,userId:string
  const s=await client.query("SELECT id FROM season_definitions WHERE published=true AND starts_at<=now() AND ends_at>now() ORDER BY starts_at DESC LIMIT 1")
  if(!s.rows[0])return 0
  const seasonId=s.rows[0].id
- const caps:Record<string,number>={daily:40,weekly:120,monthly:260,seasonal:350}
+ const caps:Record<string,number>={daily:45,weekly:140,monthly:300,seasonal:400}
  const cap=caps[category]??0
  const earned=await client.query("SELECT COALESCE(sum(xp),0)::int xp FROM season_xp_events WHERE user_id=$1 AND season_id=$2 AND source_type='mission' AND period_category=$3 AND period_key=$4",[userId,seasonId,category,periodKey])
  const award=Math.max(0,Math.min(base,cap-Number(earned.rows[0].xp)))
