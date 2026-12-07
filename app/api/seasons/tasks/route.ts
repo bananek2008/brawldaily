@@ -30,12 +30,13 @@ export const POST=withUser(async(user,req)=>{
   const t=found.rows[0];if(!t){await c.query('ROLLBACK');return json({error:'task_unavailable'},404)}
   const period=taskPeriod(t.category,t.id),progress=await getTaskProgress(c,user.id,t,period)
   if(progress<Number(t.target_count)){await c.query('ROLLBACK');return json({error:'not_complete',progress,target:t.target_count},409)}
-  const ins=await c.query("INSERT INTO season_task_claims(user_id,task_id,season_id,period_key,xp) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING xp",[user.id,id,s.id,period,Number(t.xp_reward)])
+  const used=await c.query("SELECT COALESCE(sum(xp),0)::int xp FROM season_task_claims WHERE user_id=$1 AND season_id=$2 AND task_id IN (SELECT id FROM season_tasks WHERE season_id=$2 AND category=$3) AND period_key=$4",[user.id,s.id,t.category,period])
+  const cap=CAPS[t.category]??120,prior=Number(used.rows[0].xp),difficultyBonus=t.difficulty==='expert'?10:t.difficulty==='hard'?5:0
+  const award=Math.max(0,Math.min(Number(t.xp_reward)+difficultyBonus,cap-prior))
+  const ins=await c.query("INSERT INTO season_task_claims(user_id,task_id,season_id,period_key,xp) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING xp",[user.id,id,s.id,period,award])
   if(!ins.rowCount){await c.query('ROLLBACK');return json({error:'already_claimed'},409)}
-  const used=await c.query("SELECT COALESCE(sum(xp),0)::int xp FROM season_task_claims WHERE user_id=$1 AND season_id=$2 AND task_id IN (SELECT id FROM season_tasks WHERE category=$3) AND period_key=$4",[user.id,s.id,t.category,period])
-  const cap=CAPS[t.category]??120,prior=Number(used.rows[0].xp)-Number(t.xp_reward),award=Math.max(0,Math.min(Number(t.xp_reward),cap-prior))
   if(award>0){
-   const event=await c.query("INSERT INTO season_xp_events(user_id,season_id,source_key,xp) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING xp",[user.id,s.id,'season-task:'+id+':'+period,award])
+   const event=await c.query("INSERT INTO season_xp_events(user_id,season_id,source_key,xp,source_type,period_category,period_key) VALUES($1,$2,$3,$4,'task',$5,$6) ON CONFLICT DO NOTHING RETURNING xp",[user.id,s.id,'season-task:'+id+':'+period,award,t.category,period])
    if(event.rowCount)await c.query("INSERT INTO season_progress(user_id,season_id,xp_total) VALUES($1,$2,$3) ON CONFLICT(user_id,season_id) DO UPDATE SET xp_total=season_progress.xp_total+EXCLUDED.xp_total,updated_at=now()",[user.id,s.id,award])
   }
   let bonus=0
