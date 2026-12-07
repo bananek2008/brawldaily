@@ -25,7 +25,8 @@ export const GET = withUser(async (user) => {
     ownedCount:owned.rows.length,
     collections:collections.rows.map(x=>{const count=x.item_ids.filter((id:string)=>ownedIds.has(id)).length;return {...x,ownedCount:count,totalCount:x.item_ids.length,completion:Math.round(count/x.item_ids.length*100),claimed:claimedIds.has(x.id),rewardItemId:x.reward_item_id,rewardItemName:x.reward_item_name}}),
     bundles:bundles.rows.map(x=>({...x,ownedCount:x.item_ids.filter((id:string)=>ownedIds.has(id)).length,totalCount:x.item_ids.length,available:x.item_ids.every((id:string)=>!ownedIds.has(id))})),
-    bonuses:{daily,weekly,monthly,event,cap:{daily:20,weekly:20,monthly:20,event:15}},\n    activeEvents,
+    bonuses:{daily,weekly,monthly,event,cap:{daily:20,weekly:20,monthly:20,event:15}},
+    activeEvents,
   })
 })
 
