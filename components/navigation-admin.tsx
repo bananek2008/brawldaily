@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 import { Archive, Backpack, BarChart3, CalendarCheck, CalendarDays, ChartColumn, Coins, Compass, Crown, Gamepad2, Gift, Globe, Heart, Home, Layers, Link2, Search, Settings, Shield, ShoppingBag, Shuffle, Sparkles, Star, Target, Ticket, Trophy, User, Users, Wrench, Zap } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -21,6 +21,7 @@ export function NavigationAdmin(){
  const [note,setNote]=useState('')
  const items=data?.items??[]
  const current=items.find(x=>x.href===selected)??items[0]
+ useEffect(()=>{if(!selected&&items[0]){setSelected(items[0].href);setPl(items[0].pl);setEn(items[0].en);setIcon(items[0].icon)}},[items,selected])
  function choose(item:Item){setSelected(item.href);setPl(item.pl);setEn(item.en);setIcon(item.icon);setNote('')}
  async function save(){
   if(!current||busy)return
