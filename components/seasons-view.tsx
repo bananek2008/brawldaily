@@ -23,7 +23,7 @@ export function SeasonsView(){
  if(!s)return <section className="rounded-3xl border border-border bg-card p-8"><h1 className="font-heading text-3xl font-bold">BrawlDaily Seasons</h1><p className="mt-2 text-muted-foreground">Obecnie nie ma opublikowanego sezonu.</p></section>
  const claimedXp=Number(s.xp),level=Number(s.level),premium=!!s.premium
  return <div className="flex flex-col gap-5">
-  <section className="relative overflow-hidden rounded-[2rem] border border-violet-400/30 bg-gradient-to-br from-[#101b36] via-[#30205b] to-[#071b35] p-5 sm:p-8">
+  <section className="relative overflow-hidden rounded-[2rem] border border-violet-400/30 bg-gradient-to-br from-[#101b36] via-[#30205b] to-[#071b35] p-5 sm:p-8" style={s.season.banner_url?{backgroundImage:'linear-gradient(120deg,rgba(8,13,31,.94),rgba(22,16,55,.72)),url('+JSON.stringify(s.season.banner_url)+')',backgroundSize:'cover',backgroundPosition:'center'}:undefined}>
    <div className="absolute -right-12 -top-20 size-64 rounded-full bg-fuchsia-500/20 blur-3xl"/>
    <div className="relative">
     <p className="text-xs font-black uppercase tracking-[.25em] text-violet-200">BRAWLDAILY SEASONS · SEZON {s.season.season_number}</p>
