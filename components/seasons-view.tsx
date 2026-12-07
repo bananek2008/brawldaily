@@ -3,6 +3,7 @@ import useSWR from 'swr'
 import { useEffect, useMemo, useState } from 'react'
 import { fetcher, send } from '@/components/use-api'
 import { SeasonsTasks } from '@/components/seasons-tasks'
+import { CurrencyMark } from '@/components/currency-mark'
 
 type Reward={type:string;name:string;amount?:number;rarity?:string;image_url?:string|null;description?:string}
 type Level={level:number;xp_required:number;free_reward:Reward;premium_reward:Reward;freeClaimed:boolean;premiumClaimed:boolean}
@@ -38,15 +39,15 @@ export function SeasonsView(){
     <p className="mt-2 text-xs text-violet-100/65">{dateLabel(s.season.starts_at)} – {dateLabel(new Date(new Date(s.season.ends_at).getTime()-60000).toISOString())} · czas polski</p>
     <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
      <div className="rounded-2xl bg-black/25 p-3"><p className="text-xs text-violet-100/70">Twój poziom</p><p className="text-2xl font-bold">{level}/{maxLevel}</p></div>
-     <div className="rounded-2xl bg-black/25 p-3"><p className="text-xs text-violet-100/70">Zdobyte Season XP</p><p className="text-2xl font-bold">{claimedXp.toLocaleString('pl-PL')}</p></div>
+     <div className="rounded-2xl bg-black/25 p-3"><p className="text-xs text-violet-100/70">Zdobyte Season XP</p><p className="flex items-center gap-2 text-2xl font-bold"><CurrencyMark type="xp" className="size-7"/>{claimedXp.toLocaleString('pl-PL')}</p></div>
      <div className="col-span-2 rounded-2xl bg-black/25 p-3 sm:col-span-1"><p className="text-xs text-violet-100/70">Do końca sezonu</p><p className="font-mono text-xl font-black tracking-wider tabular-nums">{clock(endMs)}</p></div>
     </div>
     <div className="mt-5 rounded-2xl border border-white/10 bg-black/25 p-4">
      <div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs font-bold uppercase tracking-wider text-violet-100/70">Postęp do kolejnego poziomu</p><p className="mt-1 text-lg font-black">{nextXp===null?'Maksymalny poziom osiągnięty':`Poziom ${level+1} · brakuje ${remaining.toLocaleString('pl-PL')} XP`}</p></div><p className="text-sm font-bold tabular-nums text-cyan-200">{nextXp===null?'100%':`${Math.floor(progress)}%`}</p></div>
      <div className="mt-3 h-4 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-cyan-300 via-sky-400 to-fuchsia-400 shadow-[0_0_18px_rgba(103,232,249,.4)] transition-[width] duration-700" style={{width:progress+'%'}}/></div>
-     <div className="mt-2 flex justify-between gap-2 text-xs text-violet-100/65"><span>{claimedXp.toLocaleString('pl-PL')} XP</span><span>{nextXp===null?'Ukończono karnet':`${nextXp.toLocaleString('pl-PL')} XP do poziomu ${level+1}`}</span></div>
+     <div className="mt-2 flex justify-between gap-2 text-xs text-violet-100/65"><span className="inline-flex items-center gap-1"><CurrencyMark type="xp" className="size-4"/>{claimedXp.toLocaleString('pl-PL')} XP</span><span className="inline-flex items-center gap-1">{nextXp===null?'Ukończono karnet':<><CurrencyMark type="xp" className="size-4"/>{nextXp.toLocaleString('pl-PL')} XP do poziomu {level+1}</>}</span></div>
     </div>
-    {!premium&&<button disabled={busy} onClick={()=>void action('/api/seasons/premium')} className="mt-5 min-h-12 rounded-2xl bg-amber-300 px-5 font-extrabold text-slate-950 disabled:opacity-50">Kup Premium · {Number(s.season.premium_price).toLocaleString('pl-PL')} BC</button>}
+    {!premium&&<button disabled={busy} onClick={()=>void action('/api/seasons/premium')} className="mt-5 min-h-12 rounded-2xl bg-amber-300 px-5 font-extrabold text-slate-950 disabled:opacity-50">Kup Premium · {Number(s.season.premium_price).toLocaleString('pl-PL')} <CurrencyMark type="brawlcoins" className="inline-block size-4 align-text-bottom"/> BC</button>}
     {premium&&<p className="mt-4 inline-flex rounded-xl bg-emerald-400/15 px-3 py-2 text-sm font-bold text-emerald-200">✓ Premium odblokowane na ten sezon</p>}
     <p role="status" className="mt-2 text-sm text-violet-100">{note}</p>
    </div>
@@ -67,7 +68,7 @@ export function SeasonsView(){
         <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-secondary sm:size-14">{reward.image_url?<img src={reward.image_url} alt="" className="size-full object-contain"/>:<span className="px-1 text-[8px] font-bold uppercase leading-tight text-muted-foreground">{reward.type==='brawlcoins'?'BC':reward.type}</span>}</div>
         <div className="min-w-0"><p className="line-clamp-2 text-[11px] font-bold leading-tight sm:text-sm">{reward.name}</p><p className="mt-1 text-[10px] text-muted-foreground sm:text-xs">{reward.type==='brawlcoins'?'+ '+reward.amount+' BC':reward.rarity??reward.type}</p></div>
        </div>
-       <p className="mt-2 text-center text-[9px] text-muted-foreground sm:text-left sm:text-[10px]">{Number(l.xp_required).toLocaleString('pl-PL')} XP</p>
+       <p className="mt-2 flex items-center justify-center gap-1 text-[9px] text-muted-foreground sm:justify-start sm:text-[10px]"><CurrencyMark type="xp" className="size-3.5"/>{Number(l.xp_required).toLocaleString('pl-PL')} XP</p>
        <button disabled={!canClaim} onClick={()=>void action('/api/seasons/rewards/claim',{level:l.level,track:track.key})} className={`mt-2 min-h-9 w-full rounded-lg px-1 text-[10px] font-extrabold sm:min-h-10 sm:rounded-xl sm:text-xs ${claimed?'bg-emerald-500/15 text-emerald-300':'bg-secondary hover:bg-primary/15'} disabled:cursor-not-allowed disabled:opacity-45`}>{claimed?'✓ Odebrano':!unlocked?'Zablokowana':track.key==='premium'&&!premium?'Premium':busy?'Chwila…':'Odbierz'}</button>
       </article>})}
      </div>

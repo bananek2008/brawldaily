@@ -5,6 +5,7 @@ import useSWR from 'swr'
 import { AuthGate } from './auth-gate'
 import { BCAmount, Card } from './ui-bits'
 import { fetcher } from './use-api'
+import { CurrencyMark } from './currency-mark'
 
 type Entry = { id: string; amount: number; reason: string; source_type: string; balance_after: number; actor: string; created_at: string }
 
@@ -18,8 +19,8 @@ function WalletInner() {
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-3 sm:grid-cols-3">
-        <Card><p className="text-sm text-muted-foreground">Saldo</p><p className="font-heading text-3xl font-semibold tabular-nums">{data.balance} BC</p></Card>
-        <Card><p className="text-sm text-muted-foreground">Zdobyte łącznie</p><p className="font-heading text-3xl font-semibold tabular-nums">{data.earned} BC</p></Card>
+        <Card><p className="text-sm text-muted-foreground">Saldo</p><p className="font-heading text-3xl font-semibold tabular-nums"><span className="inline-flex items-center gap-2"><CurrencyMark type="brawlcoins" className="size-7"/>{data.balance} BC</span></p></Card>
+        <Card><p className="text-sm text-muted-foreground">Zdobyte łącznie</p><p className="font-heading text-3xl font-semibold tabular-nums"><span className="inline-flex items-center gap-2"><CurrencyMark type="brawlcoins" className="size-7"/>{data.earned} BC</span></p></Card>
         <Card><p className="text-sm text-muted-foreground">Dzisiejszy limit misji</p><p className="font-heading text-3xl font-semibold tabular-nums">{data.todayEarned}/{data.dailyCap}</p></Card>
       </div>
       <Card>
