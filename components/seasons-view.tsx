@@ -2,6 +2,8 @@
 import useSWR from 'swr'
 import { useState } from 'react'
 import { fetcher, send } from '@/components/use-api'
+import Link from 'next/link'
+import { SeasonsTasks } from '@/components/seasons-tasks'
 
 type Reward={type:string;name:string;amount?:number;rarity?:string}
 type Level={level:number;xp_required:number;free_reward:Reward;premium_reward:Reward;freeClaimed:boolean;premiumClaimed:boolean}
@@ -59,5 +61,7 @@ export function SeasonsView(){
     </article>
    })}
   </div>
+  <div className="flex justify-end"><Link href="/seasons/collection" className="min-h-11 rounded-xl border border-violet-400/30 bg-violet-500/10 px-4 py-3 text-sm font-bold text-violet-200">Otwórz kolekcję kosmetyków →</Link></div>
+  <SeasonsTasks/>
  </div>
 }
