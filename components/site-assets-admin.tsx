@@ -26,7 +26,7 @@ export function SiteAssetsAdmin({ mode }: { mode: 'currencies' | 'branding' }) {
     setBusy(key)
     const reader = new FileReader()
     reader.onload = async () => {
-      const result = await send('/api/admin/site-assets', 'POST', { key, dataUrl: reader.result })
+      const result = await send('/api/admin/site-assets', 'POST', { key, dataUrl: typeof reader.result === 'string' ? reader.result : '' })
       setNote(result.ok ? 'Grafika została zapisana i będzie używana globalnie.' : `Nie udało się zapisać grafiki: ${result.data?.error ?? result.status}`)
       await mutate()
       setBusy('')
