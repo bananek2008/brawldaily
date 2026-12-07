@@ -59,7 +59,7 @@ export async function ensureSeasonFeaturesSchema(){
     ['season-achievements','seasonal','Łowca osiągnięć','Odblokuj trzy osiągnięcia w tym sezonie.','achievement_claims',3,140,'expert']
    ] as const
    for(const t of seeds){
-    await pool.query("INSERT INTO season_tasks(id,season_id,category,title,description,difficulty,xp_reward,source_type,target_count,starts_at,ends_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,CASE WHEN $3='daily' THEN date_trunc('day',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw' WHEN $3='weekly' THEN date_trunc('week',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw' ELSE $10 END,CASE WHEN $3='daily' THEN (date_trunc('day',now() AT TIME ZONE 'Europe/Warsaw')+interval '1 day') AT TIME ZONE 'Europe/Warsaw' WHEN $3='weekly' THEN (date_trunc('week',now() AT TIME ZONE 'Europe/Warsaw')+interval '1 week') AT TIME ZONE 'Europe/Warsaw' ELSE $11 END) ON CONFLICT(id) DO NOTHING",
+    await pool.query("INSERT INTO season_tasks(id,season_id,category,title,description,difficulty,xp_reward,source_type,target_count,starts_at,ends_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT(id) DO NOTHING",
     [t[0],s.id,t[1],t[2],t[3],t[7],t[6],t[4],t[5],s.starts_at,s.ends_at])
    }
   }
@@ -78,24 +78,27 @@ export function taskPeriod(category:string,taskId:string,now=new Date()){
 }
 
 export async function getTaskProgress(client:PoolClient,userId:string,task:any,periodKey:string){
- const start=task.category==='daily'||task.category==='weekly'?periodKey+' 00:00:00':task.starts_at
+ const periodic=task.category==='daily'||task.category==='weekly'
  const days=task.category==='daily'?1:7
- const end=task.category==='daily'||task.category==='weekly'?new Date(new Date(periodKey+'T00:00:00Z').getTime()+days*86400000):task.ends_at
+ const endKey=periodic?(()=>{const d=new Date(periodKey+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)+' 00:00:00'})():task.ends_at
+ const start=periodic?periodKey+' 00:00:00':task.starts_at
+ const startExpr=periodic?"($2::timestamp AT TIME ZONE 'Europe/Warsaw')":"$2::timestamptz"
+ const endExpr=periodic?"($3::timestamp AT TIME ZONE 'Europe/Warsaw')":"$3::timestamptz"
  const target=Number(task.target_count)
  let r
  switch(task.source_type){
   case 'mission_claims':
-   r=await client.query("SELECT count(*)::int c FROM mission_claims WHERE user_id=$1 AND claimed_at >= $2::timestamptz AND claimed_at < $3::timestamptz",[userId,start,end]);break
+   r=await client.query("SELECT count(*)::int c FROM mission_claims WHERE user_id=$1 AND claimed_at >= ${startExpr} AND claimed_at < ${endExpr}",[userId,start,endKey]);break
   case 'login_days':
-   r=await client.query("SELECT count(DISTINCT day)::int c FROM activity WHERE user_id=$1 AND kind='login' AND day >= ($2::timestamptz AT TIME ZONE 'Europe/Warsaw')::date AND day < ($3::timestamptz AT TIME ZONE 'Europe/Warsaw')::date",[userId,start,end]);break
+   r=await client.query("SELECT count(DISTINCT day)::int c FROM activity WHERE user_id=$1 AND kind='login' AND day >= ${periodic?'$2::timestamp::date':'($2::timestamptz AT TIME ZONE \'Europe/Warsaw\')::date'} AND day < ${periodic?'$3::timestamp::date':'($3::timestamptz AT TIME ZONE \'Europe/Warsaw\')::date'}",[userId,start,end]);break
   case 'daily_bonus':
    r=await client.query("SELECT count(*)::int c FROM activity WHERE user_id=$1 AND kind='daily_bonus' AND day >= ($2::timestamptz AT TIME ZONE 'Europe/Warsaw')::date AND day < ($3::timestamptz AT TIME ZONE 'Europe/Warsaw')::date",[userId,start,end]);break
   case 'market_purchases':
-   r=await client.query("SELECT count(*)::int c FROM market_purchases WHERE user_id=$1 AND purchased_at >= $2::timestamptz AND purchased_at < $3::timestamptz",[userId,start,end]);break
+   r=await client.query("SELECT count(*)::int c FROM market_purchases WHERE user_id=$1 AND purchased_at >= ${startExpr} AND purchased_at < ${endExpr}",[userId,start,end]);break
   case 'achievement_claims':
-   r=await client.query("SELECT count(*)::int c FROM user_achievements WHERE user_id=$1 AND unlocked_at >= $2::timestamptz AND unlocked_at < $3::timestamptz",[userId,start,end]);break
+   r=await client.query("SELECT count(*)::int c FROM user_achievements WHERE user_id=$1 AND unlocked_at >= ${startExpr} AND unlocked_at < ${endExpr}",[userId,start,end]);break
   case 'battle_count':
-   r=await client.query("SELECT count(*)::int c FROM battles WHERE user_id=$1 AND battle_time >= $2::timestamptz AND battle_time < $3::timestamptz",[userId,start,end]);break
+   r=await client.query("SELECT count(*)::int c FROM battles WHERE user_id=$1 AND battle_time >= ${startExpr} AND battle_time < ${endExpr}",[userId,start,end]);break
   default:return 0
  }
  return Math.min(target,Number(r.rows[0]?.c??0))
