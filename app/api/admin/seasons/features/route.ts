@@ -16,7 +16,7 @@ export async function GET(){
   pool.query("SELECT * FROM season_tasks ORDER BY starts_at DESC,category,title"),
   pool.query("SELECT * FROM season_cosmetics ORDER BY created_at DESC"),
   pool.query("SELECT id,season_number,name,subtitle,theme,accent,banner_url,starts_at,ends_at,published,premium_price,level_count FROM season_definitions ORDER BY starts_at DESC LIMIT 18"),
-  pool.query("SELECT id,name,data_url,created_at FROM season_assets ORDER BY created_at DESC LIMIT 100")
+  pool.query("SELECT id,name,data_url,created_at FROM season_assets ORDER BY created_at DESC LIMIT 12")
  ])
  return json({tasks:tasks.rows,cosmetics:items.rows,seasons:seasons.rows,assets:assets.rows,sources,categories,cosmeticCategories:cosmetics,rarities})
 }
@@ -25,7 +25,7 @@ export async function POST(req:Request){
  const b=await req.json().catch(()=>({}))
  if(b.action==='save_asset'){
   const name=String(b.name??'').trim().slice(0,100),data=image(b.imageUrl)
-  if(!name||!data||!String(data).startsWith('data:image/webp;base64,')||String(data).length>3000000)return json({error:'invalid_asset'},400)
+  if(!name||!data||!String(data).startsWith('data:image/webp;base64,')||String(data).length>1000000)return json({error:'invalid_asset'},400)
   const id='season-asset-'+crypto.randomUUID()
   await pool.query('INSERT INTO season_assets(id,name,data_url,created_by) VALUES($1,$2,$3,$4)',[id,name,data,u.email])
   await audit(u.email,'season_asset_upload',{id,name});return json({ok:true,id})
