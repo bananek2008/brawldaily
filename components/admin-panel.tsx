@@ -40,7 +40,7 @@ export function AdminPanel() {
       <p role="status" className="text-sm text-accent">{note}</p>
       {tab==='overview'&&<div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {[['Użytkownicy', c.users], ['Połączone konta', c.linked], ['Odebrane misje', c.claims], ['BC wydane', c.issued], ['Otwarte zgłoszenia', c.open_reports]].map(([l, v]) => <Card key={String(l)}><p className="text-xs text-muted-foreground">{l}</p><p className="font-heading text-2xl font-semibold tabular-nums">{v}</p></Card>)}
-      </div>
+      </div>}
       {tab==='missions'&&<Card>
         <h2 className="mb-3 font-heading text-lg font-semibold">Konfiguracja misji</h2>
         <div className="grid gap-3 sm:grid-cols-4">
@@ -50,7 +50,7 @@ export function AdminPanel() {
         </div>
         <button onClick={() => act({ action: 'mission_config', missionId, active, bc: bc === '' ? null : bc })} className="mt-3 min-h-11 rounded-2xl bg-primary px-5 font-bold text-primary-foreground">Zapisz konfigurację</button>
         {data.config.length > 0 && <p className="mt-2 text-xs text-muted-foreground">Nadpisane: {data.config.map((x: any) => `${x.mission_id}${x.active ? '' : ' (wył.)'}${x.bc_override != null ? ` ${x.bc_override}BC` : ''}`).join(', ')}</p>}
-      </Card>
+      </Card>}
       {tab==='economy'&&<Card>
         <h2 className="mb-1 font-heading text-lg font-semibold">Korekta salda BC</h2>
         <p className="mb-3 text-xs text-muted-foreground">Powstaje nowy wpis w księdze (typ „korekta”). Nie wpływa na rankingi ani statystyki zdobytych BC.</p>
@@ -60,7 +60,7 @@ export function AdminPanel() {
           <input aria-label="Powód" placeholder="Powód (min. 5 znaków)" value={adj.reason} onChange={(e) => setAdj({ ...adj, reason: e.target.value })} className={input} />
         </div>
         <button onClick={() => { if (confirm(`Zastosować korektę ${adj.amount} BC dla ${adj.username}?`)) void act({ action: 'adjust_bc', ...adj }, 'Korekta zapisana w księdze.') }} className="mt-3 min-h-11 rounded-2xl bg-secondary px-5 font-bold">Zastosuj korektę</button>
-      </Card>
+      </Card>}
       {tab==='reports'&&<Card>
         <h2 className="mb-3 font-heading text-lg font-semibold">Kolejka zgłoszeń</h2>
         <ul className="flex flex-col gap-2">
@@ -71,11 +71,11 @@ export function AdminPanel() {
             </li>
           ))}
         </ul>
-      </Card>
+      </Card>}
       {tab==='audit'&&<Card>
         <h2 className="mb-3 font-heading text-lg font-semibold">Dziennik audytu</h2>
         <ul className="flex flex-col gap-1 text-xs">{data.log.map((l: any, i: number) => <li key={i}><span className="text-muted-foreground">{new Date(l.created_at).toLocaleString('pl-PL')}</span> · {l.actor} · <strong>{l.action}</strong> · {JSON.stringify(l.meta)}</li>)}</ul>
-      </Card>
+      </Card>}
       </>}
     </div>
   )
