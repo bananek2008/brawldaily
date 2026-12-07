@@ -1,10 +1,10 @@
 import { pool } from '@/lib/db'
 import { body, json, withUser } from '@/lib/server/api'
-import { ensureMarketSchema, getEquippedBonus } from '@/lib/server/market'
+import { ensureMarketSchema, getEquippedBonus, getActiveBonusEvents } from '@/lib/server/market'
 
 export const GET = withUser(async (user) => {
   await ensureMarketSchema()
-  const [items, owned, balance, collections, bundles, daily, weekly, monthly, event] = await Promise.all([
+  const [items, owned, balance, collections, bundles, daily, weekly, monthly, event, activeEvents] = await Promise.all([
     pool.query(`SELECT id,name,description,category,rarity,price,image_url,emoji,bonus_config,offer_type,starts_at,ends_at,featured
       FROM market_items WHERE active=true AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>now())
       AND (offer_type<>'rotating' OR mod(extract(week from now())::int + (sort_order/10),2)=0)
@@ -14,7 +14,7 @@ export const GET = withUser(async (user) => {
     pool.query('SELECT c.id,c.name,c.description,c.item_ids,c.reward_bc,c.emoji,c.reward_item_id,i.name AS reward_item_name FROM market_collections c LEFT JOIN market_items i ON i.id=c.reward_item_id WHERE c.active=true ORDER BY c.name'),
     pool.query(`SELECT id,name,description,item_ids,price,emoji,ends_at FROM market_bundles
       WHERE active=true AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>now()) ORDER BY name`),
-    getEquippedBonus(user.id,'daily'),getEquippedBonus(user.id,'weekly'),getEquippedBonus(user.id,'monthly'),getEquippedBonus(user.id,'event'),
+    getEquippedBonus(user.id,'daily'),getEquippedBonus(user.id,'weekly'),getEquippedBonus(user.id,'monthly'),getEquippedBonus(user.id,'event'),getActiveBonusEvents(),
   ])
   const ownedIds=new Set(owned.rows.map(x=>x.item_id as string))
   const claimed=await pool.query('SELECT collection_id FROM market_collection_claims WHERE user_id=$1',[user.id])
@@ -25,7 +25,7 @@ export const GET = withUser(async (user) => {
     ownedCount:owned.rows.length,
     collections:collections.rows.map(x=>{const count=x.item_ids.filter((id:string)=>ownedIds.has(id)).length;return {...x,ownedCount:count,totalCount:x.item_ids.length,completion:Math.round(count/x.item_ids.length*100),claimed:claimedIds.has(x.id),rewardItemId:x.reward_item_id,rewardItemName:x.reward_item_name}}),
     bundles:bundles.rows.map(x=>({...x,ownedCount:x.item_ids.filter((id:string)=>ownedIds.has(id)).length,totalCount:x.item_ids.length,available:x.item_ids.every((id:string)=>!ownedIds.has(id))})),
-    bonuses:{daily,weekly,monthly,event,cap:{daily:20,weekly:20,monthly:20,event:15}},
+    bonuses:{daily,weekly,monthly,event,cap:{daily:20,weekly:20,monthly:20,event:15}},\n    activeEvents,
   })
 })
 
