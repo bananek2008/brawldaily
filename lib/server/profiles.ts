@@ -13,7 +13,7 @@ export type PublicProfile = {
   stats?: { name: string; tag: string; trophies: number | null; expLevel: number | null; clubName: string | null; status: string }
   achievements?: { count: number }
   earned?: number
-  loadout?: { pins: { name: string; emoji: string }[]; sprays: { name: string; emoji: string }[]; profileIcon: { name: string; emoji: string } | null; title: { name: string; emoji: string } | null; theme:{name:string;emoji:string}|null }
+  loadout?: { pins: { name: string; emoji: string }[]; sprays: { name: string; emoji: string }[]; profileIcon: { name: string; emoji: string } | null; title: { name: string; emoji: string } | null; theme:{name:string;emoji:string;image_url:string|null}|null }
   memberSince: string
   hidden?: boolean
 }
