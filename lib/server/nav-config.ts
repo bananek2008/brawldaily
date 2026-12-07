@@ -37,8 +37,8 @@ export async function ensureNavSchema() {
   )`).then(()=>undefined)
   return ready
 }
-export async function getNavConfig() {
+export async function getNavConfig(): Promise<Record<string, {pl:string;en:string;icon:string}>> {
   await ensureNavSchema()
   const result=await pool.query('SELECT href,label_pl,label_en,icon FROM nav_item_config')
-  return Object.fromEntries(result.rows.map(r=>[r.href,{pl:r.label_pl,en:r.label_en,icon:r.icon}]))
+  return Object.fromEntries(result.rows.map(r=>[r.href,{pl:r.label_pl,en:r.label_en,icon:r.icon}])) as Record<string, {pl:string;en:string;icon:string}>
 }
