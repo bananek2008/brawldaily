@@ -1,10 +1,10 @@
 import { pool } from '@/lib/db'
 import { body, json, withUser } from '@/lib/server/api'
-import { ensureMarketSchema } from '@/lib/server/market'
+import { ensureMarketSchema, getEquippedBonus } from '@/lib/server/market'
 
 export const GET = withUser(async (user) => {
   await ensureMarketSchema()
-  const [items, owned, balance] = await Promise.all([
+  const [items, owned, balance, collections, bundles, dailyBonus, weeklyBonus, monthlyBonus, eventBonus] = await Promise.all([
     pool.query(
       `SELECT id, name, description, category, rarity, price, image_url, emoji
        FROM market_items WHERE active=true ORDER BY sort_order, name`,
