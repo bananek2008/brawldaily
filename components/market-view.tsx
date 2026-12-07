@@ -1,0 +1,184 @@
+'use client'
+
+import { useState } from 'react'
+import useSWR from 'swr'
+import { Coins, PackageCheck, ShoppingBag, Sparkles } from 'lucide-react'
+import { AuthGate } from './auth-gate'
+import { Card } from './ui-bits'
+import { fetcher } from './use-api'
+
+type Category = 'all' | 'pin' | 'spray' | 'profile_icon' | 'title'
+type Rarity = 'common' | 'rare' | 'epic' | 'mythic' | 'legendary' | 'limited'
+type Item = {
+  id: string
+  name: string
+  description: string
+  category: Exclude<Category, 'all'>
+  rarity: Rarity
+  price: number
+  image_url: string | null
+  emoji: string
+  owned: boolean
+}
+type MarketData = { balance: number; items: Item[]; ownedCount: number }
+
+const CATEGORIES: { id: Category; label: string }[] = [
+  { id: 'all', label: 'Wszystkie' },
+  { id: 'pin', label: 'Piny' },
+  { id: 'spray', label: 'Spraye' },
+  { id: 'profile_icon', label: 'Ikony profilu' },
+  { id: 'title', label: 'Tytuły' },
+]
+const RARITY: Record<Rarity, { label: string; color: string }> = {
+  common: { label: 'Pospolity', color: '#a1a1aa' },
+  rare: { label: 'Rzadki', color: '#38bdf8' },
+  epic: { label: 'Epicki', color: '#a78bfa' },
+  mythic: { label: 'Mityczny', color: '#f472b6' },
+  legendary: { label: 'Legendarny', color: '#fbbf24' },
+  limited: { label: 'Specjalny / Limitowany', color: '#fb7185' },
+}
+const CATEGORY_LABEL: Record<Exclude<Category, 'all'>, string> = {
+  pin: 'Pin',
+  spray: 'Spray',
+  profile_icon: 'Ikona profilu',
+  title: 'Tytuł',
+}
+const ERROR_LABEL: Record<string, string> = {
+  insufficient_funds: 'Masz za mało BrawlCoins na ten zakup.',
+  already_owned: 'Ten przedmiot jest już w Twojej kolekcji.',
+  not_found: 'Ten przedmiot nie jest już dostępny.',
+  server: 'Nie udało się zrealizować zakupu. Spróbuj ponownie.',
+}
+
+function MarketInner() {
+  const { data, error, mutate } = useSWR<MarketData>('/api/market', fetcher)
+  const [category, setCategory] = useState<Category>('all')
+  const [selected, setSelected] = useState<Item | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<{ text: string; good: boolean } | null>(null)
+
+  const buy = async () => {
+    if (!selected || busy) return
+    setBusy(true)
+    setMessage(null)
+    try {
+      const response = await fetch('/api/market', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ itemId: selected.id }),
+      })
+      const result = await response.json()
+      if (!response.ok) {
+        setMessage({ text: ERROR_LABEL[result.error] ?? 'Nie udało się zrealizować zakupu.', good: false })
+        if (result.error === 'insufficient_funds' || result.error === 'already_owned') await mutate()
+        return
+      }
+      setMessage({ text: `Kupiono: ${result.itemName}. Pozostałe saldo: ${result.balance} BC.`, good: true })
+      setSelected(null)
+      await mutate()
+    } catch {
+      setMessage({ text: ERROR_LABEL.server, good: false })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (error) return <p role="alert" className="text-sm text-destructive">Nie udało się wczytać sklepu.</p>
+  if (!data) return <p role="status" className="text-sm text-muted-foreground">Ładowanie sklepu…</p>
+
+  const shown = data.items.filter((item) => category === 'all' || item.category === category)
+  const chip = (active: boolean) =>
+    `min-h-11 shrink-0 rounded-full border px-4 text-sm font-semibold transition-colors ${active ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-secondary'}`
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Card className="flex items-center gap-3">
+          <span className="flex size-11 items-center justify-center rounded-2xl bg-accent/15 text-accent"><Coins className="size-6" /></span>
+          <div><p className="text-xs text-muted-foreground">Twoje saldo</p><p className="font-heading text-2xl font-bold tabular-nums">{data.balance} BC</p></div>
+        </Card>
+        <Card className="flex items-center gap-3">
+          <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/15 text-primary"><PackageCheck className="size-6" /></span>
+          <div><p className="text-xs text-muted-foreground">W kolekcji</p><p className="font-heading text-2xl font-bold tabular-nums">{data.ownedCount}</p></div>
+        </Card>
+        <Card className="flex items-center gap-3">
+          <span className="flex size-11 items-center justify-center rounded-2xl bg-secondary text-foreground"><ShoppingBag className="size-6" /></span>
+          <div><p className="text-xs text-muted-foreground">Dostępne przedmioty</p><p className="font-heading text-2xl font-bold tabular-nums">{data.items.length}</p></div>
+        </Card>
+      </div>
+
+      <div role="tablist" aria-label="Kategorie sklepu" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        {CATEGORIES.map((item) => (
+          <button key={item.id} type="button" role="tab" aria-selected={category === item.id} className={chip(category === item.id)} onClick={() => setCategory(item.id)}>
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {message && (
+        <div role="status" aria-live="polite" className={`rounded-2xl border px-4 py-3 text-sm font-semibold ${message.good ? 'border-accent/40 bg-accent/10 text-accent' : 'border-destructive/40 bg-destructive/10 text-destructive'}`}>
+          {message.text}
+        </div>
+      )}
+
+      {shown.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-border p-10 text-center">
+          <Sparkles className="mx-auto mb-2 size-8 text-muted-foreground" />
+          <p className="font-heading text-lg font-semibold">Brak przedmiotów w tej kategorii</p>
+        </div>
+      ) : (
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {shown.map((item) => {
+            const rarity = RARITY[item.rarity]
+            return (
+              <li key={item.id} className="rise">
+                <article className="flex h-full flex-col overflow-hidden rounded-3xl border border-border bg-card">
+                  <div className="relative flex min-h-40 items-center justify-center overflow-hidden bg-gradient-to-br from-secondary via-card to-secondary p-5">
+                    {item.image_url ? (
+                      <img src={item.image_url} alt={item.name} loading="lazy" className="max-h-32 max-w-full object-contain drop-shadow-xl" />
+                    ) : (
+                      <span aria-hidden className="text-7xl drop-shadow-xl">{item.emoji}</span>
+                    )}
+                    <span className="absolute left-3 top-3 rounded-full border px-2.5 py-1 text-[11px] font-bold" style={{ color: rarity.color, borderColor: `${rarity.color}80`, backgroundColor: `${rarity.color}1c` }}>
+                      {rarity.label}
+                    </span>
+                    {item.owned && <span className="absolute right-3 top-3 rounded-full bg-accent px-2.5 py-1 text-[11px] font-bold text-accent-foreground">W kolekcji</span>}
+                  </div>
+                  <div className="flex flex-1 flex-col gap-2 p-4">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{CATEGORY_LABEL[item.category]}</p>
+                    <h2 className="font-heading text-lg font-semibold leading-tight">{item.name}</h2>
+                    <p className="min-h-10 text-sm leading-relaxed text-muted-foreground">{item.description}</p>
+                    <div className="mt-auto flex items-center justify-between gap-3 pt-3">
+                      <span className="inline-flex items-center gap-1.5 font-bold text-accent"><span className="flex size-5 items-center justify-center rounded-full bg-accent text-[9px] font-black text-accent-foreground">BC</span>{item.price} BC</span>
+                      <button type="button" disabled={item.owned || data.balance < item.price} onClick={() => { setSelected(item); setMessage(null) }} className="min-h-11 rounded-2xl bg-primary px-4 text-sm font-bold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
+                        {item.owned ? 'Kupiono' : data.balance < item.price ? 'Brak środków' : 'Kup'}
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {selected && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setSelected(null) }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="market-confirm-title" className="w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-2xl">
+            <h2 id="market-confirm-title" className="font-heading text-xl font-bold">Potwierdź zakup</h2>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">Czy na pewno chcesz kupić <strong className="text-foreground">{selected.name}</strong> za <strong className="text-accent">{selected.price} BC</strong>?</p>
+            <p className="mt-2 text-sm text-muted-foreground">Po zakupie pozostanie Ci {data.balance - selected.price} BC. Przedmiotu nie można kupić ponownie.</p>
+            <div className="mt-6 flex gap-2">
+              <button type="button" disabled={busy} onClick={() => setSelected(null)} className="min-h-11 flex-1 rounded-2xl bg-secondary px-4 text-sm font-semibold disabled:opacity-50">Anuluj</button>
+              <button type="button" disabled={busy} onClick={buy} className="min-h-11 flex-1 rounded-2xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? 'Kupowanie…' : 'Potwierdź zakup'}</button>
+            </div>
+          </section>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function MarketView() {
+  return <AuthGate reason="BrawlDaily Market jest dostępny po zalogowaniu.">{() => <MarketInner />}</AuthGate>
+}
