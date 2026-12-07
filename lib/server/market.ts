@@ -44,6 +44,7 @@ export function ensureMarketSchema() {
         price_paid integer NOT NULL CHECK (price_paid > 0), purchased_at timestamptz NOT NULL DEFAULT now(),
         CONSTRAINT market_purchases_user_item_unique UNIQUE (user_id,item_id)
       );
+      ALTER TABLE market_purchases ADD COLUMN IF NOT EXISTS grant_type text NOT NULL DEFAULT 'purchase';
       CREATE INDEX IF NOT EXISTS market_purchases_user_date ON market_purchases(user_id,purchased_at DESC);
       CREATE INDEX IF NOT EXISTS market_items_active_category ON market_items(active,category,sort_order);
       CREATE TABLE IF NOT EXISTS market_loadouts (
@@ -112,7 +113,10 @@ export function ensureMarketSchema() {
       ('badge-ace','Odznaka asa','Odznaka dla aktywnych graczy.','badge','rare',300,'🎯',41,'{"weekly":3}',false,'arena-style'),
       ('theme-neon','Motyw neonowy','Neonowy wygląd profilu.','profile_theme','mythic',750,'🌌',42,'{"monthly":5}',true,'arena-style'),
       ('effect-spark','Efekt iskier','Subtelny efekt wizualny profilu.','effect','epic',480,'✨',43,'{}',false,'starr-starters'),
-      ('collectible-star','Kolekcjonerska gwiazda','Pamiątkowy element kolekcjonerski.','collectible','limited',900,'⭐',44,'{"event":5}',false,'champions')
+      ('collectible-star','Kolekcjonerska gwiazda','Pamiątkowy element kolekcjonerski.','collectible','limited',900,'⭐',44,'{"event":5}',false,'champions'),
+      ('badge-collector','Odznaka kolekcjonera','Nagroda za skompletowanie kolekcji.','badge','legendary',1200,'🏅',45,'{}',false,'champions'),
+      ('frame-collector','Ramka kolekcjonera','Ekskluzywna ramka za kolekcjonowanie.','profile_frame','legendary',1500,'🏵️',46,'{}',false,'starr-starters'),
+      ('theme-collector','Motyw kolekcjonera','Wyjątkowy motyw profilu za komplet.','profile_theme','legendary',1600,'💠',47,'{}',false,'arena-style')
       ON CONFLICT(id) DO UPDATE SET
         bonus_config=EXCLUDED.bonus_config, collection_id=EXCLUDED.collection_id,
         category=EXCLUDED.category, offer_type='standard';
@@ -124,11 +128,11 @@ export function ensureMarketSchema() {
         WHERE id IN ('theme-neon','badge-ace');
       UPDATE market_items SET offer_type='rotating', featured=true, starts_at=NULL, ends_at=NULL
         WHERE id IN ('pin-happy-brawler','icon-trophy','title-champion');
-      INSERT INTO market_collections(id,name,description,item_ids,reward_bc,emoji) VALUES
-        ('starr-starters','Gwiezdny start','Pierwsze kroki w kosmicznym stylu.',ARRAY['pin-happy-brawler','pin-thumbs-up','pin-starr-drop','frame-starr','effect-spark'],180,'🌟'),
-        ('arena-style','Styl areny','Zestaw dla graczy z charakterem.',ARRAY['spray-crown','spray-boom','spray-starr','badge-ace','theme-neon'],300,'⚔️'),
-        ('champions','Droga mistrza','Kolekcja dla prawdziwych mistrzów.',ARRAY['icon-trophy','icon-skull','icon-starr','title-rookie','title-champion','title-legend','collectible-star'],500,'🏆')
-      ON CONFLICT(id) DO UPDATE SET item_ids=EXCLUDED.item_ids,reward_bc=EXCLUDED.reward_bc;
+      INSERT INTO market_collections(id,name,description,item_ids,reward_bc,emoji,reward_item_id) VALUES
+        ('starr-starters','Gwiezdny start','Pierwsze kroki w kosmicznym stylu.',ARRAY['pin-happy-brawler','pin-thumbs-up','pin-starr-drop','frame-starr','effect-spark'],180,'🌟','frame-collector'),
+        ('arena-style','Styl areny','Zestaw dla graczy z charakterem.',ARRAY['spray-crown','spray-boom','spray-starr','badge-ace','theme-neon'],300,'⚔️','theme-collector'),
+        ('champions','Droga mistrza','Kolekcja dla prawdziwych mistrzów.',ARRAY['icon-trophy','icon-skull','icon-starr','title-rookie','title-champion','title-legend','collectible-star'],500,'🏆','badge-collector')
+      ON CONFLICT(id) DO UPDATE SET item_ids=EXCLUDED.item_ids,reward_bc=EXCLUDED.reward_bc,reward_item_id=EXCLUDED.reward_item_id;
       INSERT INTO market_bundles(id,name,description,item_ids,price,emoji) VALUES
         ('starr-pack','Pakiet Gwiezdny','Trzy przedmioty w korzystnej cenie.',ARRAY['pin-starr-drop','frame-starr','effect-spark'],1050,'🌠'),
         ('arena-pack','Pakiet Areny','Kosmetyki dla wojownika areny.',ARRAY['spray-boom','badge-ace','theme-neon'],1250,'🎁')
