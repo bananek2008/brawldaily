@@ -6,8 +6,7 @@ import { ensureSeasonsSchema } from '@/lib/server/seasons'
 let featureReady:Promise<void>|null=null
 export async function ensureSeasonFeaturesSchema(){
  await ensureSeasonsSchema()
- if(!featureReady)featureReady=(async()=>{
-  await pool.query(`
+ if(!featureReady)featureReady=(async()=>{await pool.query(`
    CREATE TABLE IF NOT EXISTS season_tasks(
     id text PRIMARY KEY, season_id text NOT NULL REFERENCES season_definitions(id) ON DELETE CASCADE,
     category text NOT NULL CHECK(category IN ('daily','weekly','seasonal','special')),
@@ -43,28 +42,23 @@ export async function ensureSeasonFeaturesSchema(){
    CREATE INDEX IF NOT EXISTS season_tasks_period ON season_tasks(season_id,category,active,starts_at,ends_at);
    CREATE INDEX IF NOT EXISTS season_task_claims_user ON season_task_claims(user_id,season_id,claimed_at DESC);
    CREATE INDEX IF NOT EXISTS season_entitlements_user ON season_entitlements(user_id,created_at DESC);
-  `)
-  const active=await pool.query("SELECT id,starts_at,ends_at FROM season_definitions WHERE published=true AND starts_at<=now() AND ends_at>now() ORDER BY starts_at DESC LIMIT 1")
-  if(active.rows[0]){
-   const s=active.rows[0]
-   const seeds=[
-    ['daily-missions','daily','Odbierz 3 nagrody za misje','Ukończ i odbierz nagrody za trzy misje.','mission_claims',3,12,'easy'],
-    ['daily-login','daily','Zamelduj się w BrawlDaily','Zaloguj się i odwiedź stronę w tym dniu.','login_days',1,5,'easy'],
-    ['daily-bonus','daily','Odbierz dzienny bonus','Odbierz dostępny dzienny bonus BrawlDaily.','daily_bonus',1,8,'normal'],
-    ['weekly-missions','weekly','Tygodniowy łowca misji','Odbierz nagrody za osiem misji w tym tygodniu.','mission_claims',8,38,'normal'],
-    ['weekly-active','weekly','Pięć dni aktywności','Zaloguj się w pięciu różnych dniach tygodnia.','login_days',5,45,'hard'],
-    ['weekly-battles','weekly','Arena nie śpi','Zagraj 15 bitew i zsynchronizuj konto.','battle_count',15,55,'hard'],
-    ['season-missions','seasonal','Sezonowy kolekcjoner','Odbierz nagrody za 35 misji w tym sezonie.','mission_claims',35,110,'hard'],
-    ['season-active','seasonal','Stały bywalec','Zaloguj się w 15 różnych dniach sezonu.','login_days',15,130,'expert'],
-    ['season-achievements','seasonal','Łowca osiągnięć','Odblokuj trzy osiągnięcia w tym sezonie.','achievement_claims',3,140,'expert']
-   ] as const
-   for(const t of seeds){
-    await pool.query("INSERT INTO season_tasks(id,season_id,category,title,description,difficulty,xp_reward,source_type,target_count,starts_at,ends_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT(id) DO NOTHING",
-    [s.id+'-'+t[0],s.id,t[1],t[2],t[3],t[7],t[6],t[4],t[5],s.starts_at,s.ends_at])
-   }
-  }
- })()
- return featureReady
+`)})()
+ await featureReady
+ const active=await pool.query("SELECT id,starts_at,ends_at FROM season_definitions WHERE published=true AND starts_at<=now() AND ends_at>now() ORDER BY starts_at DESC LIMIT 1")
+ if(!active.rows[0])return
+ const s=active.rows[0]
+ const seeds=[
+  ['daily-missions','daily','Odbierz 3 nagrody za misje','Ukończ i odbierz nagrody za trzy misje.','mission_claims',3,12,'easy'],
+  ['daily-login','daily','Zamelduj się w BrawlDaily','Zaloguj się i odwiedź stronę w tym dniu.','login_days',1,5,'easy'],
+  ['daily-bonus','daily','Odbierz dzienny bonus','Odbierz dostępny dzienny bonus BrawlDaily.','daily_bonus',1,8,'normal'],
+  ['weekly-missions','weekly','Tygodniowy łowca misji','Odbierz nagrody za osiem misji w tym tygodniu.','mission_claims',8,38,'normal'],
+  ['weekly-active','weekly','Pięć dni aktywności','Zaloguj się w pięciu różnych dniach tygodnia.','login_days',5,45,'hard'],
+  ['weekly-battles','weekly','Arena nie śpi','Zagraj 15 bitew i zsynchronizuj konto.','battle_count',15,55,'hard'],
+  ['season-missions','seasonal','Sezonowy kolekcjoner','Odbierz nagrody za 35 misji w tym sezonie.','mission_claims',35,110,'hard'],
+  ['season-active','seasonal','Stały bywalec','Zaloguj się w 15 różnych dniach sezonu.','login_days',15,130,'expert'],
+  ['season-achievements','seasonal','Łowca osiągnięć','Odblokuj trzy osiągnięcia w tym sezonie.','achievement_claims',3,140,'expert']
+ ] as const
+ for(const t of seeds)await pool.query("INSERT INTO season_tasks(id,season_id,category,title,description,difficulty,xp_reward,source_type,target_count,starts_at,ends_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT(id) DO NOTHING",[s.id+'-'+t[0],s.id,t[1],t[2],t[3],t[7],t[6],t[4],t[5],s.starts_at,s.ends_at])
 }
 
 export function taskPeriod(category:string,taskId:string,now=new Date()){
