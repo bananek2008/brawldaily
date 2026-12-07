@@ -41,9 +41,9 @@ export const PATCH=withUser(async(user,req)=>{
   const ids:string[]=[]
   for(const [key,slot] of Object.entries(SLOTS)){
     const present=Object.prototype.hasOwnProperty.call(input,key)
-    const previous=old[slot.column]??(slot.array?[]:null)
+    const previous=old[slot.column]??(('array' in slot && slot.array)?[]:null)
     const value=present?input[key]:previous
-    if(slot.array){
+    if('array' in slot && slot.array){
       if(!validIds(value,slot.max))return json({error:'invalid_'+key},400)
       next[slot.column]=value as string[]
       ids.push(...value as string[])
