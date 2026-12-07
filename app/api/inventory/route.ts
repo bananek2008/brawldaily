@@ -19,7 +19,7 @@ const SLOTS = {
 export const GET=withUser(async user=>{
   await ensureMarketSchema()
   const [items,loadout,daily,weekly,monthly,event,activeEvents]=await Promise.all([
-    pool.query(`SELECT i.id,i.name,i.description,i.category,i.rarity,i.image_url,i.emoji,i.bonus_config,p.purchased_at
+    pool.query(`SELECT i.id,i.name,i.description,i.category,i.rarity,i.image_url,i.emoji,i.bonus_config,p.purchased_at,p.grant_type
       FROM market_purchases p JOIN market_items i ON i.id=p.item_id WHERE p.user_id=$1 ORDER BY p.purchased_at DESC`,[user.id]),
     pool.query('SELECT * FROM market_loadouts WHERE user_id=$1',[user.id]),
     getEquippedBonus(user.id,'daily'),getEquippedBonus(user.id,'weekly'),getEquippedBonus(user.id,'monthly'),getEquippedBonus(user.id,'event'),getActiveBonusEvents(),
