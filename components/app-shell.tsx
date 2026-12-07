@@ -96,10 +96,10 @@ function NavGroup({ title, items, onNavigate, overrides }: { title?: string; ite
             onClick={onNavigate}
             aria-current={active ? 'page' : undefined}
             className={`group flex min-h-12 items-center gap-3 rounded-2xl px-3 text-[0.95rem] font-semibold transition-colors hover:bg-secondary ${
-              active ? 'bg-secondary text-foreground' : 'text-foreground/85'
+              active ? 'bd-nav-link bg-secondary text-foreground' : 'bd-nav-link text-foreground/85'
             }`}
           >
-            <span className={`flex size-9 items-center justify-center rounded-xl transition-all duration-200 group-hover:scale-105 ${active ? 'bg-primary text-primary-foreground' : 'bg-secondary text-primary'}`}>
+            <span className={`bd-nav-icon flex size-9 items-center justify-center rounded-xl transition-all duration-200 ${active ? 'bg-primary text-primary-foreground' : 'bg-secondary text-primary'}`}>
               <Icon className="size-5" aria-hidden />
             </span>
             {label}
@@ -187,17 +187,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pl = settings.lang === 'pl'
 
   return (
-    <div className="min-h-dvh lg:pl-72">
+    <div className="min-h-dvh">
       <SeasonThemeSync/>
       <SeasonEndRewards/>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 overflow-y-auto border-r border-sidebar-border bg-sidebar/90 p-4 shadow-[12px_0_40px_-36px_rgba(0,0,0,.9)] backdrop-blur-xl lg:block">
+      <aside className="hidden">
         <div className="mb-4 px-1">
           <LogoButton />
         </div>
         <NavContent overrides={overrides} />
       </aside>
 
-      <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-border bg-background/85 px-4 backdrop-blur lg:hidden">
+      <header className="bd-app-header sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-border bg-background/85 px-4 backdrop-blur">
         <LogoButton />
         <button
           ref={triggerRef}
@@ -212,9 +212,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {open && (
-        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label={pl ? 'Menu' : 'Menu'}>
+        <div className="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label={pl ? 'Menu' : 'Menu'}>
           <button type="button" aria-label={pl ? 'Zamknij menu' : 'Close menu'} tabIndex={-1} onClick={close} className="absolute inset-0 bg-black/60" />
-          <div ref={drawerRef} className="absolute inset-y-0 right-0 flex w-[min(22rem,90vw)] flex-col overflow-y-auto border-l border-sidebar-border bg-sidebar p-4 shadow-2xl">
+          <div ref={drawerRef} className="bd-drawer-panel absolute inset-y-0 right-0 flex w-[min(22rem,92vw)] flex-col overflow-y-auto border-l border-sidebar-border bg-sidebar p-4 shadow-2xl">
             <div className="mb-3 flex items-center justify-between">
               <span className="font-heading text-lg font-semibold">Menu</span>
               <button ref={closeRef} type="button" onClick={close} aria-label={pl ? 'Zamknij menu' : 'Close menu'} className="flex size-12 items-center justify-center rounded-2xl bg-secondary">
@@ -226,7 +226,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-7xl flex-col px-4 py-5 sm:px-6 lg:min-h-dvh lg:px-10 lg:py-8">
+      <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-2xl flex-col px-4 py-4 sm:px-5">
         <main id="content" className="flex-1">
           {children}
         </main>
