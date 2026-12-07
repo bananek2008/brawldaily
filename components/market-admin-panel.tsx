@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import useSWR from 'swr'
 import { Card } from './ui-bits'
+import { CurrencyMark } from './currency-mark'
 import { fetcher } from './use-api'
 
 type Item={id:string;name:string;description:string;category:string;rarity:string;price:number;image_url:string|null;emoji:string;bonus_config:Record<string,number>;offer_type:string;featured:boolean;active:boolean;starts_at:string|null;ends_at:string|null}
@@ -53,7 +54,7 @@ export function MarketAdminPanel(){
   <Card><div className="flex items-center justify-between gap-3"><div><h3 className="font-heading text-lg font-bold">{form.id?'Edytuj ofertę':'Dodaj ofertę'}</h3><p className="text-xs text-muted-foreground">Grafiki są automatycznie skalowane do 512 px (kosmetyki) lub 1600 px (tła) i kompresowane do WebP.</p></div><button onClick={()=>setForm({...blank(),category})} className="min-h-10 rounded-xl bg-secondary px-3 text-sm font-semibold">Wyczyść</button></div>
    <div className="mt-4 grid gap-3 sm:grid-cols-2">
     <label className="text-sm font-semibold">Nazwa<input className={input+' mt-1'} maxLength={80} value={form.name} onChange={e=>set('name',e.target.value)}/></label>
-    <label className="text-sm font-semibold">Cena w BC<input className={input+' mt-1'} type="number" min="1" max="100000" value={form.price} onChange={e=>set('price',e.target.value)}/></label>
+    <label className="text-sm font-semibold">Cena <CurrencyMark type="brawlcoins" className="inline-block size-4 align-text-bottom"/> BC<input className={input+' mt-1'} type="number" min="1" max="100000" value={form.price} onChange={e=>set('price',e.target.value)}/></label>
     <label className="text-sm font-semibold sm:col-span-2">Opis<textarea className={input+' mt-1 min-h-20 py-2'} maxLength={400} value={form.description} onChange={e=>set('description',e.target.value)}/></label>
     <label className="text-sm font-semibold">Kategoria<select className={input+' mt-1'} value={form.category} onChange={e=>set('category',e.target.value)}>{cats.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
     <label className="text-sm font-semibold">Rzadkość<select className={input+' mt-1'} value={form.rarity} onChange={e=>set('rarity',e.target.value)}>{rarities.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
