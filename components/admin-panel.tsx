@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import useSWR from 'swr'
 import { Card } from './ui-bits'
+import { MarketAdminPanel } from './market-admin-panel'
 import { fetcher, send, useMe } from './use-api'
 import { MISSIONS } from '@/lib/missions'
 import Link from 'next/link'
@@ -13,6 +14,7 @@ export function AdminPanel() {
   const { data: me, isLoading } = useMe()
   const { data, mutate, error } = useSWR<any>(me?.isAdmin ? '/api/admin' : null, fetcher)
   const [note, setNote] = useState('')
+  const [tab, setTab] = useState('overview')
   const [adj, setAdj] = useState({ username: '', amount: '', reason: '' })
   const [missionId, setMissionId] = useState(MISSIONS[0].id)
   const [active, setActive] = useState(true)
@@ -32,11 +34,14 @@ export function AdminPanel() {
   const c = data.counts
   return (
     <div className="flex flex-col gap-4">
+      <nav aria-label="Sekcje panelu administratora" className="flex gap-2 overflow-x-auto pb-1">{[['overview','Przegląd'],['missions','Misje'],['economy','Ekonomia BC'],['reports','Zgłoszenia'],['audit','Dziennik'],['market','Market panel']].map(([id,label])=><button key={id} type="button" role="tab" aria-selected={tab===id} onClick={()=>setTab(id)} className={`min-h-11 shrink-0 rounded-xl border px-4 text-sm font-semibold ${tab===id?'border-primary bg-primary text-primary-foreground':'border-border bg-card'}`}>{label}</button>)}</nav>
+      {tab==='market'&&<MarketAdminPanel/>}
+      {tab!=='market'&&<>
       <p role="status" className="text-sm text-accent">{note}</p>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      {tab==='overview'&&<div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {[['Użytkownicy', c.users], ['Połączone konta', c.linked], ['Odebrane misje', c.claims], ['BC wydane', c.issued], ['Otwarte zgłoszenia', c.open_reports]].map(([l, v]) => <Card key={String(l)}><p className="text-xs text-muted-foreground">{l}</p><p className="font-heading text-2xl font-semibold tabular-nums">{v}</p></Card>)}
       </div>
-      <Card>
+      {tab==='missions'&&<Card>
         <h2 className="mb-3 font-heading text-lg font-semibold">Konfiguracja misji</h2>
         <div className="grid gap-3 sm:grid-cols-4">
           <select aria-label="Misja" value={missionId} onChange={(e) => setMissionId(e.target.value)} className={`${input} sm:col-span-2`}>{MISSIONS.map((m) => <option key={m.id} value={m.id}>{m.code} · {m.title}</option>)}</select>
@@ -46,7 +51,7 @@ export function AdminPanel() {
         <button onClick={() => act({ action: 'mission_config', missionId, active, bc: bc === '' ? null : bc })} className="mt-3 min-h-11 rounded-2xl bg-primary px-5 font-bold text-primary-foreground">Zapisz konfigurację</button>
         {data.config.length > 0 && <p className="mt-2 text-xs text-muted-foreground">Nadpisane: {data.config.map((x: any) => `${x.mission_id}${x.active ? '' : ' (wył.)'}${x.bc_override != null ? ` ${x.bc_override}BC` : ''}`).join(', ')}</p>}
       </Card>
-      <Card>
+      {tab==='economy'&&<Card>
         <h2 className="mb-1 font-heading text-lg font-semibold">Korekta salda BC</h2>
         <p className="mb-3 text-xs text-muted-foreground">Powstaje nowy wpis w księdze (typ „korekta”). Nie wpływa na rankingi ani statystyki zdobytych BC.</p>
         <div className="grid gap-3 sm:grid-cols-3">
@@ -56,7 +61,7 @@ export function AdminPanel() {
         </div>
         <button onClick={() => { if (confirm(`Zastosować korektę ${adj.amount} BC dla ${adj.username}?`)) void act({ action: 'adjust_bc', ...adj }, 'Korekta zapisana w księdze.') }} className="mt-3 min-h-11 rounded-2xl bg-secondary px-5 font-bold">Zastosuj korektę</button>
       </Card>
-      <Card>
+      {tab==='reports'&&<Card>
         <h2 className="mb-3 font-heading text-lg font-semibold">Kolejka zgłoszeń</h2>
         <ul className="flex flex-col gap-2">
           {data.reports.length === 0 && <li className="text-sm text-muted-foreground">Brak zgłoszeń.</li>}
@@ -67,10 +72,11 @@ export function AdminPanel() {
           ))}
         </ul>
       </Card>
-      <Card>
+      {tab==='audit'&&<Card>
         <h2 className="mb-3 font-heading text-lg font-semibold">Dziennik audytu</h2>
         <ul className="flex flex-col gap-1 text-xs">{data.log.map((l: any, i: number) => <li key={i}><span className="text-muted-foreground">{new Date(l.created_at).toLocaleString('pl-PL')}</span> · {l.actor} · <strong>{l.action}</strong> · {JSON.stringify(l.meta)}</li>)}</ul>
       </Card>
+      </>}
     </div>
   )
 }
