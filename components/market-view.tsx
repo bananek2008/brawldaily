@@ -210,7 +210,7 @@ function MarketInner() {
       <section className="rounded-3xl border border-border bg-card p-4">
         <h2 className="mb-3 font-heading text-lg font-bold">Twoje aktywne mnożniki</h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {([['daily','Misje dzienne'],['weekly','Misje tygodniowe'],['monthly','Misje miesięczne'],['event','Wydarzenia']] as const).map(([key,label])=><div key={key} className="rounded-2xl bg-secondary p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="font-heading text-2xl font-bold text-primary">+{data.bonuses[key]}%</p><p className="text-[11px] text-muted-foreground">Limit +{data.bonuses.cap[key]}%</p></div>)}
+          {([['daily','Misje dzienne'],['weekly','Misje tygodniowe'],['monthly','Misje miesięczne'],['event','Wydarzenia i osiągnięcia']] as const).map(([key,label])=><div key={key} className="rounded-2xl bg-secondary p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="font-heading text-2xl font-bold text-primary">+{data.bonuses[key]}%</p><p className="text-[11px] text-muted-foreground">Limit +{data.bonuses.cap[key]}%</p></div>)}
         </div>
         {data.activeEvents.map(e=><p key={e.id} className="mt-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-xs"><strong>{e.name}</strong> — czasowy bonus +{e.bonus_config.event??0}% do {new Date(e.ends_at).toLocaleString('pl-PL')}</p>)}
         <p className="mt-2 text-xs text-muted-foreground">Bonusy z wyposażenia są stałe, dopóki przedmiot pozostaje założony. Bonus wydarzenia wygasa automatycznie.</p>
