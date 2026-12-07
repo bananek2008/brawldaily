@@ -54,6 +54,7 @@ const ERROR_LABEL: Record<string, string> = {
   not_found: 'Ten przedmiot nie jest już dostępny.',
   server: 'Nie udało się zrealizować zakupu. Spróbuj ponownie.',
   bundle_contains_owned: 'Masz już co najmniej jeden przedmiot z tego zestawu.',
+  not_available: 'Ten zestaw zawiera ofertę, która nie jest już dostępna.',
 }
 
 
