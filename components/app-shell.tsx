@@ -124,17 +124,16 @@ function NavContent({ onNavigate, overrides }: { onNavigate?: () => void; overri
   )
 }
 
-function LogoButton({ isAdmin }: { isAdmin: boolean }) {
+function LogoButton() {
   const router = useRouter()
   const clicks = useRef<number[]>([])
   const onClick = (e: React.MouseEvent) => {
-    if (!isAdmin) return
     const now = Date.now()
-    clicks.current = [...clicks.current.filter((t) => now - t < 2500), now]
+    clicks.current = [...clicks.current.filter((t) => now - t < 2000), now]
     if (clicks.current.length >= 5) {
       clicks.current = []
       e.preventDefault()
-      router.push('/admin')
+      router.push('/admin/login')
     }
   }
   return (
@@ -202,7 +201,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <header className="bd-app-header sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-border bg-background/85 px-4 backdrop-blur">
-        <LogoButton />
+        <LogoButton isAdmin={Boolean(me?.isAdmin)} />
         <div className="flex items-center gap-2">
         <AccountSwitcher />
         <button

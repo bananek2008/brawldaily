@@ -491,13 +491,9 @@ main button:not(:disabled):hover, main a[role="button"]:hover { box-shadow: 0 8p
 }
 .bd-profile-page { display: flex; flex-direction: column; gap: 1.15rem; }
 .bd-profile-hero {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
+  position: relative; overflow: hidden; display: flex; align-items: center; gap: 1rem;
   padding: 1.25rem;
-  border: 1.5px solid color-mix(in srgb, var(--primary) 55%, var(--accent) 25%, var(--border));
+  border: 1.5px solid color-mix(in srgb, color-mix(in srgb, var(--primary) 68%, var(--accent) 32%) 78%, var(--border));
   border-radius: 1.5rem;
   background:
     radial-gradient(circle at 90% 10%, color-mix(in srgb, var(--accent) 23%, transparent), transparent 42%),
@@ -505,40 +501,26 @@ main button:not(:disabled):hover, main a[role="button"]:hover { box-shadow: 0 8p
   box-shadow: 0 16px 36px -28px #000, inset 0 1px rgb(255 255 255 / 10%);
 }
 .bd-profile-avatar {
-  display: grid;
-  flex: 0 0 auto;
-  width: 4.25rem;
-  height: 4.25rem;
-  place-items: center;
-  border: 2px solid color-mix(in srgb, var(--primary) 75%, white);
-  border-radius: 1.25rem;
-  background: linear-gradient(145deg, var(--primary), var(--accent));
-  color: #101827;
-  font-size: 1.8rem;
-  font-weight: 1000;
+  display: grid; flex: 0 0 auto; width: 4.25rem; height: 4.25rem; place-items: center;
+  border: 2px solid color-mix(in srgb, var(--primary) 75%, white); border-radius: 1.25rem;
+  background: linear-gradient(145deg, var(--primary), var(--accent)); color: #101827;
+  font-size: 1.8rem; font-weight: 1000;
   box-shadow: 0 5px 0 color-mix(in srgb, var(--primary) 48%, #080d19), 0 12px 24px -16px #000;
 }
 .bd-profile-card {
   border-width: 1.5px !important;
-  border-color: color-mix(in srgb, var(--primary) 35%, var(--accent) 12%, var(--border)) !important;
+  border-color: color-mix(in srgb, color-mix(in srgb, var(--primary) 75%, var(--accent) 25%) 48%, var(--border)) !important;
   background-image: linear-gradient(145deg, color-mix(in srgb, var(--primary) 7%, var(--card)), var(--card)) !important;
   box-shadow: 0 14px 34px -28px #000, inset 0 1px rgb(255 255 255 / 6%);
 }
 .bd-profile-stat {
   border: 1px solid color-mix(in srgb, var(--primary) 24%, var(--border));
-  border-radius: .9rem;
-  background: color-mix(in srgb, var(--secondary) 72%, transparent);
-  padding: .65rem .75rem;
+  border-radius: .9rem; background: color-mix(in srgb, var(--secondary) 72%, transparent); padding: .65rem .75rem;
 }
 .bd-profile-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: .45rem;
-  min-height: 2.65rem;
-  border: 1px solid color-mix(in srgb, var(--primary) 28%, var(--border));
-  border-radius: .9rem;
+  display: inline-flex; align-items: center; gap: .45rem; min-height: 2.65rem;
+  border: 1px solid color-mix(in srgb, var(--primary) 28%, var(--border)); border-radius: .9rem;
   background: linear-gradient(145deg, color-mix(in srgb, var(--secondary) 90%, var(--primary) 10%), var(--secondary));
-  padding: .45rem .75rem;
-  font-weight: 700;
+  padding: .45rem .75rem; font-weight: 700;
 }
 .bd-account-switcher { animation: bd-pop-in .2s ease both; }
