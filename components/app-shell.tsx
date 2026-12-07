@@ -6,6 +6,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Archive,
   Backpack,
+  BarChart3,
+  CalendarCheck,
+  Compass,
+  Crown,
+  Gamepad2,
+  Gift,
+  Globe,
   CalendarDays,
   ChartColumn,
   Coins,
@@ -23,6 +30,10 @@ import {
   Ticket,
   Trophy,
   User,
+  Star,
+  Zap,
+  Shield,
+  Wrench,
   Users,
   X,
   type LucideIcon,
@@ -31,8 +42,12 @@ import { useSettings } from './settings-provider'
 import { BrandMark } from './brand-mark'
 import { SeasonThemeSync } from './season-theme-sync'
 import { SeasonEndRewards } from './season-end-rewards'
+import useSWR from 'swr'
+import { fetcher } from './use-api'
 
 type Item = { href: string; pl: string; en: string; icon: LucideIcon }
+type NavOverride = { pl: string; en: string; icon: string }
+const NAV_ICONS: Record<string, LucideIcon> = { Home, Target, Sparkles, Coins, ShoppingBag, Ticket, Backpack, Trophy, Users, User, Link2, ChartColumn, Layers, CalendarDays, Search, Shuffle, Heart, Archive, Settings, Gift, Star, Zap, Shield, Gamepad2, Crown, CalendarCheck, BarChart3, Compass, Globe, Wrench }
 
 const MAIN: Item[] = [
   { href: '/', pl: 'Start', en: 'Home', icon: Home },
@@ -62,13 +77,17 @@ const DISCOVER: Item[] = [
   { href: '/settings', pl: 'Ustawienia', en: 'Settings', icon: Settings },
 ]
 
-function NavGroup({ title, items, onNavigate }: { title?: string; items: Item[]; onNavigate?: () => void }) {
+function NavGroup({ title, items, onNavigate, overrides }: { title?: string; items: Item[]; onNavigate?: () => void; overrides: Record<string, NavOverride> }) {
   const pathname = usePathname()
   const { settings } = useSettings()
   return (
     <div className="flex flex-col gap-1">
       {title && <p className="px-3 pt-2 pb-1 text-xs font-bold tracking-wider text-muted-foreground uppercase">{title}</p>}
-      {items.map(({ href, pl, en, icon: Icon }) => {
+      {items.map((item) => {
+        const { href } = item
+        const custom = overrides[href]
+        const Icon = NAV_ICONS[custom?.icon ?? ''] ?? item.icon
+        const label = settings.lang === 'pl' ? (custom?.pl ?? item.pl) : (custom?.en ?? item.en)
         const active = href === '/' ? pathname === '/' : pathname.startsWith(href)
         return (
           <Link
@@ -76,14 +95,14 @@ function NavGroup({ title, items, onNavigate }: { title?: string; items: Item[];
             href={href}
             onClick={onNavigate}
             aria-current={active ? 'page' : undefined}
-            className={`flex min-h-12 items-center gap-3 rounded-2xl px-3 text-[0.95rem] font-semibold transition-colors hover:bg-secondary ${
+            className={`group flex min-h-12 items-center gap-3 rounded-2xl px-3 text-[0.95rem] font-semibold transition-colors hover:bg-secondary ${
               active ? 'bg-secondary text-foreground' : 'text-foreground/85'
             }`}
           >
-            <span className={`flex size-9 items-center justify-center rounded-xl ${active ? 'bg-primary text-primary-foreground' : 'bg-secondary text-primary'}`}>
+            <span className={`flex size-9 items-center justify-center rounded-xl transition-all duration-200 group-hover:scale-105 ${active ? 'bg-primary text-primary-foreground' : 'bg-secondary text-primary'}`}>
               <Icon className="size-5" aria-hidden />
             </span>
-            {settings.lang === 'pl' ? pl : en}
+            {label}
           </Link>
         )
       })}
@@ -91,14 +110,14 @@ function NavGroup({ title, items, onNavigate }: { title?: string; items: Item[];
   )
 }
 
-function NavContent({ onNavigate }: { onNavigate?: () => void }) {
+function NavContent({ onNavigate, overrides }: { onNavigate?: () => void; overrides: Record<string, NavOverride> }) {
   const { settings } = useSettings()
   const pl = settings.lang === 'pl'
   return (
     <nav aria-label={pl ? 'Główna nawigacja' : 'Main navigation'} className="flex flex-col gap-2">
-      <NavGroup items={MAIN} onNavigate={onNavigate} />
+      <NavGroup items={MAIN} onNavigate={onNavigate} overrides={overrides} />
       <hr className="my-2 border-border" />
-      <NavGroup title={pl ? 'Odkrywaj' : 'Discover'} items={DISCOVER} onNavigate={onNavigate} />
+      <NavGroup title={pl ? 'Odkrywaj' : 'Discover'} items={DISCOVER} onNavigate={onNavigate} overrides={overrides} />
     </nav>
   )
 }
@@ -127,6 +146,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
   const pathname = usePathname()
   const { settings } = useSettings()
+  const { data: navData } = useSWR<{items:Array<{href:string;pl:string;en:string;icon:string}>}>('/api/nav-config', fetcher)
+  const overrides = Object.fromEntries((navData?.items ?? []).map(item => [item.href, {pl:item.pl,en:item.en,icon:item.icon}]))
   const closeRef = useRef<HTMLButtonElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const drawerRef = useRef<HTMLDivElement>(null)
@@ -169,11 +190,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh lg:pl-72">
       <SeasonThemeSync/>
       <SeasonEndRewards/>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 overflow-y-auto border-r border-sidebar-border bg-sidebar p-4 lg:block">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 overflow-y-auto border-r border-sidebar-border bg-sidebar/90 p-4 shadow-[12px_0_40px_-36px_rgba(0,0,0,.9)] backdrop-blur-xl lg:block">
         <div className="mb-4 px-1">
           <LogoButton />
         </div>
-        <NavContent />
+        <NavContent overrides={overrides} />
       </aside>
 
       <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-border bg-background/85 px-4 backdrop-blur lg:hidden">
@@ -200,12 +221,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <X className="size-6" aria-hidden />
               </button>
             </div>
-            <NavContent onNavigate={close} />
+            <NavContent onNavigate={close} overrides={overrides} />
           </div>
         </div>
       )}
 
-      <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-5xl flex-col px-4 py-6 lg:min-h-dvh lg:px-8 lg:py-10">
+      <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-7xl flex-col px-4 py-5 sm:px-6 lg:min-h-dvh lg:px-10 lg:py-8">
         <main id="content" className="flex-1">
           {children}
         </main>

@@ -21,23 +21,23 @@ export default async function Home() {
   }
   return (
     <div className="flex flex-col gap-6">
-      <section className="rise relative overflow-hidden rounded-[2rem] border border-border bg-gradient-to-b from-secondary to-card bg-cover bg-center p-6 text-center sm:p-10" style={themeImage?{backgroundImage:`linear-gradient(180deg,rgba(8,10,20,.78),rgba(8,10,20,.58)),url("${themeImage}")`}:undefined}>
-        <p className={`mb-2 text-sm font-bold tracking-wider uppercase ${themeImage?"text-white/80":"text-accent"}`}>Codzienne misje</p>
-        <BrandMark className="mx-auto mb-3 size-24 rounded-[22%] border-[3px] border-black object-cover sm:size-28" />
-        <h1 className={`font-heading text-4xl font-semibold tracking-tight text-balance sm:text-5xl ${themeImage?"text-white":"text-foreground"}`}>BrawlDaily</h1>
-        <p className={`mx-auto mt-3 max-w-xl leading-relaxed text-pretty ${themeImage?"text-white/85":"text-muted-foreground"}`}>
+      <section className="rise relative overflow-hidden bd-hero rounded-[2rem] border border-border bg-gradient-to-br from-secondary via-card to-secondary bg-cover bg-center p-6 text-center shadow-[0_24px_70px_-42px_rgba(124,140,255,.55)] sm:p-12" style={themeImage?{backgroundImage:`linear-gradient(180deg,rgba(8,10,20,.78),rgba(8,10,20,.58)),url("${themeImage}")`}:undefined}>
+        <p className={`mb-3 inline-flex items-center rounded-full border border-primary/25 bg-primary/10 px-4 py-1.5 text-xs font-extrabold tracking-[.18em] uppercase ${themeImage?"text-white/80":"text-accent"}`}>Codzienne misje</p>
+        <BrandMark className="mx-auto mb-4 size-24 rounded-[25%] border-[3px] border-black object-cover shadow-[0_12px_30px_rgba(0,0,0,.3)] transition-transform duration-500 hover:rotate-3 hover:scale-105 sm:size-28" />
+        <h1 className={`font-heading text-4xl font-extrabold tracking-tight text-balance drop-shadow-sm sm:text-6xl ${themeImage?"text-white":"text-foreground"}`}>BrawlDaily</h1>
+        <p className={`mx-auto mt-4 max-w-xl text-base leading-relaxed text-pretty sm:text-lg ${themeImage?"text-white/85":"text-muted-foreground"}`}>
           Misje, osiągnięcia, rankingi i punkty BrawlCoins dla graczy Brawl Stars.
         </p>
-        <div className="mt-6 flex justify-center">
-          <div className="rounded-3xl border border-border bg-background/60 px-6 py-4">
+        <div className="mt-7 flex justify-center">
+          <div className="rounded-3xl border border-white/15 bg-background/65 px-7 py-4 shadow-xl backdrop-blur-md">
             <ResetCountdown />
           </div>
         </div>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link href="/missions" className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-primary px-5 font-bold text-primary-foreground">
+        <div className="mt-7 flex flex-wrap justify-center gap-3">
+          <Link href="/missions" className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-primary px-6 font-extrabold text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl">
             Katalog misji <ArrowRight className="size-4" aria-hidden />
           </Link>
-          <Link href="/connect" className="inline-flex min-h-12 items-center rounded-2xl bg-secondary px-5 font-bold">
+          <Link href="/connect" className="inline-flex min-h-12 items-center rounded-2xl border border-border bg-secondary/80 px-6 font-bold backdrop-blur transition-all duration-200 hover:-translate-y-0.5 hover:bg-secondary">
             Połącz konto
           </Link>
         </div>
