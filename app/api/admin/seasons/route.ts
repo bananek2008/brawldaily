@@ -4,7 +4,7 @@ import { ensureSeasonsSchema } from '@/lib/server/seasons'
 import { getUser, isAdminEmail, audit } from '@/lib/server/session'
 
 async function admin(){const u=await getUser();return u&&isAdminEmail(u.email)?u:null}
-export async function GET(){const u=await admin();if(!u)return json({error:'forbidden'},403);await ensureSeasonsSchema();const r=await pool.query('SELECT id,season_number,name,starts_at,ends_at,published,premium_price FROM season_definitions ORDER BY starts_at DESC LIMIT 18');return json({seasons:r.rows})}
+export async function GET(){const u=await admin();if(!u)return json({error:'forbidden'},403);await ensureSeasonsSchema();const [r,l]=await Promise.all([pool.query('SELECT id,season_number,name,starts_at,ends_at,published,premium_price FROM season_definitions ORDER BY starts_at DESC LIMIT 18'),pool.query('SELECT season_id,level,xp_required,free_reward,premium_reward FROM season_levels ORDER BY season_id,level')]);return json({seasons:r.rows,levels:l.rows})}
 export async function POST(req:Request){
  const u=await admin();if(!u)return json({error:'forbidden'},403);await ensureSeasonsSchema()
  const b=await req.json().catch(()=>({}))
