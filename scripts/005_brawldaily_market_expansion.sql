@@ -22,7 +22,8 @@ ALTER TABLE market_loadouts ADD COLUMN IF NOT EXISTS profile_theme_id text REFER
 ALTER TABLE market_loadouts ADD COLUMN IF NOT EXISTS effect_id text REFERENCES market_items(id) ON DELETE SET NULL;
 ALTER TABLE market_loadouts ADD COLUMN IF NOT EXISTS collectible_ids text[] NOT NULL DEFAULT '{}';
 -- Retired cosmetics remain archived in purchase history; their old loadout slots are no longer rendered or eligible for bonuses.
-UPDATE market_loadouts SET badge_ids='{}',collectible_ids='{}',profile_frame_id=NULL,effect_id=NULL;
+UPDATE market_loadouts SET badge_ids='{}',collectible_ids='{}',profile_frame_id=NULL,effect_id=NULL
+WHERE cardinality(badge_ids)>0 OR cardinality(collectible_ids)>0 OR profile_frame_id IS NOT NULL OR effect_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS market_collections (
   id text PRIMARY KEY, name text NOT NULL, description text NOT NULL DEFAULT '',
