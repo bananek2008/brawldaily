@@ -3,7 +3,7 @@ import { pool } from '@/lib/db'
 
 let ready: Promise<void> | null = null
 
-export function ensureMarketSchema() {
+export async function getEquippedBonus(userId: string, activity: 'daily'|'weekly'|'monthly'|'event') {\n  await ensureMarketSchema()\n  const r = await pool.query(`\n    SELECT COALESCE(sum(COALESCE((i.bonus_config->>$2)::int,0)),0)::int AS bonus\n    FROM market_loadouts l\n    CROSS JOIN LATERAL unnest(\n      l.pin_ids || l.spray_ids || l.badge_ids || l.collectible_ids ||\n      ARRAY_REMOVE(ARRAY[l.profile_icon_id,l.title_id,l.profile_frame_id,l.profile_theme_id,l.effect_id],NULL)\n    ) equipped(item_id)\n    JOIN market_items i ON i.id=equipped.item_id\n    WHERE l.user_id=$1`, [userId, activity])\n  const event = activity === 'event' ? await pool.query(`SELECT COALESCE(max((bonus_config->>'event')::int),0)::int AS bonus FROM market_bonus_events WHERE active=true AND now() BETWEEN starts_at AND ends_at`) : null\n  const cap = activity === 'daily' ? 20 : activity === 'weekly' ? 20 : activity === 'monthly' ? 20 : 15\n  return Math.min(cap, Number(r.rows[0]?.bonus ?? 0) + Number(event?.rows[0]?.bonus ?? 0))\n}\n\nexport function ensureMarketSchema() {
   if (!ready) ready = (async () => {
     await pool.query(`
       CREATE TABLE IF NOT EXISTS market_items (
@@ -53,7 +53,7 @@ export function ensureMarketSchema() {
         reward_item_id text REFERENCES market_items(id) ON DELETE SET NULL,
         emoji text NOT NULL DEFAULT '🏆', active boolean NOT NULL DEFAULT true
       );
-      CREATE TABLE IF NOT EXISTS market_collection_claims (
+      ALTER TABLE mission_claims ADD COLUMN IF NOT EXISTS base_bc integer;\n      ALTER TABLE mission_claims ADD COLUMN IF NOT EXISTS bonus_percent integer NOT NULL DEFAULT 0;\n      CREATE TABLE IF NOT EXISTS market_collection_claims (
         user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
         collection_id text NOT NULL REFERENCES market_collections(id) ON DELETE CASCADE,
         claimed_at timestamptz NOT NULL DEFAULT now(),
