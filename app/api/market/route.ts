@@ -9,7 +9,7 @@ export const GET = withUser(async (user) => {
       FROM market_items WHERE active=true AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>now())
       AND (offer_type<>'rotating' OR mod(extract(week from now())::int + (sort_order/10),2)=0)
       ORDER BY featured DESC,sort_order,name`),
-    pool.query('SELECT item_id FROM market_purchases WHERE user_id=$1',[user.id]),
+    pool.query(`SELECT p.item_id FROM market_purchases p JOIN market_items i ON i.id=p.item_id WHERE p.user_id=$1 AND i.category=ANY(ARRAY['pin','spray','profile_icon','title','profile_theme'])`,[user.id]),
     pool.query('SELECT COALESCE(sum(amount),0)::int AS balance FROM bc_ledger WHERE user_id=$1',[user.id]),
     pool.query('SELECT c.id,c.name,c.description,c.item_ids,c.reward_bc,c.emoji,c.reward_item_id,i.name AS reward_item_name FROM market_collections c LEFT JOIN market_items i ON i.id=c.reward_item_id WHERE c.active=true ORDER BY c.name'),
     pool.query(`SELECT id,name,description,item_ids,price,emoji,ends_at FROM market_bundles
@@ -43,6 +43,9 @@ export const POST = withUser(async (user,req) => {
       FOR SHARE`,[input.bundleId])
       const bundle=found.rows[0]
       if(!bundle){await client.query('ROLLBACK');return json({error:'not_found'},404)}
+      if(!Array.isArray(bundle.item_ids)||bundle.item_ids.length<2||new Set(bundle.item_ids).size!==bundle.item_ids.length){await client.query('ROLLBACK');return json({error:'not_available'},409)}
+      const validItems=await client.query(`SELECT id FROM market_items WHERE id=ANY($1::text[]) AND active=true AND category=ANY(ARRAY['pin','spray','profile_icon','title','profile_theme']) FOR SHARE`,[bundle.item_ids])
+      if(validItems.rowCount!==bundle.item_ids.length){await client.query('ROLLBACK');return json({error:'not_available'},409)}
       const prior=await client.query('SELECT 1 FROM market_bundle_purchases WHERE user_id=$1 AND bundle_id=$2',[user.id,bundle.id])
       if(prior.rowCount){await client.query('ROLLBACK');return json({error:'already_owned'},409)}
       const already=await client.query('SELECT item_id FROM market_purchases WHERE user_id=$1 AND item_id=ANY($2::text[])',[user.id,bundle.item_ids])

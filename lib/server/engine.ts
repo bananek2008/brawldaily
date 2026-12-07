@@ -1,5 +1,6 @@
 import 'server-only'
 import { pool } from '@/lib/db'
+import type { PoolClient } from 'pg'
 import { bsFetch, normalizeTag } from '@/lib/brawlstars'
 import { MISSIONS, type Category, type Mission } from '@/lib/missions'
 import { ACHIEVEMENTS } from '@/lib/achievements'
@@ -263,7 +264,7 @@ export async function computeProgress(userId: string): Promise<{ items: Record<s
 
 export class EconomyError extends Error {}
 
-export async function credit(opts: {
+type CreditOptions = {
   userId: string
   amount: number
   reason: string
@@ -272,35 +273,41 @@ export async function credit(opts: {
   idempotencyKey: string
   actor?: string
   capDaily?: boolean
-}) {
+}
+
+/** Append a reward while the caller owns the user's bc advisory lock and transaction. */
+export async function creditInTransaction(client: PoolClient, opts: CreditOptions) {
+  if (!Number.isSafeInteger(opts.amount) || opts.amount === 0) throw new EconomyError('invalid_amount')
+  const dup = await client.query('SELECT id,balance_after FROM bc_ledger WHERE idempotency_key=$1', [opts.idempotencyKey])
+  if (dup.rows[0]) return { duplicate: true as const, balance: dup.rows[0].balance_after as number }
+  if (opts.capDaily && opts.amount > 0) {
+    const today = await client.query(
+      `SELECT COALESCE(sum(amount),0)::int AS s FROM bc_ledger
+       WHERE user_id=$1 AND amount>0 AND source_type IN ('mission','achievement')
+       AND (created_at AT TIME ZONE '${TZ}')::date = (now() AT TIME ZONE '${TZ}')::date`,
+      [opts.userId],
+    )
+    if (today.rows[0].s + opts.amount > DAILY_BC_CAP) throw new EconomyError('daily_cap')
+  }
+  const bal = await client.query('SELECT COALESCE(sum(amount),0)::int AS b FROM bc_ledger WHERE user_id=$1', [opts.userId])
+  const after = bal.rows[0].b + opts.amount
+  if (after < 0) throw new EconomyError('insufficient')
+  await client.query(
+    `INSERT INTO bc_ledger (user_id,amount,reason,source_type,source_id,idempotency_key,balance_after,actor)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [opts.userId,opts.amount,opts.reason,opts.sourceType,opts.sourceId,opts.idempotencyKey,after,opts.actor??'system'],
+  )
+  return { duplicate: false as const, balance: after }
+}
+
+export async function credit(opts: CreditOptions) {
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`bc:${opts.userId}`])
-    const dup = await client.query('SELECT id, balance_after FROM bc_ledger WHERE idempotency_key=$1', [opts.idempotencyKey])
-    if (dup.rows[0]) {
-      await client.query('ROLLBACK')
-      return { duplicate: true as const, balance: dup.rows[0].balance_after as number }
-    }
-    if (opts.capDaily && opts.amount > 0) {
-      const today = await client.query(
-        `SELECT COALESCE(sum(amount),0)::int AS s FROM bc_ledger
-         WHERE user_id=$1 AND amount>0 AND source_type IN ('mission','achievement')
-         AND (created_at AT TIME ZONE '${TZ}')::date = (now() AT TIME ZONE '${TZ}')::date`,
-        [opts.userId],
-      )
-      if (today.rows[0].s + opts.amount > DAILY_BC_CAP) throw new EconomyError('daily_cap')
-    }
-    const bal = await client.query('SELECT COALESCE(sum(amount),0)::int AS b FROM bc_ledger WHERE user_id=$1', [opts.userId])
-    const after = bal.rows[0].b + opts.amount
-    if (after < 0) throw new EconomyError('insufficient')
-    await client.query(
-      `INSERT INTO bc_ledger (user_id, amount, reason, source_type, source_id, idempotency_key, balance_after, actor)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [opts.userId, opts.amount, opts.reason, opts.sourceType, opts.sourceId, opts.idempotencyKey, after, opts.actor ?? 'system'],
-    )
+    const result = await creditInTransaction(client, opts)
     await client.query('COMMIT')
-    return { duplicate: false as const, balance: after }
+    return result
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {})
     throw e
@@ -315,47 +322,37 @@ export async function claimMission(userId: string, missionId: string) {
   if (!m) return { error: 'not_found' as const }
   const { items } = await computeProgress(userId)
   const p = items[m.id]
-  if (p.state === 'claimed') return { error: 'already_claimed' as const }
+  if (!p || p.state === 'claimed') return { error: 'already_claimed' as const }
   if (p.state !== 'ready') return { error: 'not_ready' as const }
+  const client = await pool.connect()
   try {
+    await client.query('BEGIN')
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`bc:${userId}`])
     const bonusType = m.category === 'daily' ? 'daily' : m.category === 'weekly' ? 'weekly' : m.category === 'monthly' ? 'monthly' : m.category === 'seasonal' ? 'event' : null
     const bonusPercent = bonusType ? await getEquippedBonus(userId, bonusType) : 0
     const rewardBc = p.bc + Math.floor((p.bc * bonusPercent) / 100)
-    const client = await pool.connect()
-    try {
-      await client.query('BEGIN')
-      const ins = await client.query(
-        `INSERT INTO mission_claims (user_id, mission_id, period_key, bc, base_bc, bonus_percent)
-         VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING 1`,
-        [userId, m.id, p.periodKey, rewardBc, p.bc, bonusPercent],
-      )
-      if (!ins.rowCount) {
-        await client.query('ROLLBACK')
-        return { error: 'already_claimed' as const }
-      }
-      await client.query('COMMIT')
-    } finally {
-      client.release()
+    const ins = await client.query(
+      `INSERT INTO mission_claims (user_id,mission_id,period_key,bc,base_bc,bonus_percent)
+       VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING 1`,
+      [userId,m.id,p.periodKey,rewardBc,p.bc,bonusPercent],
+    )
+    if (!ins.rowCount) {
+      await client.query('ROLLBACK')
+      return { error: 'already_claimed' as const }
     }
-    try {
-      const res = await credit({
-        userId,
-        amount: rewardBc,
-        reason: `Misja ${m.code}: ${m.title}`,
-        sourceType: 'mission',
-        sourceId: m.id,
-        idempotencyKey: `mission:${userId}:${m.id}:${p.periodKey}`,
-        capDaily: true,
-      })
-      return { ok: true as const, balance: res.balance, bc: rewardBc, baseBc: p.bc, bonusPercent, bonusBc: rewardBc - p.bc }
-    } catch (e) {
-      await pool.query('DELETE FROM mission_claims WHERE user_id=$1 AND mission_id=$2 AND period_key=$3', [userId, m.id, p.periodKey])
-      if (e instanceof EconomyError) return { error: e.message as 'daily_cap' }
-      throw e
-    }
+    const result = await creditInTransaction(client, {
+      userId,amount:rewardBc,reason:`Misja ${m.code}: ${m.title}`,sourceType:'mission',sourceId:m.id,
+      idempotencyKey:`mission:${userId}:${m.id}:${p.periodKey}`,capDaily:true,
+    })
+    await client.query('COMMIT')
+    return { ok:true as const,balance:result.balance,bc:rewardBc,baseBc:p.bc,bonusPercent,bonusBc:rewardBc-p.bc }
   } catch (e) {
-    console.error('[claim] failed', e)
-    return { error: 'server' as const }
+    await client.query('ROLLBACK').catch(() => {})
+    if (e instanceof EconomyError) return { error:e.message as 'daily_cap' }
+    console.error('[claim] failed',e)
+    return { error:'server' as const }
+  } finally {
+    client.release()
   }
 }
 
@@ -508,30 +505,30 @@ export async function evaluateAchievements(userId: string, user: { emailVerified
 
 export async function claimAchievement(userId: string, id: string) {
   const a = ACHIEVEMENTS.find((x) => x.id === id)
-  if (!a) return { error: 'not_found' as const }
+  if (!a) return { error:'not_found' as const }
   await ensureMarketSchema()
-  const bonusPercent = await getEquippedBonus(userId, 'event')
-  const rewardBc = a.bc + Math.floor((a.bc * bonusPercent) / 100)
-  const r = await pool.query(
-    `UPDATE user_achievements SET claimed_at=now(),base_bc=$3,bonus_percent=$4
-     WHERE user_id=$1 AND achievement_id=$2 AND claimed_at IS NULL RETURNING 1`,
-    [userId, id, a.bc, bonusPercent],
-  )
-  if (!r.rowCount) return { error: 'not_ready' as const }
+  const client=await pool.connect()
   try {
-    const res = await credit({
-      userId,
-      amount: rewardBc,
-      reason: `Osiągnięcie: ${a.name}`,
-      sourceType: 'achievement',
-      sourceId: id,
-      idempotencyKey: `achievement:${userId}:${id}`,
-      capDaily: true,
+    await client.query('BEGIN')
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`bc:${userId}`])
+    const bonusPercent=await getEquippedBonus(userId,'event')
+    const rewardBc=a.bc+Math.floor((a.bc*bonusPercent)/100)
+    const claimed=await client.query(
+      `UPDATE user_achievements SET claimed_at=now(),base_bc=$3,bonus_percent=$4
+       WHERE user_id=$1 AND achievement_id=$2 AND claimed_at IS NULL RETURNING 1`,
+      [userId,id,a.bc,bonusPercent],
+    )
+    if(!claimed.rowCount){await client.query('ROLLBACK');return {error:'not_ready' as const}}
+    const result=await creditInTransaction(client,{
+      userId,amount:rewardBc,reason:`Osiągnięcie: ${a.name}`,sourceType:'achievement',sourceId:id,
+      idempotencyKey:`achievement:${userId}:${id}`,capDaily:true,
     })
-    return { ok: true as const, balance: res.balance, bc: rewardBc, baseBc: a.bc, bonusPercent, bonusBc: rewardBc - a.bc }
-  } catch (e) {
-    await pool.query('UPDATE user_achievements SET claimed_at=NULL,base_bc=NULL,bonus_percent=0 WHERE user_id=$1 AND achievement_id=$2', [userId, id])
-    if (e instanceof EconomyError) return { error: e.message as 'daily_cap' }
-    throw e
-  }
+    await client.query('COMMIT')
+    return {ok:true as const,balance:result.balance,bc:rewardBc,baseBc:a.bc,bonusPercent,bonusBc:rewardBc-a.bc}
+  } catch(e) {
+    await client.query('ROLLBACK').catch(()=>{})
+    if(e instanceof EconomyError)return {error:e.message as 'daily_cap'}
+    console.error('[achievement] claim failed',e)
+    return {error:'server' as const}
+  } finally {client.release()}
 }

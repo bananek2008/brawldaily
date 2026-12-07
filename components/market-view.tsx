@@ -1,13 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import useSWR from 'swr'
 import { Coins, PackageCheck, ShoppingBag, Sparkles } from 'lucide-react'
 import { AuthGate } from './auth-gate'
 import { Card } from './ui-bits'
 import { fetcher } from './use-api'
 
-type Category = 'all' | 'pin' | 'spray' | 'profile_icon' | 'title' | 'profile_frame' | 'badge' | 'profile_theme' | 'effect' | 'collectible'
+type Category = 'all' | 'pin' | 'spray' | 'profile_icon' | 'title' | 'profile_theme'
 type Rarity = 'common' | 'rare' | 'epic' | 'mythic' | 'legendary' | 'limited'
 type Item = {
   id: string
@@ -32,11 +32,7 @@ const CATEGORIES: { id: Category; label: string }[] = [
   { id: 'spray', label: 'Spraye' },
   { id: 'profile_icon', label: 'Ikony profilu' },
   { id: 'title', label: 'Tytuły' },
-  { id: 'profile_frame', label: 'Ramki' },
-  { id: 'badge', label: 'Odznaki' },
-  { id: 'profile_theme', label: 'Motywy' },
-  { id: 'effect', label: 'Efekty' },
-  { id: 'collectible', label: 'Kolekcjonerskie' },
+  { id: 'profile_theme', label: 'Motywy / tła' },
 ]
 const RARITY: Record<Rarity, { label: string; color: string }> = {
   common: { label: 'Pospolity', color: '#a1a1aa' },
@@ -50,7 +46,7 @@ const CATEGORY_LABEL: Record<Exclude<Category, 'all'>, string> = {
   pin: 'Pin',
   spray: 'Spray',
   profile_icon: 'Ikona profilu',
-  title: 'Tytuł', profile_frame:'Ramka profilu', badge:'Odznaka', profile_theme:'Motyw profilu', effect:'Efekt', collectible:'Kolekcjonerski',
+  title: 'Tytuł', profile_theme:'Tło profilu',
 }
 const ERROR_LABEL: Record<string, string> = {
   insufficient_funds: 'Masz za mało BrawlCoins na ten zakup.',
@@ -58,6 +54,7 @@ const ERROR_LABEL: Record<string, string> = {
   not_found: 'Ten przedmiot nie jest już dostępny.',
   server: 'Nie udało się zrealizować zakupu. Spróbuj ponownie.',
   bundle_contains_owned: 'Masz już co najmniej jeden przedmiot z tego zestawu.',
+  not_available: 'Ten zestaw zawiera ofertę, która nie jest już dostępna.',
 }
 
 
@@ -74,6 +71,7 @@ function OfferCountdown({endsAt,weekly=false}:{endsAt:string|null;weekly?:boolea
 function MarketInner() {
   const { data, error, mutate } = useSWR<MarketData>('/api/market', fetcher)
   const [category, setCategory] = useState<Category>('all')
+  const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<Item | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ text: string; good: boolean } | null>(null)
@@ -126,10 +124,10 @@ function MarketInner() {
     }catch{setMessage({text:'Błąd połączenia.',good:false})}finally{setBusy(false)}
   }
 
+  const shown = useMemo(() => (data?.items ?? []).filter((item) => (category === 'all' || item.category === category) && (`${item.name} ${item.description}`.toLowerCase().includes(search.toLowerCase()))), [data?.items, category, search])
+
   if (error) return <p role="alert" className="text-sm text-destructive">Nie udało się wczytać sklepu.</p>
   if (!data) return <p role="status" className="text-sm text-muted-foreground">Ładowanie sklepu…</p>
-
-  const shown = data.items.filter((item) => category === 'all' || item.category === category)
   const chip = (active: boolean) =>
     `min-h-11 shrink-0 rounded-full border px-4 text-sm font-semibold transition-colors ${active ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-secondary'}`
 
@@ -150,6 +148,7 @@ function MarketInner() {
         </Card>
       </div>
 
+      <label className="relative block"><span className="sr-only">Szukaj w Market</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Szukaj przedmiotów…" className="min-h-12 w-full rounded-2xl border border-border bg-card px-4 text-sm outline-none focus:border-primary" /></label>
       <div role="tablist" aria-label="Kategorie sklepu" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {CATEGORIES.map((item) => (
           <button key={item.id} type="button" role="tab" aria-selected={category === item.id} className={chip(category === item.id)} onClick={() => setCategory(item.id)}>
@@ -176,9 +175,9 @@ function MarketInner() {
             return (
               <li key={item.id} className="rise">
                 <article className="flex h-full flex-col overflow-hidden rounded-3xl border border-border bg-card">
-                  <div className="relative flex min-h-40 items-center justify-center overflow-hidden bg-gradient-to-br from-secondary via-card to-secondary p-5">
+                  <div className={`relative flex min-h-40 items-center justify-center overflow-hidden bg-gradient-to-br from-secondary via-card to-secondary p-5 ${item.category==='profile_theme'?'p-2':''}`}>
                     {item.image_url ? (
-                      <img src={item.image_url} alt={item.name} loading="lazy" className="max-h-32 max-w-full object-contain drop-shadow-xl" />
+                      <img src={item.image_url} alt={item.name} loading="lazy" className={item.category==='profile_theme'?'h-32 w-full rounded-xl object-cover':'max-h-32 max-w-full object-contain drop-shadow-xl'} />
                     ) : (
                       <span aria-hidden className="text-7xl drop-shadow-xl">{item.emoji}</span>
                     )}
@@ -225,6 +224,7 @@ function MarketInner() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setSelected(null) }}>
           <section role="dialog" aria-modal="true" aria-labelledby="market-confirm-title" className="w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-2xl">
             <h2 id="market-confirm-title" className="font-heading text-xl font-bold">Potwierdź zakup</h2>
+            <div className="mt-4 flex items-center gap-4 rounded-2xl bg-secondary p-3">{selected.image_url?<img src={selected.image_url} alt={selected.name} className="size-20 rounded-xl object-contain"/>:<span className="flex size-20 items-center justify-center text-5xl">{selected.emoji}</span>}<div className="min-w-0"><p className="font-bold">{selected.name}</p><p className="text-xs text-muted-foreground">{CATEGORY_LABEL[selected.category]} · {RARITY[selected.rarity].label}</p>{Object.keys(selected.bonus_config??{}).length>0&&<p className="mt-1 text-xs font-bold text-primary">Bonus: {Object.entries(selected.bonus_config).map(([k,v])=>k+' +'+v+'%').join(' · ')}</p>}</div></div>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">Czy na pewno chcesz kupić <strong className="text-foreground">{selected.name}</strong> za <strong className="text-accent">{selected.price} BC</strong>?</p>
             <p className="mt-2 text-sm text-muted-foreground">Po zakupie pozostanie Ci {data.balance - selected.price} BC. Przedmiotu nie można kupić ponownie.</p>
             <div className="mt-6 flex gap-2">

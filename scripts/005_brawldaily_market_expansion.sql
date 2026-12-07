@@ -1,8 +1,9 @@
 -- BrawlDaily Market stages 3 and 4: bonuses, cosmetics, rotations, bundles and collections.
 -- The runtime bootstrap in lib/server/market.ts applies the same idempotent DDL on first use.
 ALTER TABLE market_items DROP CONSTRAINT IF EXISTS market_items_category_check;
+UPDATE market_items SET category='archived',active=false WHERE category NOT IN ('pin','spray','profile_icon','title','profile_theme','archived');
 ALTER TABLE market_items ADD CONSTRAINT market_items_category_check
-  CHECK (category IN ('pin','spray','profile_icon','title','profile_frame','badge','profile_theme','effect','collectible'));
+  CHECK (category IN ('pin','spray','profile_icon','title','profile_theme','archived'));
 ALTER TABLE market_items ADD COLUMN IF NOT EXISTS bonus_config jsonb NOT NULL DEFAULT '{}'::jsonb;
 ALTER TABLE market_items ADD COLUMN IF NOT EXISTS offer_type text NOT NULL DEFAULT 'standard';
 ALTER TABLE market_items ADD COLUMN IF NOT EXISTS starts_at timestamptz;
@@ -20,6 +21,9 @@ ALTER TABLE market_loadouts ADD COLUMN IF NOT EXISTS badge_ids text[] NOT NULL D
 ALTER TABLE market_loadouts ADD COLUMN IF NOT EXISTS profile_theme_id text REFERENCES market_items(id) ON DELETE SET NULL;
 ALTER TABLE market_loadouts ADD COLUMN IF NOT EXISTS effect_id text REFERENCES market_items(id) ON DELETE SET NULL;
 ALTER TABLE market_loadouts ADD COLUMN IF NOT EXISTS collectible_ids text[] NOT NULL DEFAULT '{}';
+-- Retired cosmetics remain archived in purchase history; their old loadout slots are no longer rendered or eligible for bonuses.
+UPDATE market_loadouts SET badge_ids='{}',collectible_ids='{}',profile_frame_id=NULL,effect_id=NULL
+WHERE cardinality(badge_ids)>0 OR cardinality(collectible_ids)>0 OR profile_frame_id IS NOT NULL OR effect_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS market_collections (
   id text PRIMARY KEY, name text NOT NULL, description text NOT NULL DEFAULT '',
