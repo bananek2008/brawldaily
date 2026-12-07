@@ -13,7 +13,7 @@ export type PublicProfile = {
   stats?: { name: string; tag: string; trophies: number | null; expLevel: number | null; clubName: string | null; status: string }
   achievements?: { count: number }
   earned?: number
-  loadout?: { pins: { name: string; emoji: string }[]; sprays: { name: string; emoji: string }[]; profileIcon: { name: string; emoji: string } | null; title: { name: string; emoji: string } | null; theme:{name:string;emoji:string;image_url:string|null}|null }
+  loadout?: { pins: { name: string; emoji: string; image_url:string|null }[]; sprays: { name: string; emoji: string; image_url:string|null }[]; profileIcon: { name: string; emoji: string; image_url:string|null } | null; title: { name: string; emoji: string; image_url:string|null } | null; theme:{name:string;emoji:string;image_url:string|null}|null }
   memberSince: string
   hidden?: boolean
 }
@@ -46,10 +46,10 @@ export async function loadProfile(slug: string): Promise<PublicProfile | null> {
   await ensureMarketSchema()
   const equipped = await pool.query(
     `SELECT
-      COALESCE((SELECT json_agg(json_build_object('name',i.name,'emoji',i.emoji)) FROM unnest(l.pin_ids) x(id) JOIN market_items i ON i.id=x.id),'[]'::json) AS pins,
-      COALESCE((SELECT json_agg(json_build_object('name',i.name,'emoji',i.emoji)) FROM unnest(l.spray_ids) x(id) JOIN market_items i ON i.id=x.id),'[]'::json) AS sprays,
-      (SELECT json_build_object('name',i.name,'emoji',i.emoji) FROM market_items i WHERE i.id=l.profile_icon_id) AS profile_icon,
-      (SELECT json_build_object('name',i.name,'emoji',i.emoji) FROM market_items i WHERE i.id=l.title_id) AS title,
+      COALESCE((SELECT json_agg(json_build_object('name',i.name,'emoji',i.emoji,'image_url',i.image_url)) FROM unnest(l.pin_ids) x(id) JOIN market_items i ON i.id=x.id),'[]'::json) AS pins,
+      COALESCE((SELECT json_agg(json_build_object('name',i.name,'emoji',i.emoji,'image_url',i.image_url)) FROM unnest(l.spray_ids) x(id) JOIN market_items i ON i.id=x.id),'[]'::json) AS sprays,
+      (SELECT json_build_object('name',i.name,'emoji',i.emoji,'image_url',i.image_url) FROM market_items i WHERE i.id=l.profile_icon_id) AS profile_icon,
+      (SELECT json_build_object('name',i.name,'emoji',i.emoji,'image_url',i.image_url) FROM market_items i WHERE i.id=l.title_id) AS title,
       (SELECT json_build_object('name',i.name,'emoji',i.emoji,'image_url',i.image_url) FROM market_items i WHERE i.id=l.profile_theme_id AND i.category='profile_theme') AS theme
       FROM market_loadouts l WHERE l.user_id=$1`, [p.user_id],
   )
