@@ -22,7 +22,7 @@ export function ensureSeasonsSchema() {
    CREATE TABLE IF NOT EXISTS season_definitions(
     id text PRIMARY KEY, season_number integer NOT NULL UNIQUE, name text NOT NULL, subtitle text NOT NULL DEFAULT '',
     theme text NOT NULL DEFAULT 'neon-frontier', accent text NOT NULL DEFAULT '#8b5cf6', banner_url text,
-    starts_at timestamptz NOT NULL, ends_at timestamptz NOT NULL, published boolean NOT NULL DEFAULT false,
+    starts_at timestamptz NOT NULL, ends_at timestamptz NOT NULL, published boolean NOT NULL DEFAULT false, paused boolean NOT NULL DEFAULT false,
     premium_price integer NOT NULL DEFAULT 2100 CHECK(premium_price>0), level_count integer NOT NULL DEFAULT 35 CHECK(level_count BETWEEN 1 AND 200), created_at timestamptz NOT NULL DEFAULT now(),
     CHECK(ends_at>starts_at)
    );
@@ -32,6 +32,7 @@ export function ensureSeasonsSchema() {
     PRIMARY KEY(season_id,level)
    );
    ALTER TABLE season_definitions ADD COLUMN IF NOT EXISTS level_count integer NOT NULL DEFAULT 35 CHECK(level_count BETWEEN 1 AND 200);
+   ALTER TABLE season_definitions ADD COLUMN IF NOT EXISTS paused boolean NOT NULL DEFAULT false;
    ALTER TABLE season_levels DROP CONSTRAINT IF EXISTS season_levels_level_check;
    CREATE TABLE IF NOT EXISTS season_progress(
     user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE, season_id text NOT NULL REFERENCES season_definitions(id) ON DELETE CASCADE,
@@ -82,7 +83,7 @@ export function ensureSeasonsSchema() {
 export async function awardSeasonXpInTransaction(client:PoolClient,userId:string,category:string,missionId:string,periodKey:string){
  const base=XP_BY_CATEGORY[category]??0
  if(!base)return 0
- const s=await client.query("SELECT id FROM season_definitions WHERE published=true AND starts_at<=now() AND ends_at>now() ORDER BY starts_at DESC LIMIT 1")
+ const s=await client.query("SELECT id FROM season_definitions WHERE published=true AND paused=false AND starts_at<=now() AND ends_at>now() ORDER BY starts_at DESC LIMIT 1")
  if(!s.rows[0])return 0
  const seasonId=s.rows[0].id
  const caps:Record<string,number>={daily:50,weekly:140,monthly:300,seasonal:400}
@@ -97,7 +98,7 @@ export async function awardSeasonXpInTransaction(client:PoolClient,userId:string
 
 export async function getSeasonForUser(userId:string){
  await ensureSeasonsSchema()
- const s=await pool.query(`SELECT * FROM season_definitions WHERE published=true AND starts_at<=now() AND ends_at>now() ORDER BY starts_at DESC LIMIT 1`)
+ const s=await pool.query(`SELECT * FROM season_definitions WHERE published=true AND paused=false AND starts_at<=now() AND ends_at>now() ORDER BY starts_at DESC LIMIT 1`)
  if(!s.rows[0]) return null
  const season=s.rows[0]
  const [lv,pr,pm,cl]=await Promise.all([
