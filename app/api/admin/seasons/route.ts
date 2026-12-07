@@ -7,7 +7,28 @@ async function admin(){const u=await getUser();return u&&isAdminEmail(u.email)?u
 function validImage(v:unknown){if(v===null||v==='')return null;const s=String(v);return s.length<=3000000&&(/^https:\/\//i.test(s)||/^data:image\/(png|jpeg|webp);base64,/i.test(s))?s:undefined}
 function defaults(level:number,name:string,theme:string){const free=level%3===0?{type:'profile_icon',name:'Ikona · '+name+' '+level,theme}:{type:'brawlcoins',name:'Nagroda BC',amount:40+level*5};const premium=level%2===0?{type:'visual_effect',name:'Efekt · '+name+' '+level,theme}:{type:'brawlcoins',name:'Nagroda Premium BC',amount:100+level*8};return {free:level%3===0?free:level===35?{type:'badge',name:'Odznaka finałowa · '+name,theme}:free,premium:level===35?{type:'profile_theme',name:'Motyw Premium · '+name,theme,rarity:'legendary'}:premium}}
 function threshold(level:number){return level<=1?0:Math.round((level-1)*75+((level-2)*(level-1)/2)*4)}
-export async function GET(){const u=await admin();if(!u)return json({error:'forbidden'},403);await ensureSeasonsSchema();const [r,l]=await Promise.all([pool.query('SELECT id,season_number,name,subtitle,theme,accent,banner_url,starts_at,ends_at,published,premium_price,level_count FROM season_definitions ORDER BY starts_at DESC LIMIT 30'),pool.query('SELECT season_id,level,xp_required,free_reward,premium_reward FROM season_levels ORDER BY season_id,level')]);return json({seasons:r.rows,levels:l.rows})}
+export async function GET(){
+ const u=await admin();if(!u)return json({error:'forbidden'},403);await ensureSeasonsSchema()
+ const [r,l,stats]=await Promise.all([
+  pool.query('SELECT id,season_number,name,subtitle,theme,accent,banner_url,starts_at,ends_at,published,premium_price,level_count FROM season_definitions ORDER BY starts_at DESC LIMIT 30'),
+  pool.query('SELECT season_id,level,xp_required,free_reward,premium_reward FROM season_levels ORDER BY season_id,level'),
+  pool.query(`SELECT d.id,d.name,d.premium_price,d.level_count,
+   (SELECT count(*)::int FROM season_progress p WHERE p.season_id=d.id) participants,
+   (SELECT count(*)::int FROM season_premium_purchases p WHERE p.season_id=d.id) premium_holders,
+   (SELECT COALESCE(round(avg((SELECT count(*) FROM season_levels l WHERE l.season_id=d.id AND l.xp_required<=p.xp_total)),1),0) FROM season_progress p WHERE p.season_id=d.id) average_level,
+   (SELECT count(*)::int FROM season_reward_claims c WHERE c.season_id=d.id) claimed_rewards,
+   (SELECT COALESCE(sum(xp_total),0)::bigint FROM season_progress p WHERE p.season_id=d.id) total_xp,
+   (SELECT count(*)::int FROM season_levels l WHERE l.season_id=d.id AND l.free_reward IS NOT NULL) free_rewards,
+   (SELECT count(*)::int FROM season_levels l WHERE l.season_id=d.id AND l.premium_reward IS NOT NULL) premium_rewards,
+   (SELECT COALESCE(sum(CASE WHEN free_reward->>'type'='brawlcoins' THEN (free_reward->>'amount')::int ELSE 0 END),0)::int FROM season_levels l WHERE l.season_id=d.id) free_bc,
+   (SELECT COALESCE(sum(CASE WHEN premium_reward->>'type'='brawlcoins' THEN (premium_reward->>'amount')::int ELSE 0 END),0)::int FROM season_levels l WHERE l.season_id=d.id) premium_bc,
+   (SELECT COALESCE(max(xp_required),0)::int FROM season_levels l WHERE l.season_id=d.id) completion_xp
+   FROM season_definitions d ORDER BY d.starts_at DESC LIMIT 1`)
+ ])
+ const x=stats.rows[0]??null
+ const economy=x?{premium_price:Number(x.premium_price),free_reward_count:Number(x.free_rewards),premium_reward_count:Number(x.premium_rewards),free_brawlcoins:Number(x.free_bc),premium_brawlcoins:Number(x.premium_bc),premium_return_percent:Math.round(Number(x.premium_bc)/Math.max(1,Number(x.premium_price))*100),completion_xp:Number(x.completion_xp),warnings:[...(Number(x.premium_bc)>Number(x.premium_price)?['Wartość BC w ścieżce Premium przekracza cenę karnetu.']:[]),...(Number(x.completion_xp)<1000?['Wymagania XP mogą być zbyt niskie.']:[]),...(Number(x.free_rewards)<Number(x.level_count)||Number(x.premium_rewards)<Number(x.level_count)?['Brakuje nagrody na co najmniej jednym poziomie.']:[])]}:null
+ return json({seasons:r.rows,levels:l.rows,stats:x,economy})
+}
 export async function POST(req:Request){
  const u=await admin();if(!u)return json({error:'forbidden'},403);await ensureSeasonsSchema()
  const b=await req.json().catch(()=>({}))
