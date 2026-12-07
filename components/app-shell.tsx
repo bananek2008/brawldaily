@@ -95,7 +95,7 @@ function NavGroup({ title, items, onNavigate, overrides }: { title?: string; ite
             href={href}
             onClick={onNavigate}
             aria-current={active ? 'page' : undefined}
-            className={`flex min-h-12 items-center gap-3 rounded-2xl px-3 text-[0.95rem] font-semibold transition-colors hover:bg-secondary ${
+            className={`group flex min-h-12 items-center gap-3 rounded-2xl px-3 text-[0.95rem] font-semibold transition-colors hover:bg-secondary ${
               active ? 'bg-secondary text-foreground' : 'text-foreground/85'
             }`}
           >
