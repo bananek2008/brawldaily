@@ -3,7 +3,7 @@ import { json, withUser } from '@/lib/server/api'
 import { ensureSeasonFeaturesSchema, getTaskProgress, taskPeriod } from '@/lib/server/seasons-features'
 import { rateLimit } from '@/lib/server/session'
 
-const CAPS:Record<string,number>={daily:40,weekly:150,seasonal:350,special:120}
+const CAPS:Record<string,number>={daily:45,weekly:160,seasonal:400,special:120}
 async function activeSeason(client:any){const r=await client.query("SELECT id,ends_at FROM season_definitions WHERE published=true AND starts_at<=now() AND ends_at>now() ORDER BY starts_at DESC LIMIT 1");return r.rows[0]??null}
 export const GET=withUser(async user=>{
  await ensureSeasonFeaturesSchema()
