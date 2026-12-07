@@ -1,6 +1,7 @@
 import { pool } from '@/lib/db'
 import { json, withUser } from '@/lib/server/api'
 import { ensureSeasonFeaturesSchema, getTaskProgress, taskPeriod } from '@/lib/server/seasons-features'
+import { rateLimit } from '@/lib/server/session'
 
 const CAPS:Record<string,number>={daily:40,weekly:150,seasonal:350,special:120}
 async function activeSeason(client:any){const r=await client.query("SELECT id,ends_at FROM season_definitions WHERE published=true AND starts_at<=now() AND ends_at>now() ORDER BY starts_at DESC LIMIT 1");return r.rows[0]??null}
@@ -20,6 +21,7 @@ export const GET=withUser(async user=>{
 })
 export const POST=withUser(async(user,req)=>{
  await ensureSeasonFeaturesSchema()
+ if(!rateLimit('season-task-claim:'+user.id,30,60000))return json({error:'rate_limited'},429)
  const b=await req.json().catch(()=>({}));const id=String(b.taskId??'')
  if(!id||id.length>120)return json({error:'invalid_task'},400)
  const c=await pool.connect()
