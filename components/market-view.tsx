@@ -178,6 +178,7 @@ function MarketInner() {
                   </div>
                   <div className="flex flex-1 flex-col gap-2 p-4">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{CATEGORY_LABEL[item.category]}</p>
+                    {Object.entries(item.bonus_config??{}).length>0&&<p className="rounded-xl bg-primary/10 px-3 py-2 text-xs font-bold text-primary">Bonus: {Object.entries(item.bonus_config).map(([k,v])=>({daily:'dzienne',weekly:'tygodniowe',monthly:'miesięczne',event:'wydarzenia'}[k]??k)+' +'+v+'%').join(' · ')}</p>}
                     <h2 className="font-heading text-lg font-semibold leading-tight">{item.name}</h2>
                     <p className="min-h-10 text-sm leading-relaxed text-muted-foreground">{item.description}</p>
                     <div className="mt-auto flex items-center justify-between gap-3 pt-3">
