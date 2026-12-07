@@ -29,6 +29,7 @@ import {
 } from 'lucide-react'
 import { useSettings } from './settings-provider'
 import { BrandMark } from './brand-mark'
+import { SeasonThemeSync } from './season-theme-sync'
 
 type Item = { href: string; pl: string; en: string; icon: LucideIcon }
 
@@ -165,6 +166,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-dvh lg:pl-72">
+      <SeasonThemeSync/>
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 overflow-y-auto border-r border-sidebar-border bg-sidebar p-4 lg:block">
         <div className="mb-4 px-1">
           <LogoButton />
