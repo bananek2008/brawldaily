@@ -37,6 +37,8 @@ export async function POST(req:Request) {
   const bonus=(b.bonusConfig&&typeof b.bonusConfig==='object'&&!Array.isArray(b.bonusConfig)?b.bonusConfig:{}) as Record<string,unknown>
   if(!name||name.length>80||description.length>400||!CATEGORIES.includes(category as any)||!RARITIES.includes(rarity as any)||!OFFERS.includes(offerType as any)||!Number.isInteger(price)||price<1||price>100000)return json({error:'invalid_fields'},400)
   if(imageUrl&&(imageUrl.length>1_500_000||(!/^https:\/\//i.test(imageUrl)&&!/^data:image\/(png|jpeg|webp);base64,/i.test(imageUrl))))return json({error:'invalid_image'},400)
+  const startsAt=b.startsAt?new Date(String(b.startsAt)):null,endsAt=b.endsAt?new Date(String(b.endsAt)):null
+  if((startsAt&&!Number.isFinite(startsAt.getTime()))||(endsAt&&!Number.isFinite(endsAt.getTime()))||(startsAt&&endsAt&&endsAt<=startsAt))return json({error:'invalid_dates'},400)
   const bonusConfig:Record<string,number>={}
   for(const key of ['daily','weekly','monthly','event']){
     const value=Number(bonus[key]??0)
@@ -57,7 +59,7 @@ export async function POST(req:Request) {
     ON CONFLICT(id) DO UPDATE SET name=EXCLUDED.name,description=EXCLUDED.description,category=EXCLUDED.category,rarity=EXCLUDED.rarity,
       price=EXCLUDED.price,image_url=EXCLUDED.image_url,emoji=EXCLUDED.emoji,bonus_config=EXCLUDED.bonus_config,offer_type=EXCLUDED.offer_type,
       featured=EXCLUDED.featured,active=true,starts_at=EXCLUDED.starts_at,ends_at=EXCLUDED.ends_at,updated_at=now()`,
-    [itemId,name,description,category,rarity,price,imageUrl,emoji,JSON.stringify(bonusConfig),offerType,b.featured===true,b.startsAt||null,b.endsAt||null])
+    [itemId,name,description,category,rarity,price,imageUrl,emoji,JSON.stringify(bonusConfig),offerType,b.featured===true,startsAt,endsAt])
   await audit(u.email,'market_item_save',{id:itemId,category,rarity,price,offerType})
   return json({ok:true,id:itemId})
 }
