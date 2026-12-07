@@ -44,8 +44,8 @@ export const POST = withUser(async (user,req) => {
       const bundle=found.rows[0]
       if(!bundle){await client.query('ROLLBACK');return json({error:'not_found'},404)}
       if(!Array.isArray(bundle.item_ids)||bundle.item_ids.length<2||new Set(bundle.item_ids).size!==bundle.item_ids.length){await client.query('ROLLBACK');return json({error:'not_available'},409)}
-      const validItems=await client.query(`SELECT count(*)::int AS c FROM market_items WHERE id=ANY($1::text[]) AND active=true AND category=ANY(ARRAY['pin','spray','profile_icon','title','profile_theme'])`,[bundle.item_ids])
-      if(Number(validItems.rows[0].c)!==bundle.item_ids.length){await client.query('ROLLBACK');return json({error:'not_available'},409)}
+      const validItems=await client.query(`SELECT id FROM market_items WHERE id=ANY($1::text[]) AND active=true AND category=ANY(ARRAY['pin','spray','profile_icon','title','profile_theme']) FOR SHARE`,[bundle.item_ids])
+      if(validItems.rowCount!==bundle.item_ids.length){await client.query('ROLLBACK');return json({error:'not_available'},409)}
       const prior=await client.query('SELECT 1 FROM market_bundle_purchases WHERE user_id=$1 AND bundle_id=$2',[user.id,bundle.id])
       if(prior.rowCount){await client.query('ROLLBACK');return json({error:'already_owned'},409)}
       const already=await client.query('SELECT item_id FROM market_purchases WHERE user_id=$1 AND item_id=ANY($2::text[])',[user.id,bundle.item_ids])
