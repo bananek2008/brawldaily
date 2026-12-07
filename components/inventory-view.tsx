@@ -6,6 +6,7 @@ import { Backpack, Check, Search, Sparkles } from 'lucide-react'
 import { AuthGate } from './auth-gate'
 import { Card } from './ui-bits'
 import { fetcher } from './use-api'
+import { SeasonsCollection } from '@/components/seasons-collection'
 
 type Category = 'all' | 'pin' | 'spray' | 'profile_icon' | 'title' | 'profile_theme'
 type Item = { id:string; name:string; description:string; category:Exclude<Category,'all'>; rarity:string; image_url:string|null; emoji:string; purchased_at:string; bonus_config:Record<string,number>; grant_type:string }
@@ -48,4 +49,4 @@ function InventoryInner(){
   <p className="text-xs text-muted-foreground"><Sparkles className="mr-1 inline size-3"/>Możesz wyposażyć maksymalnie 3 piny i 3 spraye. Ikona oraz tytuł są pojedyncze.</p>
  </div>
 }
-export function InventoryView(){return <AuthGate reason="Ekwipunek jest dostępny po zalogowaniu.">{()=> <InventoryInner/>}</AuthGate>}
+export function InventoryView(){return <AuthGate reason="Ekwipunek jest dostępny po zalogowaniu.">{()=> <div className="flex flex-col gap-6"><InventoryInner/><div className="border-t border-border pt-6"><SeasonsCollection/></div></div>}</AuthGate>}
