@@ -2,7 +2,7 @@ import 'server-only'
 import { pool } from '@/lib/db'
 import { bsFetch, normalizeTag } from '@/lib/brawlstars'
 import { MISSIONS, type Category, type Mission } from '@/lib/missions'
-import { ACHIEVEMENTS } from '@/lib/achievements'
+import { ACHIEVEMENTS } from '@/lib/achievements'\nimport { getEquippedBonus } from '@/lib/server/market'
 
 export const CATEGORIES: Category[] = ['daily', 'weekly', 'monthly', 'seasonal', 'unlimited']
 export const DAILY_BC_CAP = 800
@@ -334,14 +334,14 @@ export async function claimMission(userId: string, missionId: string) {
     try {
       const res = await credit({
         userId,
-        amount: p.bc,
+        amount: rewardBc,
         reason: `Misja ${m.code}: ${m.title}`,
         sourceType: 'mission',
         sourceId: m.id,
         idempotencyKey: `mission:${userId}:${m.id}:${p.periodKey}`,
         capDaily: true,
       })
-      return { ok: true as const, balance: res.balance, bc: p.bc }
+      return { ok: true as const, balance: res.balance, bc: rewardBc, baseBc: p.bc, bonusPercent, bonusBc: rewardBc - p.bc }
     } catch (e) {
       // roll the claim back if the ledger refused (e.g. daily cap) so the user can retry later
       await pool.query('DELETE FROM mission_claims WHERE user_id=$1 AND mission_id=$2 AND period_key=$3', [userId, m.id, p.periodKey])
