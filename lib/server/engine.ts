@@ -505,30 +505,30 @@ export async function evaluateAchievements(userId: string, user: { emailVerified
 
 export async function claimAchievement(userId: string, id: string) {
   const a = ACHIEVEMENTS.find((x) => x.id === id)
-  if (!a) return { error: 'not_found' as const }
+  if (!a) return { error:'not_found' as const }
   await ensureMarketSchema()
-  const bonusPercent = await getEquippedBonus(userId, 'event')
-  const rewardBc = a.bc + Math.floor((a.bc * bonusPercent) / 100)
-  const r = await pool.query(
-    `UPDATE user_achievements SET claimed_at=now(),base_bc=$3,bonus_percent=$4
-     WHERE user_id=$1 AND achievement_id=$2 AND claimed_at IS NULL RETURNING 1`,
-    [userId, id, a.bc, bonusPercent],
-  )
-  if (!r.rowCount) return { error: 'not_ready' as const }
+  const client=await pool.connect()
   try {
-    const res = await credit({
-      userId,
-      amount: rewardBc,
-      reason: `Osiągnięcie: ${a.name}`,
-      sourceType: 'achievement',
-      sourceId: id,
-      idempotencyKey: `achievement:${userId}:${id}`,
-      capDaily: true,
+    await client.query('BEGIN')
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`bc:${userId}`])
+    const bonusPercent=await getEquippedBonus(userId,'event')
+    const rewardBc=a.bc+Math.floor((a.bc*bonusPercent)/100)
+    const claimed=await client.query(
+      `UPDATE user_achievements SET claimed_at=now(),base_bc=$3,bonus_percent=$4
+       WHERE user_id=$1 AND achievement_id=$2 AND claimed_at IS NULL RETURNING 1`,
+      [userId,id,a.bc,bonusPercent],
+    )
+    if(!claimed.rowCount){await client.query('ROLLBACK');return {error:'not_ready' as const}}
+    const result=await creditInTransaction(client,{
+      userId,amount:rewardBc,reason:`Osiągnięcie: ${a.name}`,sourceType:'achievement',sourceId:id,
+      idempotencyKey:`achievement:${userId}:${id}`,capDaily:true,
     })
-    return { ok: true as const, balance: res.balance, bc: rewardBc, baseBc: a.bc, bonusPercent, bonusBc: rewardBc - a.bc }
-  } catch (e) {
-    await pool.query('UPDATE user_achievements SET claimed_at=NULL,base_bc=NULL,bonus_percent=0 WHERE user_id=$1 AND achievement_id=$2', [userId, id])
-    if (e instanceof EconomyError) return { error: e.message as 'daily_cap' }
-    throw e
-  }
+    await client.query('COMMIT')
+    return {ok:true as const,balance:result.balance,bc:rewardBc,baseBc:a.bc,bonusPercent,bonusBc:rewardBc-a.bc}
+  } catch(e) {
+    await client.query('ROLLBACK').catch(()=>{})
+    if(e instanceof EconomyError)return {error:e.message as 'daily_cap'}
+    console.error('[achievement] claim failed',e)
+    return {error:'server' as const}
+  } finally {client.release()}
 }
