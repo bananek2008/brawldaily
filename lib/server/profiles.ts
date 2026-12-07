@@ -49,7 +49,11 @@ export async function loadProfile(slug: string): Promise<PublicProfile | null> {
       COALESCE((SELECT json_agg(json_build_object('name',i.name,'emoji',i.emoji)) FROM unnest(l.pin_ids) x(id) JOIN market_items i ON i.id=x.id),'[]'::json) AS pins,
       COALESCE((SELECT json_agg(json_build_object('name',i.name,'emoji',i.emoji)) FROM unnest(l.spray_ids) x(id) JOIN market_items i ON i.id=x.id),'[]'::json) AS sprays,
       (SELECT json_build_object('name',i.name,'emoji',i.emoji) FROM market_items i WHERE i.id=l.profile_icon_id) AS profile_icon,
-      (SELECT json_build_object('name',i.name,'emoji',i.emoji) FROM market_items i WHERE i.id=l.title_id) AS title,\n      COALESCE((SELECT json_agg(json_build_object('name',i.name,'emoji',i.emoji)) FROM unnest(l.badge_ids) x(id) JOIN market_items i ON i.id=x.id),'[]'::json) AS badges,\n      (SELECT json_build_object('name',i.name,'emoji',i.emoji) FROM market_items i WHERE i.id=l.profile_frame_id) AS frame,\n      (SELECT json_build_object('name',i.name,'emoji',i.emoji) FROM market_items i WHERE i.id=l.profile_theme_id) AS theme,\n      (SELECT json_build_object('name',i.name,'emoji',i.emoji) FROM market_items i WHERE i.id=l.effect_id) AS effect
+      (SELECT json_build_object('name',i.name,'emoji',i.emoji) FROM market_items i WHERE i.id=l.title_id) AS title,
+      COALESCE((SELECT json_agg(json_build_object('name',i.name,'emoji',i.emoji)) FROM unnest(l.badge_ids) x(id) JOIN market_items i ON i.id=x.id),'[]'::json) AS badges,
+      (SELECT json_build_object('name',i.name,'emoji',i.emoji) FROM market_items i WHERE i.id=l.profile_frame_id) AS frame,
+      (SELECT json_build_object('name',i.name,'emoji',i.emoji) FROM market_items i WHERE i.id=l.profile_theme_id) AS theme,
+      (SELECT json_build_object('name',i.name,'emoji',i.emoji) FROM market_items i WHERE i.id=l.effect_id) AS effect
       FROM market_loadouts l WHERE l.user_id=$1`, [p.user_id],
   )
   if (equipped.rows[0]) out.loadout = { pins: equipped.rows[0].pins, sprays: equipped.rows[0].sprays, profileIcon: equipped.rows[0].profile_icon, title: equipped.rows[0].title, badges:equipped.rows[0].badges, frame:equipped.rows[0].frame, theme:equipped.rows[0].theme, effect:equipped.rows[0].effect }
