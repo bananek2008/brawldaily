@@ -3,7 +3,6 @@ import useSWR from 'swr'
 import { useEffect, useMemo, useState } from 'react'
 import { fetcher, send } from '@/components/use-api'
 import { SeasonsTasks } from '@/components/seasons-tasks'
-import { SeasonEndRewards } from '@/components/season-end-rewards'
 
 type Reward={type:string;name:string;amount?:number;rarity?:string;image_url?:string|null;description?:string}
 type Level={level:number;xp_required:number;free_reward:Reward;premium_reward:Reward;freeClaimed:boolean;premiumClaimed:boolean}
@@ -23,13 +22,13 @@ export function SeasonsView(){
   if(r.ok)await mutate()
  }
  if(isLoading)return <p className="text-sm text-muted-foreground">Ładowanie sezonu…</p>
- if(!s)return <><section className="rounded-3xl border border-border bg-card p-8"><h1 className="font-heading text-3xl font-bold">BrawlDaily Seasons</h1><p className="mt-2 text-muted-foreground">Obecnie nie ma opublikowanego sezonu.</p></section><SeasonEndRewards/></>
+ if(!s)return <><section className="rounded-3xl border border-border bg-card p-8"><h1 className="font-heading text-3xl font-bold">BrawlDaily Seasons</h1><p className="mt-2 text-muted-foreground">Obecnie nie ma opublikowanego sezonu.</p></section></>
  const claimedXp=Number(s.xp),level=Number(s.level),premium=!!s.premium,levels=s.levels as Level[],maxLevel=levels.length||1
  const currentXp=Number(s.currentXp??0),nextXp=s.nextXp===null?null:Number(s.nextXp),remaining=nextXp===null?0:Math.max(0,nextXp-claimedXp)
  const progress=nextXp===null?100:Math.min(100,Math.max(0,(claimedXp-currentXp)/Math.max(1,nextXp-currentXp)*100))
  const endMs=new Date(s.season.ends_at).getTime()-now
  const tracks=[{key:'free' as const,label:'BEZPŁATNA',tone:'emerald',rewardKey:'free_reward' as const,claimedKey:'freeClaimed' as const},{key:'premium' as const,label:'PREMIUM',tone:'amber',rewardKey:'premium_reward' as const,claimedKey:'premiumClaimed' as const}]
- return <><SeasonEndRewards/><div className="flex flex-col gap-5">
+ return <div className="flex flex-col gap-5">
   <section className="relative overflow-hidden rounded-[2rem] border border-violet-400/30 bg-gradient-to-br from-[#101b36] via-[#30205b] to-[#071b35] p-5 sm:p-8" style={s.season.banner_url?{backgroundImage:'linear-gradient(120deg,rgba(8,13,31,.94),rgba(22,16,55,.72)),url('+JSON.stringify(s.season.banner_url)+')',backgroundSize:'cover',backgroundPosition:'center'}:undefined}>
    <div className="absolute -right-12 -top-20 size-64 rounded-full bg-fuchsia-500/20 blur-3xl"/>
    <div className="relative">
@@ -40,7 +39,7 @@ export function SeasonsView(){
     <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
      <div className="rounded-2xl bg-black/25 p-3"><p className="text-xs text-violet-100/70">Twój poziom</p><p className="text-2xl font-bold">{level}/{maxLevel}</p></div>
      <div className="rounded-2xl bg-black/25 p-3"><p className="text-xs text-violet-100/70">Zdobyte Season XP</p><p className="text-2xl font-bold">{claimedXp.toLocaleString('pl-PL')}</p></div>
-     <div className="col-span-2 rounded-2xl bg-black/25 p-3 sm:col-span-1"><p className="text-xs text-violet-100/70">Do końca sezonu</p><p className="font-mono text-xl font-black tracking-wider tabular-nums">{clock(endMs)}</p><p className="mt-1 text-[10px] text-violet-100/60">DD : HH : MM : SS</p></div>
+     <div className="col-span-2 rounded-2xl bg-black/25 p-3 sm:col-span-1"><p className="text-xs text-violet-100/70">Do końca sezonu</p><p className="font-mono text-xl font-black tracking-wider tabular-nums">{clock(endMs)}</p></div>
     </div>
     <div className="mt-5 rounded-2xl border border-white/10 bg-black/25 p-4">
      <div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs font-bold uppercase tracking-wider text-violet-100/70">Postęp do kolejnego poziomu</p><p className="mt-1 text-lg font-black">{nextXp===null?'Maksymalny poziom osiągnięty':`Poziom ${level+1} · brakuje ${remaining.toLocaleString('pl-PL')} XP`}</p></div><p className="text-sm font-bold tabular-nums text-cyan-200">{nextXp===null?'100%':`${Math.floor(progress)}%`}</p></div>
@@ -75,5 +74,5 @@ export function SeasonsView(){
     </div>)}
    </div>
   </section>}
- </div></>
+ </div>
 }
