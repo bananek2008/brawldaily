@@ -123,13 +123,13 @@ export function ensureMarketSchema() {
       ('theme-neon','Motyw neonowy','Neonowy wygląd profilu.','profile_theme','mythic',750,'🌌',42,'{"monthly":5}',true,'arena-style'),
       ('theme-collector','Motyw kolekcjonera','Wyjątkowy motyw tła za komplet.','profile_theme','legendary',1600,'💠',47,'{}',false,'arena-style')
       ON CONFLICT(id) DO NOTHING;
-      UPDATE market_items SET offer_type='new', starts_at=COALESCE(starts_at,now()-interval '1 day'), ends_at=COALESCE(ends_at,now()+interval '6 days'), updated_at=now()
+      UPDATE market_items SET offer_type='new', starts_at=COALESCE(starts_at,now()-interval '1 day'), ends_at=COALESCE(ends_at,now()+interval '6 days'), updated_at=clock_timestamp()
         WHERE id IN ('theme-neon','theme-collector') AND offer_type='standard' AND updated_at=created_at;
-      UPDATE market_items SET offer_type='limited', starts_at=COALESCE(starts_at,now()-interval '1 day'), ends_at=COALESCE(ends_at,now()+interval '14 days'), updated_at=now()
+      UPDATE market_items SET offer_type='limited', starts_at=COALESCE(starts_at,now()-interval '1 day'), ends_at=COALESCE(ends_at,now()+interval '14 days'), updated_at=clock_timestamp()
         WHERE id IN ('spray-starr','title-legend','icon-starr') AND offer_type='standard' AND updated_at=created_at;
-      UPDATE market_items SET offer_type='seasonal', starts_at=COALESCE(starts_at,now()-interval '1 day'), ends_at=COALESCE(ends_at,now()+interval '30 days'), updated_at=now()
+      UPDATE market_items SET offer_type='seasonal', starts_at=COALESCE(starts_at,now()-interval '1 day'), ends_at=COALESCE(ends_at,now()+interval '30 days'), updated_at=clock_timestamp()
         WHERE id IN ('theme-neon','theme-collector');
-      UPDATE market_items SET offer_type='rotating', featured=true, starts_at=NULL, ends_at=NULL, updated_at=now()
+      UPDATE market_items SET offer_type='rotating', featured=true, starts_at=NULL, ends_at=NULL, updated_at=clock_timestamp()
         WHERE id IN ('pin-happy-brawler','icon-trophy','title-champion') AND offer_type='standard' AND updated_at=created_at;
       INSERT INTO market_items(id,name,description,category,rarity,price,emoji,sort_order,bonus_config,featured,collection_id) VALUES
       ('pin-04','O nie!','O nie! — wyjątkowy element kolekcji BrawlDaily.','pin','rare',162,'📌',103,'{}',false,NULL),
