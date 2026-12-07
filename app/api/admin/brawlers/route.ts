@@ -14,13 +14,16 @@ function catalogItems(brawlers: NonNullable<Awaited<ReturnType<typeof getBrawler
   ])
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   const user = await getUser()
   if (!user || !isAdminEmail(user.email)) return json({ error: 'forbidden' }, 403)
   const brawlers = await getBrawlers()
   if (!brawlers) return json({ error: 'catalog_unavailable' }, 503)
-  const [assets] = await Promise.all([getBrawlerAssetMap()])
-  const items = catalogItems(brawlers).map((item) => {
+  const requestedId = new URL(req.url).searchParams.get('brawlerId')
+  const selectedId = requestedId && brawlers.some((b) => String(b.id) === requestedId) ? Number(requestedId) : brawlers[0]?.id
+  const selectedItems = catalogItems(brawlers).filter((item) => item.brawlerId === selectedId)
+  const assets = await getBrawlerAssetMap(selectedItems.map((item) => item.key))
+  const items = selectedItems.map((item) => {
     const saved = assets[item.key]
     return { ...item, label: saved?.label || item.label, emoji: saved?.emoji || item.fallback, imageDataUrl: saved?.image_data_url ?? null }
   })
