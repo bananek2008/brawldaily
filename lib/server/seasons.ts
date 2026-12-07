@@ -23,7 +23,7 @@ export function ensureSeasonsSchema() {
     id text PRIMARY KEY, season_number integer NOT NULL UNIQUE, name text NOT NULL, subtitle text NOT NULL DEFAULT '',
     theme text NOT NULL DEFAULT 'neon-frontier', accent text NOT NULL DEFAULT '#8b5cf6', banner_url text,
     starts_at timestamptz NOT NULL, ends_at timestamptz NOT NULL, published boolean NOT NULL DEFAULT false,
-    premium_price integer NOT NULL DEFAULT 2100 CHECK(premium_price>0), created_at timestamptz NOT NULL DEFAULT now(),
+    premium_price integer NOT NULL DEFAULT 2100 CHECK(premium_price>0), level_count integer NOT NULL DEFAULT 35 CHECK(level_count BETWEEN 1 AND 200), created_at timestamptz NOT NULL DEFAULT now(),
     CHECK(ends_at>starts_at)
    );
    CREATE TABLE IF NOT EXISTS season_levels(
@@ -31,6 +31,8 @@ export function ensureSeasonsSchema() {
     xp_required integer NOT NULL CHECK(xp_required>=0), free_reward jsonb NOT NULL, premium_reward jsonb NOT NULL,
     PRIMARY KEY(season_id,level)
    );
+   ALTER TABLE season_definitions ADD COLUMN IF NOT EXISTS level_count integer NOT NULL DEFAULT 35 CHECK(level_count BETWEEN 1 AND 200);
+   ALTER TABLE season_levels DROP CONSTRAINT IF EXISTS season_levels_level_check;
    CREATE TABLE IF NOT EXISTS season_progress(
     user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE, season_id text NOT NULL REFERENCES season_definitions(id) ON DELETE CASCADE,
     xp_total integer NOT NULL DEFAULT 0 CHECK(xp_total>=0), updated_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(user_id,season_id)
