@@ -12,16 +12,26 @@ const rarities=['common','rare','epic','legendary','exclusive']
 function image(v:unknown){if(v===null||v==='')return null;const s=String(v);return s.length<=3000000&&(/^https:\/\//i.test(s)||/^data:image\/(png|jpeg|webp);base64,/i.test(s))?s:undefined}
 export async function GET(){
  const u=await admin();if(!u)return json({error:'forbidden'},403);await ensureSeasonFeaturesSchema()
- const [tasks,items,seasons]=await Promise.all([
+ const [tasks,items,seasons,assets]=await Promise.all([
   pool.query("SELECT * FROM season_tasks ORDER BY starts_at DESC,category,title"),
   pool.query("SELECT * FROM season_cosmetics ORDER BY created_at DESC"),
   pool.query("SELECT id,season_number,name,subtitle,theme,accent,banner_url,starts_at,ends_at,published,premium_price,level_count FROM season_definitions ORDER BY starts_at DESC LIMIT 18")
  ])
- return json({tasks:tasks.rows,cosmetics:items.rows,seasons:seasons.rows,sources,categories,cosmeticCategories:cosmetics,rarities})
+ return json({tasks:tasks.rows,cosmetics:items.rows,seasons:seasons.rows,assets:assets.rows,sources,categories,cosmeticCategories:cosmetics,rarities})
 }
 export async function POST(req:Request){
  const u=await admin();if(!u)return json({error:'forbidden'},403);await ensureSeasonFeaturesSchema()
  const b=await req.json().catch(()=>({}))
+ if(b.action==='save_asset'){
+  const name=String(b.name??'').trim().slice(0,100),data=image(b.imageUrl)
+  if(!name||!data||!String(data).startsWith('data:image/webp;base64,')||String(data).length>3000000)return json({error:'invalid_asset'},400)
+  const id='season-asset-'+crypto.randomUUID()
+  await pool.query('INSERT INTO season_assets(id,name,data_url,created_by) VALUES($1,$2,$3,$4)',[id,name,data,u.email])
+  await audit(u.email,'season_asset_upload',{id,name});return json({ok:true,id})
+ }
+ if(b.action==='delete_asset'){
+  const id=String(b.id??'');const r=await pool.query('DELETE FROM season_assets WHERE id=$1 RETURNING id',[id]);if(!r.rowCount)return json({error:'asset_not_found'},404);await audit(u.email,'season_asset_delete',{id});return json({ok:true})
+ }
  if(b.action==='grant_user'){
   const username=String(b.username??'').trim().toLowerCase(),kind=String(b.kind??''),amount=Number(b.amount),profile=await pool.query('SELECT user_id FROM profiles WHERE username=$1',[username])
   if(!profile.rows[0])return json({error:'user_not_found'},404)
