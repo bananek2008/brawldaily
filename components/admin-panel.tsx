@@ -34,6 +34,7 @@ export function AdminPanel() {
   const c = data.counts
   return (
     <div className="flex flex-col gap-4">
+      <div className="flex justify-end"><Link href="/admin/seasons" className="min-h-10 rounded-xl bg-secondary px-4 py-2 text-sm font-bold">Zarządzaj sezonami →</Link></div>
       <nav aria-label="Sekcje panelu administratora" className="flex gap-2 overflow-x-auto pb-1">{[['overview','Przegląd'],['missions','Misje'],['economy','Ekonomia BC'],['reports','Zgłoszenia'],['audit','Dziennik'],['market','Market panel']].map(([id,label])=><button key={id} type="button" role="tab" aria-selected={tab===id} onClick={()=>setTab(id)} className={`min-h-11 shrink-0 rounded-xl border px-4 text-sm font-semibold ${tab===id?'border-primary bg-primary text-primary-foreground':'border-border bg-card'}`}>{label}</button>)}</nav>
       {tab==='market'&&<MarketAdminPanel/>}
       {tab!=='market'&&<>
