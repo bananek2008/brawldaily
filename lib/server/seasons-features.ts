@@ -68,7 +68,7 @@ export function taskPeriod(category:string,taskId:string,now=new Date()){
   const d=new Date(pl+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7))
   return d.toISOString().slice(0,10)
  }
- return category==='special'?taskId:'season'
+ return 'season'
 }
 
 export async function getTaskProgress(client:PoolClient,userId:string,task:any,periodKey:string){
