@@ -8,17 +8,29 @@ export async function GET(){const u=await admin();if(!u)return json({error:'forb
 export async function POST(req:Request){
  const u=await admin();if(!u)return json({error:'forbidden'},403);await ensureSeasonsSchema()
  const b=await req.json().catch(()=>({}))
+ if(b.action==='update_season'){
+  const price=Number(b.premium_price);if(!Number.isInteger(price)||price<500||price>10000)return json({error:'invalid_price'},400)
+  const r=await pool.query('UPDATE season_definitions SET premium_price=$2,name=$3,subtitle=$4,theme=$5,accent=$6,banner_url=$7 WHERE id=$1 RETURNING id',[String(b.id??''),price,String(b.name??'').trim().slice(0,80),String(b.subtitle??'').trim().slice(0,180),String(b.theme??'').replace(/[^a-z0-9-]/g,'').slice(0,40),/^#[0-9a-fA-F]{6}$/.test(String(b.accent))?String(b.accent):'#8b5cf6',String(b.banner_url??'').startsWith('https://')?String(b.banner_url).slice(0,1000):null]);if(!r.rowCount)return json({error:'not_found'},404);await audit(u.email,'season_update',{id:b.id,price});return json({ok:true})
+ }
+ if(b.action==='update_level'){
+  const id=String(b.id??''),level=Number(b.level),xp=Number(b.xp_required),track=b.track==='premium'?'premium':'free',reward=b.reward
+  if(!Number.isInteger(level)||level<1||level>35||!Number.isInteger(xp)||xp<0||xp>20000||!reward||typeof reward.name!=='string'||typeof reward.type!=='string')return json({error:'invalid_level'},400)
+  const bounds=await pool.query('SELECT (SELECT xp_required FROM season_levels WHERE season_id=$1 AND level=$2) prev,(SELECT xp_required FROM season_levels WHERE season_id=$1 AND level=$3) next',[id,level-1,level+1])
+  if((level>1&&xp<Number(bounds.rows[0].prev))||(level<35&&xp>Number(bounds.rows[0].next)))return json({error:'xp_order'},409)
+  const column=track==='premium'?'premium_reward':'free_reward'
+  await pool.query(`UPDATE season_levels SET ${column}=$3::jsonb,xp_required=$4 WHERE season_id=$1 AND level=$2`,[id,level,JSON.stringify(reward),xp]);await audit(u.email,'season_level_update',{id,level,track});return json({ok:true})
+ }
  if(b.action==='publish'){const r=await pool.query('UPDATE season_definitions SET published=$2 WHERE id=$1 RETURNING id',[String(b.id??''),b.published===true]);if(!r.rowCount)return json({error:'not_found'},404);await audit(u.email,'season_publish',{id:b.id,published:b.published===true});return json({ok:true})}
  if(b.action!=='create')return json({error:'invalid'},400)
  const month=String(b.month??'');if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))return json({error:'invalid_month'},400)
  const name=String(b.name??'').trim().slice(0,80),subtitle=String(b.subtitle??'').trim().slice(0,180),theme=String(b.theme??'neon-frontier').replace(/[^a-z0-9-]/g,'').slice(0,40),accent=/^#[0-9a-fA-F]{6}$/.test(String(b.accent))?String(b.accent):'#8b5cf6'
  if(!name)return json({error:'name_required'},400)
- const [yr,mo]=month.split('-').map(Number),num=(yr-2026)*12+mo,id='season-'+month
+ const price=Number(b.premium_price??2100);if(!Number.isInteger(price)||price<500||price>10000)return json({error:'invalid_price'},400)\n const [yr,mo]=month.split('-').map(Number),num=(yr-2026)*12+mo,id='season-'+month
  const c=await pool.connect();try{
   await c.query('BEGIN')
   const s=await c.query(`INSERT INTO season_definitions(id,season_number,name,subtitle,theme,accent,starts_at,ends_at,published,premium_price)
-   VALUES($1,$2,$3,$4,$5,$6,(($7||'-01')::timestamp AT TIME ZONE 'Europe/Warsaw'),((($7||'-01')::date+interval '1 month')::timestamp AT TIME ZONE 'Europe/Warsaw'),false,2100)
-   ON CONFLICT(id) DO NOTHING RETURNING id`,[id,num,name,subtitle,theme,accent,month])
+   VALUES($1,$2,$3,$4,$5,$6,(($7||'-01')::timestamp AT TIME ZONE 'Europe/Warsaw'),((($7||'-01')::date+interval '1 month')::timestamp AT TIME ZONE 'Europe/Warsaw'),false,$8)
+   ON CONFLICT(id) DO NOTHING RETURNING id`,[id,num,name,subtitle,theme,accent,month,price])
   if(!s.rowCount){await c.query('ROLLBACK');return json({error:'season_exists'},409)}
   let xp=0
   for(let level=1;level<=35;level++){if(level>1)xp+=75+4*(level-2)
