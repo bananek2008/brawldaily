@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import useSWR from 'swr'
-import { Coins, PackageCheck, ShoppingBag, Sparkles } from 'lucide-react'
+import { PackageCheck, ShoppingBag, Sparkles } from 'lucide-react'
 import { AuthGate } from './auth-gate'
 import { Card } from './ui-bits'
 import { CurrencyMark } from './currency-mark'
@@ -136,7 +136,7 @@ function MarketInner() {
     <div className="flex flex-col gap-5">
       <div className="grid gap-3 sm:grid-cols-3">
         <Card className="flex items-center gap-3">
-          <span className="flex size-11 items-center justify-center rounded-2xl bg-accent/15 text-accent"><Coins className="size-6" /></span>
+          <span className="flex size-11 items-center justify-center rounded-2xl bg-accent/15 text-accent"><CurrencyMark type="brawlcoins" className="size-7"/></span>
           <div><p className="text-xs text-muted-foreground">Twoje saldo</p><p className="inline-flex items-center gap-2 font-heading text-2xl font-bold tabular-nums"><CurrencyMark type="brawlcoins" className="size-7"/>{data.balance} BC</p></div>
         </Card>
         <Card className="flex items-center gap-3">
@@ -227,7 +227,7 @@ function MarketInner() {
             <h2 id="market-confirm-title" className="font-heading text-xl font-bold">Potwierdź zakup</h2>
             <div className="mt-4 flex items-center gap-4 rounded-2xl bg-secondary p-3">{selected.image_url?<img src={selected.image_url} alt={selected.name} className="size-20 rounded-xl object-contain"/>:<span className="flex size-20 items-center justify-center text-5xl">{selected.emoji}</span>}<div className="min-w-0"><p className="font-bold">{selected.name}</p><p className="text-xs text-muted-foreground">{CATEGORY_LABEL[selected.category]} · {RARITY[selected.rarity].label}</p>{Object.keys(selected.bonus_config??{}).length>0&&<p className="mt-1 text-xs font-bold text-primary">Bonus: {Object.entries(selected.bonus_config).map(([k,v])=>k+' +'+v+'%').join(' · ')}</p>}</div></div>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">Czy na pewno chcesz kupić <strong className="text-foreground">{selected.name}</strong> za <strong className="inline-flex items-center gap-1 text-accent"><CurrencyMark type="brawlcoins" className="size-4"/>{selected.price} BC</strong>?</p>
-            <p className="mt-2 text-sm text-muted-foreground">Po zakupie pozostanie Ci {data.balance - selected.price} BC. Przedmiotu nie można kupić ponownie.</p>
+            <p className="mt-2 text-sm text-muted-foreground">Po zakupie pozostanie Ci {data.balance - selected.price} <CurrencyMark type="brawlcoins" className="inline-block size-4 align-text-bottom"/> BC. Przedmiotu nie można kupić ponownie.</p>
             <div className="mt-6 flex gap-2">
               <button type="button" disabled={busy} onClick={() => setSelected(null)} className="min-h-11 flex-1 rounded-2xl bg-secondary px-4 text-sm font-semibold disabled:opacity-50">Anuluj</button>
               <button type="button" disabled={busy} onClick={buy} className="min-h-11 flex-1 rounded-2xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? 'Kupowanie…' : 'Potwierdź zakup'}</button>
