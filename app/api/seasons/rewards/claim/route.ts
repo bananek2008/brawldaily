@@ -20,11 +20,17 @@ export const POST=withUser(async(user,req)=>{
    const bal=await c.query('SELECT COALESCE(sum(amount),0)::int b FROM bc_ledger WHERE user_id=$1',[user.id]);const after=Number(bal.rows[0].b)+Number(reward.amount)
    await c.query(`INSERT INTO bc_ledger(user_id,amount,reason,source_type,source_id,idempotency_key,balance_after,actor) VALUES($1,$2,$3,'season',$4,$5,$6,'system')`,[user.id,reward.amount,`Season ${level}: ${reward.name}`,sid,`season-reward:${user.id}:${sid}:${level}:${track}`,after])
   }else {
-   const cosmeticId='season-'+sid+'-level-'+level+'-'+track
-   const category=String(reward.type??'decoration')
-   const rarity=['common','rare','epic','legendary','exclusive'].includes(String(reward.rarity))?String(reward.rarity):'rare'
-   await c.query("INSERT INTO season_cosmetics(id,season_id,name,description,category,rarity,image_url) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(id) DO UPDATE SET name=EXCLUDED.name,description=EXCLUDED.description,category=EXCLUDED.category,rarity=EXCLUDED.rarity,image_url=COALESCE(EXCLUDED.image_url,season_cosmetics.image_url)",
-    [cosmeticId,sid,String(reward.name),String(reward.description??''),category,rarity,reward.image_url??null])
+   let cosmeticId=String(reward.cosmetic_id??'')
+   if(cosmeticId){
+    const catalog=await c.query("SELECT id FROM season_cosmetics WHERE id=$1 AND active=true FOR SHARE",[cosmeticId])
+    if(!catalog.rowCount){await c.query('ROLLBACK');return json({error:'reward_unavailable'},409)}
+   }else{
+    cosmeticId='season-'+sid+'-level-'+level+'-'+track
+    const category=String(reward.type??'decoration')
+    const rarity=['common','rare','epic','legendary','exclusive'].includes(String(reward.rarity))?String(reward.rarity):'rare'
+    await c.query("INSERT INTO season_cosmetics(id,season_id,name,description,category,rarity,image_url) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(id) DO UPDATE SET name=EXCLUDED.name,description=EXCLUDED.description,category=EXCLUDED.category,rarity=EXCLUDED.rarity,image_url=COALESCE(EXCLUDED.image_url,season_cosmetics.image_url)",
+     [cosmeticId,sid,String(reward.name),String(reward.description??''),category,rarity,reward.image_url??null])
+   }
    await c.query('INSERT INTO season_entitlements(user_id,season_id,level,track,reward_type,reward_name,metadata,cosmetic_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[user.id,sid,level,track,reward.type,reward.name,JSON.stringify(reward),cosmeticId])
   }
   await c.query('COMMIT');return json({ok:true,reward})
