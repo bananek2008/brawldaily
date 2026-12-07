@@ -9,6 +9,7 @@ export const GET=withUser(async user=>{
  const c=await pool.connect()
  try{
   const season=await activeSeason(c);if(!season)return json({season:null,tasks:[]})
+  await c.query("INSERT INTO activity(user_id,kind,day) VALUES($1,'login',(now() AT TIME ZONE 'Europe/Warsaw')::date) ON CONFLICT DO NOTHING",[user.id])
   const tasks=await c.query("SELECT t.*,CASE WHEN category='daily' THEN (date_trunc('day',now() AT TIME ZONE 'Europe/Warsaw')+interval '1 day') AT TIME ZONE 'Europe/Warsaw' WHEN category='weekly' THEN (date_trunc('week',now() AT TIME ZONE 'Europe/Warsaw')+interval '1 week') AT TIME ZONE 'Europe/Warsaw' ELSE ends_at END period_ends_at FROM season_tasks t WHERE season_id=$1 AND active=true AND starts_at<=now() AND ends_at>now() ORDER BY CASE category WHEN 'daily' THEN 1 WHEN 'weekly' THEN 2 WHEN 'seasonal' THEN 3 ELSE 4 END,title",[season.id])
   const claims=await c.query("SELECT task_id,period_key FROM season_task_claims WHERE user_id=$1 AND season_id=$2",[user.id,season.id])
   const set=new Set(claims.rows.map((x:any)=>x.task_id+':'+x.period_key))
