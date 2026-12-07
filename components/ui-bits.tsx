@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { AlertTriangle, Circle, Gem, Shield, Swords, Flame, Leaf } from 'lucide-react'
 import { DIFFICULTY, CAPABILITY_LABEL, type Difficulty, type Capability } from '@/lib/missions'
 import { BLOCKER_LABEL, type Blocker } from '@/lib/modules'
+import { CurrencyMark } from './currency-mark'
 
 export function PageHeader({ title, lead, children }: { title: string; lead?: string; children?: React.ReactNode }) {
   return (
