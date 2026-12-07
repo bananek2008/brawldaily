@@ -19,7 +19,13 @@ export async function getEquippedBonus(userId: string, activity: 'daily'|'weekly
   return Math.min(cap, Number(r.rows[0]?.bonus ?? 0) + Number(event?.rows[0]?.bonus ?? 0))
 }
 
-export async function getActiveBonusEvents() {\n  await ensureMarketSchema()\n  const r = await pool.query(`SELECT id,name,starts_at,ends_at,bonus_config FROM market_bonus_events WHERE active=true AND now() BETWEEN starts_at AND ends_at ORDER BY ends_at`)\n  return r.rows\n}\n\nexport function ensureMarketSchema() {
+export async function getActiveBonusEvents() {
+  await ensureMarketSchema()
+  const r = await pool.query(`SELECT id,name,starts_at,ends_at,bonus_config FROM market_bonus_events WHERE active=true AND now() BETWEEN starts_at AND ends_at ORDER BY ends_at`)
+  return r.rows
+}
+
+export function ensureMarketSchema() {
   if (!ready) ready = (async () => {
     await pool.query(`
       CREATE TABLE IF NOT EXISTS market_items (
