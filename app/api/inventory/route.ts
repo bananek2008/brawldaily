@@ -5,8 +5,8 @@ import { ensureMarketSchema, getEquippedBonus, getActiveBonusEvents } from '@/li
 type LoadoutInput = Record<string, unknown>
 const validIds=(v:unknown,max=5):v is string[]=>Array.isArray(v)&&v.length<=max&&v.every(x=>typeof x==='string'&&x.length<=100)&&new Set(v).size===v.length
 const SLOTS = {
-  pinIds:{column:'pin_ids',category:'pin',max:3},
-  sprayIds:{column:'spray_ids',category:'spray',max:3},
+  pinIds:{column:'pin_ids',category:'pin',array:true,max:3},
+  sprayIds:{column:'spray_ids',category:'spray',array:true,max:3},
   profileIconId:{column:'profile_icon_id',category:'profile_icon'},
   titleId:{column:'title_id',category:'title'},
   profileThemeId:{column:'profile_theme_id',category:'profile_theme'},
