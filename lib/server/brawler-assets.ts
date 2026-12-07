@@ -18,8 +18,8 @@ export async function ensureBrawlerAssetsSchema() {
   return ready
 }
 
-export async function getBrawlerAssetMap() {
+export async function getBrawlerAssetMap(keys?: string[]) {
   await ensureBrawlerAssetsSchema()
-  const result = await pool.query('SELECT asset_key,emoji,image_data_url,label FROM brawler_assets')
+  const result = keys ? (keys.length ? await pool.query('SELECT asset_key,emoji,image_data_url,label FROM brawler_assets WHERE asset_key = ANY($1::text[])', [keys]) : { rows: [] }) : await pool.query('SELECT asset_key,emoji,image_data_url,label FROM brawler_assets')
   return Object.fromEntries(result.rows.map((row: BrawlerAsset) => [row.asset_key, row]))
 }
