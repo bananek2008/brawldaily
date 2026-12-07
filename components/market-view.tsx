@@ -32,7 +32,7 @@ const CATEGORIES: { id: Category; label: string }[] = [
   { id: 'spray', label: 'Spraye' },
   { id: 'profile_icon', label: 'Ikony profilu' },
   { id: 'title', label: 'Tytuły' },
-  { id: 'profile_theme', label: 'Motywy' },
+  { id: 'profile_theme', label: 'Motywy / tła' },
 ]
 const RARITY: Record<Rarity, { label: string; color: string }> = {
   common: { label: 'Pospolity', color: '#a1a1aa' },
@@ -223,6 +223,7 @@ function MarketInner() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setSelected(null) }}>
           <section role="dialog" aria-modal="true" aria-labelledby="market-confirm-title" className="w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-2xl">
             <h2 id="market-confirm-title" className="font-heading text-xl font-bold">Potwierdź zakup</h2>
+            <div className="mt-4 flex items-center gap-4 rounded-2xl bg-secondary p-3">{selected.image_url?<img src={selected.image_url} alt={selected.name} className="size-20 rounded-xl object-contain"/>:<span className="flex size-20 items-center justify-center text-5xl">{selected.emoji}</span>}<div className="min-w-0"><p className="font-bold">{selected.name}</p><p className="text-xs text-muted-foreground">{CATEGORY_LABEL[selected.category]} · {RARITY[selected.rarity].label}</p>{Object.keys(selected.bonus_config??{}).length>0&&<p className="mt-1 text-xs font-bold text-primary">Bonus: {Object.entries(selected.bonus_config).map(([k,v])=>k+' +'+v+'%').join(' · ')}</p>}</div></div>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">Czy na pewno chcesz kupić <strong className="text-foreground">{selected.name}</strong> za <strong className="text-accent">{selected.price} BC</strong>?</p>
             <p className="mt-2 text-sm text-muted-foreground">Po zakupie pozostanie Ci {data.balance - selected.price} BC. Przedmiotu nie można kupić ponownie.</p>
             <div className="mt-6 flex gap-2">
