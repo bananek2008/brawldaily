@@ -13,7 +13,7 @@ export async function ensureSeasonFeaturesSchema(){
     title text NOT NULL, description text NOT NULL DEFAULT '', image_url text,
     difficulty text NOT NULL DEFAULT 'normal' CHECK(difficulty IN ('easy','normal','hard','expert')),
     xp_reward integer NOT NULL CHECK(xp_reward BETWEEN 1 AND 160),
-    source_type text NOT NULL CHECK(source_type IN ('mission_claims','login_days','daily_bonus','market_purchases','achievement_claims','battle_count')),
+    source_type text NOT NULL CHECK(source_type IN ('mission_claims','login_days','daily_bonus','market_purchases','achievement_claims','battle_count','market_visit','inventory_visit')),
     target_count integer NOT NULL CHECK(target_count BETWEEN 1 AND 10000),
     starts_at timestamptz NOT NULL, ends_at timestamptz NOT NULL,
     active boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now(), CHECK(ends_at>starts_at)
@@ -51,6 +51,8 @@ export async function ensureSeasonFeaturesSchema(){
   ['daily-missions','daily','Odbierz 3 nagrody za misje','Ukończ i odbierz nagrody za trzy misje.','mission_claims',3,12,'easy'],
   ['daily-login','daily','Zamelduj się w BrawlDaily','Zaloguj się i odwiedź stronę w tym dniu.','login_days',1,5,'easy'],
   ['daily-bonus','daily','Odbierz dzienny bonus','Odbierz dostępny dzienny bonus BrawlDaily.','daily_bonus',1,8,'normal'],
+  ['daily-market','daily','Odwiedź Market','Otwórz Market BrawlDaily i sprawdź dostępne przedmioty.','market_visit',1,5,'easy'],
+  ['daily-inventory','daily','Sprawdź swój ekwipunek','Otwórz ekwipunek i przejrzyj zdobyte przedmioty.','inventory_visit',1,5,'easy'],
   ['weekly-missions','weekly','Tygodniowy łowca misji','Odbierz nagrody za osiem misji w tym tygodniu.','mission_claims',8,38,'normal'],
   ['weekly-active','weekly','Pięć dni aktywności','Zaloguj się w pięciu różnych dniach tygodnia.','login_days',5,45,'hard'],
   ['weekly-battles','weekly','Arena nie śpi','Zagraj 15 bitew i zsynchronizuj konto.','battle_count',15,55,'hard'],
