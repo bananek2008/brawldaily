@@ -6,7 +6,7 @@ import { CurrencyMark } from './currency-mark'
 
 export function PageHeader({ title, lead, children }: { title: string; lead?: string; children?: React.ReactNode }) {
   return (
-    <div className="rise mb-6 flex flex-col gap-2">
+    <div className="rise mb-7 flex flex-col gap-2.5">
       <h1 className="font-heading text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{title}</h1>
       {lead && <p className="max-w-2xl leading-relaxed text-pretty text-muted-foreground">{lead}</p>}
       {children}
@@ -15,7 +15,7 @@ export function PageHeader({ title, lead, children }: { title: string; lead?: st
 }
 
 export function Card({ className = '', children }: { className?: string; children: React.ReactNode }) {
-  return <section className={`rounded-3xl border border-border bg-card p-5 ${className}`}>{children}</section>
+  return <section className={`bd-card rounded-3xl border border-border bg-card p-5 shadow-[0_12px_36px_-24px_rgba(0,0,0,.7)] transition-all duration-300 ${className}`}>{children}</section>
 }
 
 const DIFF_ICON = { easy: Leaf, normal: Circle, hard: Shield, expert: Flame, legendary: Gem } as const
@@ -61,8 +61,8 @@ export function ProgressBar({ value, max, label }: { value: number; max: number;
         </span>
         <span>{pct}%</span>
       </div>
-      <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} className="h-2.5 overflow-hidden rounded-full bg-secondary">
-        <div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${pct}%` }} />
+      <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} className="h-3 overflow-hidden rounded-full bg-secondary/90 ring-1 ring-border/70">
+        <div className="h-full rounded-full bg-gradient-to-r from-primary to-accent transition-[width] duration-700 ease-out" style={{ width: `${pct}%` }} />
       </div>
     </div>
   )
