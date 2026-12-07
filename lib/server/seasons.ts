@@ -109,7 +109,7 @@ export async function getSeasonForUser(userId:string){
  const xp=Number(pr.rows[0]?.xp_total??0), levels=lv.rows
  let level=1
  for(const l of levels) if(xp>=Number(l.xp_required)) level=Number(l.level)
- const current=levels[level-1],next=levels[Math.min(level,34)]
+ const current=levels[level-1],next=levels[level]
  const claimed=new Set(cl.rows.map((r:any)=>`${r.level}:${r.track}`))
  return {season, xp, level, premium:!!pm.rowCount, levels:levels.map((l:any)=>({...l,freeClaimed:claimed.has(`${l.level}:free`),premiumClaimed:claimed.has(`${l.level}:premium`)})), nextXp:next?Number(next.xp_required):null, currentXp:Number(current?.xp_required??0)}
 }
