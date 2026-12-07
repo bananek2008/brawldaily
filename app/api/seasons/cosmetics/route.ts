@@ -5,7 +5,7 @@ import { ensureSeasonFeaturesSchema } from '@/lib/server/seasons-features'
 export const GET=withUser(async user=>{
  await ensureSeasonFeaturesSchema()
  const [items,equipped]=await Promise.all([
-  pool.query("SELECT c.id,c.name,c.description,c.category,c.rarity,c.image_url,c.active,c.visible,c.equippable,c.season_id,d.name season_name,e.created_at acquired_at,(SELECT slot FROM season_cosmetic_loadouts l WHERE l.user_id=$1 AND l.cosmetic_id=c.id LIMIT 1) equipped_slot,CASE WHEN e.id IS NULL THEN false ELSE true END owned FROM season_cosmetics c LEFT JOIN season_entitlements e ON e.cosmetic_id=c.id AND e.user_id=$1 LEFT JOIN season_definitions d ON d.id=COALESCE(e.season_id,c.season_id) WHERE c.visible=true OR e.id IS NOT NULL ORDER BY e.created_at DESC NULLS LAST,c.rarity DESC,c.name",[user.id]),
+  pool.query("SELECT DISTINCT ON(c.id) c.id,c.name,c.description,c.category,c.rarity,c.image_url,c.active,c.visible,c.equippable,c.season_id,d.name season_name,e.created_at acquired_at,(SELECT slot FROM season_cosmetic_loadouts l WHERE l.user_id=$1 AND l.cosmetic_id=c.id LIMIT 1) equipped_slot,CASE WHEN e.id IS NULL THEN false ELSE true END owned FROM season_cosmetics c LEFT JOIN season_entitlements e ON e.cosmetic_id=c.id AND e.user_id=$1 LEFT JOIN season_definitions d ON d.id=COALESCE(e.season_id,c.season_id) WHERE c.visible=true OR e.id IS NOT NULL ORDER BY c.id,e.created_at DESC NULLS LAST",[user.id]),
   pool.query("SELECT slot,cosmetic_id FROM season_cosmetic_loadouts WHERE user_id=$1",[user.id])
  ])
  return json({items:items.rows,equipped:Object.fromEntries(equipped.rows.map((x:any)=>[x.slot,x.cosmetic_id]))})
