@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Nunito, Fredoka } from 'next/font/google'
+import { Nunito, Baloo_2 } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { SettingsProvider } from '@/components/settings-provider'
 import { AppShell } from '@/components/app-shell'
@@ -7,7 +7,7 @@ import { LanguageTranslator } from '@/components/language-translator'
 import './globals.css'
 
 const body = Nunito({ subsets: ['latin', 'latin-ext'], variable: '--font-body' })
-const display = Fredoka({ subsets: ['latin', 'latin-ext'], variable: '--font-display' })
+const display = Baloo_2({ subsets: ['latin', 'latin-ext'], variable: '--font-display', weight: ['400', '500', '600', '700', '800'] })
 
 export const metadata: Metadata = {
   title: { default: 'BrawlDaily — codzienne misje i BrawlCoins', template: '%s · BrawlDaily' },
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#070d1c',
+  themeColor: '#100b19',
   width: 'device-width',
   initialScale: 1,
 }
