@@ -46,6 +46,22 @@ export async function POST(req:Request){
    await c.query('COMMIT');await audit(u.email,'season_update',{id,price,level_count:count});return json({ok:true})
   }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
  }
+ if(b.action==='swap_level_rewards'){
+  const id=String(b.id??''),level=Number(b.level),direction=b.direction==='up'?-1:1,target=level+direction;
+  if(!Number.isInteger(level)||level<1)return json({error:'invalid_level'},400);
+  const c=await pool.connect();try{await c.query('BEGIN');
+   const season=await c.query('SELECT level_count FROM season_definitions WHERE id=$1 FOR UPDATE',[id]),max=Number(season.rows[0]?.level_count??0);
+   if(!max||target<1||target>max){await c.query('ROLLBACK');return json({error:'level_boundary'},409)}
+   const claims=await c.query('SELECT 1 FROM season_reward_claims WHERE season_id=$1 AND level=ANY($2::int[]) LIMIT 1',[id,[level,target]]);
+   if(claims.rowCount){await c.query('ROLLBACK');return json({error:'level_already_claimed'},409)}
+   const rows=await c.query('SELECT level,free_reward,premium_reward FROM season_levels WHERE season_id=$1 AND level=ANY($2::int[]) ORDER BY level FOR UPDATE',[id,[level,target]]);
+   if(rows.rowCount!==2){await c.query('ROLLBACK');return json({error:'level_not_found'},404)}
+   const first=rows.rows.find((x:any)=>Number(x.level)===level),second=rows.rows.find((x:any)=>Number(x.level)===target);
+   await c.query('UPDATE season_levels SET free_reward=$3::jsonb,premium_reward=$4::jsonb WHERE season_id=$1 AND level=$2',[id,level,JSON.stringify(second.free_reward),JSON.stringify(second.premium_reward)]);
+   await c.query('UPDATE season_levels SET free_reward=$3::jsonb,premium_reward=$4::jsonb WHERE season_id=$1 AND level=$2',[id,target,JSON.stringify(first.free_reward),JSON.stringify(first.premium_reward)]);
+   await c.query('COMMIT');await audit(u.email,'season_level_rewards_reorder',{id,from:level,to:target});return json({ok:true});
+  }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
+ }
  if(b.action==='update_level'){
   const id=String(b.id??''),level=Number(b.level),xp=Number(b.xp_required),track=b.track==='premium'?'premium':'free',reward=b.reward
   const season=await pool.query('SELECT level_count FROM season_definitions WHERE id=$1',[id]),max=Number(season.rows[0]?.level_count??0)
