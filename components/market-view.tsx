@@ -7,7 +7,7 @@ import { AuthGate } from './auth-gate'
 import { Card } from './ui-bits'
 import { fetcher } from './use-api'
 
-type Category = 'all' | 'pin' | 'spray' | 'profile_icon' | 'title'
+type Category = 'all' | 'pin' | 'spray' | 'profile_icon' | 'title' | 'profile_frame' | 'badge' | 'profile_theme' | 'effect' | 'collectible'
 type Rarity = 'common' | 'rare' | 'epic' | 'mythic' | 'legendary' | 'limited'
 type Item = {
   id: string
@@ -19,8 +19,12 @@ type Item = {
   image_url: string | null
   emoji: string
   owned: boolean
+  bonus_config: Record<string,number>
+  offer_type: string
+  ends_at: string | null
+  featured: boolean
 }
-type MarketData = { balance: number; items: Item[]; ownedCount: number }
+type MarketData = { balance:number; items:Item[]; ownedCount:number; bonuses:{daily:number;weekly:number;monthly:number;event:number;cap:Record<string,number>}; collections:{id:string;name:string;description:string;emoji:string;reward_bc:number;ownedCount:number;totalCount:number;completion:number;claimed:boolean}[]; bundles:{id:string;name:string;description:string;emoji:string;price:number;ends_at:string|null;ownedCount:number;totalCount:number;available:boolean}[] }
 
 const CATEGORIES: { id: Category; label: string }[] = [
   { id: 'all', label: 'Wszystkie' },
@@ -28,6 +32,11 @@ const CATEGORIES: { id: Category; label: string }[] = [
   { id: 'spray', label: 'Spraye' },
   { id: 'profile_icon', label: 'Ikony profilu' },
   { id: 'title', label: 'Tytuły' },
+  { id: 'profile_frame', label: 'Ramki' },
+  { id: 'badge', label: 'Odznaki' },
+  { id: 'profile_theme', label: 'Motywy' },
+  { id: 'effect', label: 'Efekty' },
+  { id: 'collectible', label: 'Kolekcjonerskie' },
 ]
 const RARITY: Record<Rarity, { label: string; color: string }> = {
   common: { label: 'Pospolity', color: '#a1a1aa' },
@@ -41,13 +50,14 @@ const CATEGORY_LABEL: Record<Exclude<Category, 'all'>, string> = {
   pin: 'Pin',
   spray: 'Spray',
   profile_icon: 'Ikona profilu',
-  title: 'Tytuł',
+  title: 'Tytuł', profile_frame:'Ramka profilu', badge:'Odznaka', profile_theme:'Motyw profilu', effect:'Efekt', collectible:'Kolekcjonerski',
 }
 const ERROR_LABEL: Record<string, string> = {
   insufficient_funds: 'Masz za mało BrawlCoins na ten zakup.',
   already_owned: 'Ten przedmiot jest już w Twojej kolekcji.',
   not_found: 'Ten przedmiot nie jest już dostępny.',
   server: 'Nie udało się zrealizować zakupu. Spróbuj ponownie.',
+  bundle_contains_owned: 'Masz już co najmniej jeden przedmiot z tego zestawu.',
 }
 
 function MarketInner() {
@@ -81,6 +91,28 @@ function MarketInner() {
     } finally {
       setBusy(false)
     }
+  }
+
+
+  const buyBundle = async (bundleId:string) => {
+    if(busy)return
+    setBusy(true);setMessage(null)
+    try{
+      const r=await fetch('/api/market',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bundleId})})
+      const j=await r.json()
+      if(!r.ok){setMessage({text:ERROR_LABEL[j.error]??'Nie udało się kupić zestawu.',good:false});return}
+      setMessage({text:'Kupiono zestaw. Pozostałe saldo: '+j.balance+' BC.',good:true});await mutate()
+    }catch{setMessage({text:ERROR_LABEL.server,good:false})}finally{setBusy(false)}
+  }
+  const claimCollection = async (collectionId:string) => {
+    if(busy)return
+    setBusy(true);setMessage(null)
+    try{
+      const r=await fetch('/api/market/collections/claim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({collectionId})})
+      const j=await r.json()
+      if(!r.ok){setMessage({text:j.error==='incomplete'?'Najpierw zbierz wszystkie elementy kolekcji.':'Nie udało się odebrać nagrody.',good:false});return}
+      setMessage({text:'Nagroda kolekcji odebrana: +'+j.rewardBc+' BC.',good:true});await mutate()
+    }catch{setMessage({text:'Błąd połączenia.',good:false})}finally{setBusy(false)}
   }
 
   if (error) return <p role="alert" className="text-sm text-destructive">Nie udało się wczytać sklepu.</p>
@@ -162,6 +194,19 @@ function MarketInner() {
         </ul>
       )}
 
+
+      <section className="rounded-3xl border border-border bg-card p-4">
+        <h2 className="mb-3 font-heading text-lg font-bold">Twoje aktywne mnożniki</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {([['daily','Misje dzienne'],['weekly','Misje tygodniowe'],['monthly','Misje miesięczne'],['event','Wydarzenia']] as const).map(([key,label])=><div key={key} className="rounded-2xl bg-secondary p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="font-heading text-2xl font-bold text-primary">+{data.bonuses[key]}%</p><p className="text-[11px] text-muted-foreground">Limit +{data.bonuses.cap[key]}%</p></div>)}
+        </div>
+      </section>
+      <section className="flex flex-col gap-3">
+        <h2 className="font-heading text-xl font-bold">Nowości i oferty limitowane</h2>
+        <div className="grid gap-3 sm:grid-cols-2">{data.items.filter(i=>i.featured||i.offer_type!=='standard').slice(0,4).map(i=><div key={i.id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3"><span className="text-3xl">{i.emoji}</span><div className="min-w-0 flex-1"><p className="font-semibold">{i.name}</p><p className="text-xs text-muted-foreground">{i.offer_type==='limited'?'Oferta limitowana':i.offer_type==='seasonal'?'Sezonowy':i.offer_type==='new'?'Nowość':'Polecane'}{i.ends_at?' · do '+new Date(i.ends_at).toLocaleDateString('pl-PL'):''}</p></div><span className="text-sm font-bold text-accent">{i.price} BC</span></div>)}</div>
+      </section>
+      {data.bundles.length>0&&<section className="flex flex-col gap-3"><h2 className="font-heading text-xl font-bold">Zestawy</h2><div className="grid gap-3 sm:grid-cols-2">{data.bundles.map(b=><Card key={b.id} className="flex items-center gap-3"><span className="text-4xl">{b.emoji}</span><div className="min-w-0 flex-1"><h3 className="font-semibold">{b.name}</h3><p className="text-xs text-muted-foreground">{b.description} · {b.totalCount} przedmioty</p><p className="font-bold text-accent">{b.price} BC</p></div><button disabled={busy||!b.available||data.balance<b.price} onClick={()=>buyBundle(b.id)} className="min-h-10 rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground disabled:opacity-40">{!b.available?'Część posiadana':data.balance<b.price?'Brak BC':'Kup zestaw'}</button></Card>)}</div></section>}
+      {data.collections.length>0&&<section className="flex flex-col gap-3"><h2 className="font-heading text-xl font-bold">Kolekcje</h2><div className="grid gap-3 sm:grid-cols-2">{data.collections.map(col=><Card key={col.id}><div className="flex items-center gap-3"><span className="text-3xl">{col.emoji}</span><div className="min-w-0 flex-1"><h3 className="font-heading font-bold">{col.name}</h3><p className="text-xs text-muted-foreground">{col.description}</p></div><b>{col.completion}%</b></div><div className="mt-3 h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary" style={{width:col.completion+'%'}}/></div><div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>{col.ownedCount}/{col.totalCount} elementów</span><span>Nagroda: {col.reward_bc} BC</span></div><button disabled={busy||col.claimed||col.completion<100} onClick={()=>claimCollection(col.id)} className="mt-3 min-h-10 w-full rounded-xl bg-secondary px-3 text-sm font-bold disabled:opacity-40">{col.claimed?'Nagroda odebrana':col.completion===100?'Odbierz nagrodę':'Zbieraj dalej'}</button></Card>)}</div></section>}
       {selected && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setSelected(null) }}>
           <section role="dialog" aria-modal="true" aria-labelledby="market-confirm-title" className="w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-2xl">
