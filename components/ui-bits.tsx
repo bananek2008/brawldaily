@@ -45,9 +45,7 @@ export function CapabilityBadge({ capability }: { capability: Capability }) {
 export function BCAmount({ amount }: { amount: number }) {
   return (
     <span className="inline-flex items-center gap-1.5 font-bold text-accent">
-      <span aria-hidden className="flex size-5 items-center justify-center rounded-full bg-accent text-[0.65rem] font-black text-accent-foreground">
-        BC
-      </span>
+      <CurrencyMark type="brawlcoins" className="size-5" />
       {amount} BC
     </span>
   )
