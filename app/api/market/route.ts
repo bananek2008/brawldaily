@@ -7,6 +7,7 @@ export const GET = withUser(async (user) => {
   const [items, owned, balance, collections, bundles, daily, weekly, monthly, event] = await Promise.all([
     pool.query(`SELECT id,name,description,category,rarity,price,image_url,emoji,bonus_config,offer_type,starts_at,ends_at,featured
       FROM market_items WHERE active=true AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>now())
+      AND (offer_type<>'rotating' OR mod(extract(week from now())::int + (sort_order/10),2)=0)
       ORDER BY featured DESC,sort_order,name`),
     pool.query('SELECT item_id FROM market_purchases WHERE user_id=$1',[user.id]),
     pool.query('SELECT COALESCE(sum(amount),0)::int AS balance FROM bc_ledger WHERE user_id=$1',[user.id]),
@@ -37,7 +38,8 @@ export const POST = withUser(async (user,req) => {
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',['bc:'+user.id])
     if(typeof input.bundleId==='string'){
       const found=await client.query(`SELECT * FROM market_bundles WHERE id=$1 AND active=true
-        AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>now()) FOR SHARE`,[input.bundleId])
+        AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>now())
+      AND (offer_type<>'rotating' OR mod(extract(week from now())::int + (sort_order/10),2)=0) FOR SHARE`,[input.bundleId])
       const bundle=found.rows[0]
       if(!bundle){await client.query('ROLLBACK');return json({error:'not_found'},404)}
       const prior=await client.query('SELECT 1 FROM market_bundle_purchases WHERE user_id=$1 AND bundle_id=$2',[user.id,bundle.id])
