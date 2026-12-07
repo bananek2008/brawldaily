@@ -1,14 +1,15 @@
-import { headers } from 'next/headers'
 import { eq } from 'drizzle-orm'
-import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { linkedAccounts } from '@/lib/db/schema'
 import { lookupPlayer } from '@/lib/brawlstars'
 import { syncAccount } from '@/lib/server/engine'
+import { getUser, isPrelaunch, isTesterUser } from '@/lib/server/session'
 
-async function getUserId() {
-  const session = await auth.api.getSession({ headers: await headers() })
-  return session?.user?.id ?? null
+async function getUserId() { return (await getUser())?.id ?? null }
+
+async function isReadOnlyTester(userId: string) {
+  if (isPrelaunch()) return false
+  return (await isTesterUser(userId)).tester
 }
 
 export async function GET() {
@@ -21,6 +22,7 @@ export async function GET() {
 export async function POST(req: Request) {
   const userId = await getUserId()
   if (!userId) return Response.json({ error: 'auth' }, { status: 401 })
+  if (await isReadOnlyTester(userId)) return Response.json({ error: 'tester_read_only' }, { status: 403 })
 
   const body = (await req.json().catch(() => ({}))) as { tag?: unknown }
   if (typeof body.tag !== 'string') return Response.json({ error: 'invalid' }, { status: 400 })
@@ -53,6 +55,7 @@ export async function POST(req: Request) {
 export async function DELETE() {
   const userId = await getUserId()
   if (!userId) return Response.json({ error: 'auth' }, { status: 401 })
+  if (await isReadOnlyTester(userId)) return Response.json({ error: 'tester_read_only' }, { status: 403 })
   await db.delete(linkedAccounts).where(eq(linkedAccounts.userId, userId))
   return Response.json({ linked: null })
 }
