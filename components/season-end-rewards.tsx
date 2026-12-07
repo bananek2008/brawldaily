@@ -1,11 +1,14 @@
 'use client'
 import {useEffect,useState} from 'react'
+import {usePathname} from 'next/navigation'
 import useSWR from 'swr'
 import {fetcher,send} from '@/components/use-api'
 export function SeasonEndRewards(){
+ const pathname=usePathname()
  const {data,mutate}=useSWR('/api/seasons/ended',fetcher)
  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[done,setDone]=useState(false),[note,setNote]=useState('')
  useEffect(()=>{if(data?.rewards?.length&&!done)setOpen(true)},[data,done])
+ useEffect(()=>{if(data?.rewards?.length&&!done)setOpen(true)},[pathname])
  if(!open||!data?.season||!data?.rewards?.length)return null
  async function claimAll(){if(busy)return;setBusy(true);const r=await send<any>('/api/seasons/ended','POST',{seasonId:data.season.id});setBusy(false);if(r.ok){setDone(true);setNote('Pomyślnie odebrano '+r.data.claimed+' nagród z sezonu '+r.data.season+'.')}else setNote('Nie udało się odebrać nagród. Spróbuj ponownie.')}
  return <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="season-finale-title">
