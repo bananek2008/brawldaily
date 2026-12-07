@@ -52,7 +52,7 @@ export function BrawlersAdminPanel() {
     <Card>
       <h2 className="font-heading text-lg font-bold">Wygląd zadymiarzy i dodatków</h2>
       <p className="mt-1 text-sm text-muted-foreground">Wybierz zadymiarza, a następnie ustaw osobną grafikę dla niego, gadżetów, wyposażenia, gwiezdnych mocy i hiperdoładowania. Na start używane są emoji.</p>
-      <label className="mt-4 block text-sm font-semibold">Zadymiarz<select className={input+' mt-1'} value={activeId} onChange={e=>{setBrawlerId(e.target.value);setSelectedKey('')}}>{brawlers.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+      <label className="mt-4 block text-sm font-semibold">Zadymiarz<select className={input+' mt-1'} value={activeId} onChange={e=>{setBrawlerId(e.target.value);setSelectedKey('');setEmoji('');setLabel('')}}>{brawlers.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
     </Card>
     <div className="grid gap-3 sm:grid-cols-2">
       {currentItems.map(item=><button type="button" key={item.key} onClick={()=>choose(item)} className={'flex min-h-20 items-center gap-3 rounded-2xl border p-3 text-left '+((selected?.key??'')===item.key?'border-primary bg-primary/10':'border-border bg-card')}>
