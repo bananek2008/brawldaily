@@ -33,7 +33,10 @@ export async function ensureSeasonFeaturesSchema(){
     equippable boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
    );
    ALTER TABLE season_entitlements ADD COLUMN IF NOT EXISTS cosmetic_id text REFERENCES season_cosmetics(id) ON DELETE SET NULL;
-   CREATE TABLE IF NOT EXISTS season_assets(\n    id text PRIMARY KEY, name text NOT NULL, data_url text NOT NULL, created_by text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()\n   );\n   CREATE TABLE IF NOT EXISTS season_cosmetic_loadouts(
+   CREATE TABLE IF NOT EXISTS season_assets(
+    id text PRIMARY KEY, name text NOT NULL, data_url text NOT NULL, created_by text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+   );
+   CREATE TABLE IF NOT EXISTS season_cosmetic_loadouts(
     user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
     slot text NOT NULL CHECK(slot IN ('badge','avatar_frame','profile_theme','ui_theme','visual_effect','title','decoration')),
     cosmetic_id text NOT NULL REFERENCES season_cosmetics(id) ON DELETE RESTRICT,
