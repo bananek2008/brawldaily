@@ -5,7 +5,7 @@ import { fetcher, send } from '@/components/use-api'
 
 type Reward={type:string;name:string;amount?:number;rarity?:string}
 type Level={level:number;xp_required:number;free_reward:Reward;premium_reward:Reward;freeClaimed:boolean;premiumClaimed:boolean}
-function countdown(end:string){const d=new Date(end).getTime()-Date.now();if(d<=0)return 'Sezon zakończony';const days=Math.floor(d/86400000),h=Math.floor(d%86400000/3600000),m=Math.floor(d%3600000/60000);return `${days} d ${h} godz. ${m} min`}
+function dateLabel(value:string){return new Intl.DateTimeFormat('pl-PL',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Warsaw'}).format(new Date(value))}\nfunction countdown(end:string){const d=new Date(end).getTime()-Date.now();if(d<=0)return 'Sezon zakończony';const days=Math.floor(d/86400000),h=Math.floor(d%86400000/3600000),m=Math.floor(d%3600000/60000);return `${days} d ${h} godz. ${m} min`}
 export function SeasonsView(){
  const {data,mutate,isLoading}=useSWR('/api/seasons',fetcher,{refreshInterval:60000})
  const [note,setNote]=useState('')
@@ -25,14 +25,14 @@ export function SeasonsView(){
    <div className="relative">
     <p className="text-xs font-black uppercase tracking-[.25em] text-violet-200">BRAWLDAILY SEASONS · SEZON {s.season.season_number}</p>
     <h1 className="mt-2 font-heading text-4xl font-bold sm:text-5xl">{s.season.name}</h1>
-    <p className="mt-2 max-w-xl text-sm text-violet-100/80">{s.season.subtitle}</p>
+    <p className="mt-2 max-w-xl text-sm text-violet-100/80">{s.season.subtitle}</p><p className="mt-2 text-xs text-violet-100/65">{dateLabel(s.season.starts_at)} – {dateLabel(new Date(new Date(s.season.ends_at).getTime()-60000).toISOString())} · czas polski</p>
     <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
      <div className="rounded-2xl bg-black/25 p-3"><p className="text-xs text-violet-100/70">Twój poziom</p><p className="text-2xl font-bold">{level}/35</p></div>
      <div className="rounded-2xl bg-black/25 p-3"><p className="text-xs text-violet-100/70">Season XP</p><p className="text-2xl font-bold">{claimedXp.toLocaleString('pl-PL')}</p></div>
      <div className="rounded-2xl bg-black/25 p-3"><p className="text-xs text-violet-100/70">Do końca</p><p className="text-lg font-bold">{countdown(s.season.ends_at)}</p></div>
      <div className="rounded-2xl bg-black/25 p-3"><p className="text-xs text-violet-100/70">Przepustka</p><p className="text-lg font-bold">{premium?'PREMIUM':'BEZPŁATNA'}</p></div>
     </div>
-    <div className="mt-4 h-3 overflow-hidden rounded-full bg-black/40"><div className="h-full rounded-full bg-gradient-to-r from-cyan-300 to-fuchsia-400 transition-all duration-700" style={{width:`${Math.min(100,claimedXp/Math.max(1,s.nextXp??claimedXp)*100)}%`}}/></div>
+    <div className="mt-4 h-3 overflow-hidden rounded-full bg-black/40"><div className="h-full rounded-full bg-gradient-to-r from-cyan-300 to-fuchsia-400 transition-all duration-700" style={{width:`${s.nextXp===null?100:Math.min(100,Math.max(0,(claimedXp-Number(s.currentXp))/Math.max(1,Number(s.nextXp)-Number(s.currentXp))*100))}%`}}/></div>
     {!premium&&<button disabled={busy} onClick={()=>void action('/api/seasons/premium')} className="mt-5 min-h-12 rounded-2xl bg-amber-300 px-5 font-extrabold text-slate-950 disabled:opacity-50">Kup Premium · {s.season.premium_price.toLocaleString('pl-PL')} BC</button>}
     {premium&&<p className="mt-4 inline-flex rounded-xl bg-emerald-400/15 px-3 py-2 text-sm font-bold text-emerald-200">✓ Premium odblokowane na ten sezon</p>}
     <p role="status" className="mt-2 text-sm text-violet-100">{note}</p>
