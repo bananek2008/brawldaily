@@ -7,7 +7,7 @@ export function SeasonEndRewards(){
  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[done,setDone]=useState(false),[note,setNote]=useState('')
  useEffect(()=>{if(data?.rewards?.length&&!done)setOpen(true)},[data,done])
  if(!open||!data?.season||!data?.rewards?.length)return null
- async function claimAll(){if(busy)return;setBusy(true);const r=await send<any>('/api/seasons/ended','POST',{seasonId:data.season.id});setBusy(false);if(r.ok){setDone(true);setNote('Pomyślnie odebrano '+r.data.claimed+' nagród z sezonu '+r.data.season+'.');await mutate()}else setNote('Nie udało się odebrać nagród. Spróbuj ponownie.')}
+ async function claimAll(){if(busy)return;setBusy(true);const r=await send<any>('/api/seasons/ended','POST',{seasonId:data.season.id});setBusy(false);if(r.ok){setDone(true);setNote('Pomyślnie odebrano '+r.data.claimed+' nagród z sezonu '+r.data.season+'.')}else setNote('Nie udało się odebrać nagród. Spróbuj ponownie.')}
  return <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="season-finale-title">
   <section className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-amber-300/30 bg-gradient-to-br from-[#101a35] via-[#25204b] to-[#0b1930] p-5 text-white shadow-2xl sm:p-7">
    <div className="text-center"><p className="text-xs font-black uppercase tracking-[.25em] text-amber-200">BRAWLDAILY SEASONS</p><h2 id="season-finale-title" className="mt-2 font-heading text-3xl font-black">Finał sezonu {data.season.season_number}</h2><p className="mt-2 text-sm text-white/70">Sezon „{data.season.name}” dobiegł końca. Nie pozwól, aby zdobyte nagrody przepadły.</p></div>
