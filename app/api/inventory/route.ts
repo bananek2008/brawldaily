@@ -14,6 +14,7 @@ const SLOTS = {
 
 export const GET=withUser(async user=>{
   await ensureMarketSchema()
+  await pool.query("INSERT INTO activity(user_id,kind,day) VALUES($1,'inventory_visit',(now() AT TIME ZONE 'Europe/Warsaw')::date) ON CONFLICT DO NOTHING",[user.id])
   const [items,loadout,daily,weekly,monthly,event,activeEvents]=await Promise.all([
     pool.query(`SELECT i.id,i.name,i.description,i.category,i.rarity,i.image_url,i.emoji,i.bonus_config,p.purchased_at,p.grant_type
       FROM market_purchases p JOIN market_items i ON i.id=p.item_id WHERE p.user_id=$1 AND i.category=ANY(ARRAY['pin','spray','profile_icon','title','profile_theme']) ORDER BY p.purchased_at DESC`,[user.id]),
