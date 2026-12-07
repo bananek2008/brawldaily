@@ -4,7 +4,7 @@ import { audit, getUser, isAdminEmail } from '@/lib/server/session'
 import { ensureSeasonFeaturesSchema } from '@/lib/server/seasons-features'
 
 async function admin(){const u=await getUser();return u&&isAdminEmail(u.email)?u:null}
-const sources=['mission_claims','login_days','daily_bonus','market_purchases','achievement_claims','battle_count']
+const sources=['mission_claims','login_days','daily_bonus','market_purchases','achievement_claims','battle_count','market_visit','inventory_visit']
 const categories=['daily','weekly','seasonal','special']
 const cosmetics=['badge','avatar_frame','profile_theme','ui_theme','visual_effect','title','decoration','profile_icon','cosmetic_set']
 const rarities=['common','rare','epic','legendary','exclusive']
