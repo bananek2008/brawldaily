@@ -50,7 +50,8 @@ export async function loadProfile(slug: string): Promise<PublicProfile | null> {
       COALESCE((SELECT json_agg(json_build_object('name',i.name,'emoji',i.emoji)) FROM unnest(l.spray_ids) x(id) JOIN market_items i ON i.id=x.id),'[]'::json) AS sprays,
       (SELECT json_build_object('name',i.name,'emoji',i.emoji) FROM market_items i WHERE i.id=l.profile_icon_id) AS profile_icon,
       (SELECT json_build_object('name',i.name,'emoji',i.emoji) FROM market_items i WHERE i.id=l.title_id) AS title,
-      COALESCE((SELECT json_agg(json_build_object('name',i.name,'emoji',i.emoji)) FROM unnest(l.badge_ids) x(id) JOIN market_items i ON i.id=x.id),'[]'::json) AS badges,\n      COALESCE((SELECT json_agg(json_build_object('name',i.name,'emoji',i.emoji)) FROM unnest(l.collectible_ids) x(id) JOIN market_items i ON i.id=x.id),'[]'::json) AS collectibles,
+      COALESCE((SELECT json_agg(json_build_object('name',i.name,'emoji',i.emoji)) FROM unnest(l.badge_ids) x(id) JOIN market_items i ON i.id=x.id),'[]'::json) AS badges,
+      COALESCE((SELECT json_agg(json_build_object('name',i.name,'emoji',i.emoji)) FROM unnest(l.collectible_ids) x(id) JOIN market_items i ON i.id=x.id),'[]'::json) AS collectibles,
       (SELECT json_build_object('name',i.name,'emoji',i.emoji) FROM market_items i WHERE i.id=l.profile_frame_id) AS frame,
       (SELECT json_build_object('name',i.name,'emoji',i.emoji) FROM market_items i WHERE i.id=l.profile_theme_id) AS theme,
       (SELECT json_build_object('name',i.name,'emoji',i.emoji) FROM market_items i WHERE i.id=l.effect_id) AS effect
