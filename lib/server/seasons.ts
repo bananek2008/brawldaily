@@ -93,3 +93,21 @@ export async function awardSeasonXpInTransaction(client:PoolClient,userId:string
  return Number(ins.rows[0]?.xp??0)
 }
 
+export async function getSeasonForUser(userId:string){
+ await ensureSeasonsSchema()
+ const s=await pool.query(`SELECT * FROM season_definitions WHERE published=true AND starts_at<=now() AND ends_at>now() ORDER BY starts_at DESC LIMIT 1`)
+ if(!s.rows[0]) return null
+ const season=s.rows[0]
+ const [lv,pr,pm,cl]=await Promise.all([
+  pool.query('SELECT level,xp_required,free_reward,premium_reward FROM season_levels WHERE season_id=$1 ORDER BY level',[season.id]),
+  pool.query('SELECT xp_total FROM season_progress WHERE user_id=$1 AND season_id=$2',[userId,season.id]),
+  pool.query('SELECT 1 FROM season_premium_purchases WHERE user_id=$1 AND season_id=$2',[userId,season.id]),
+  pool.query('SELECT level,track FROM season_reward_claims WHERE user_id=$1 AND season_id=$2',[userId,season.id])
+ ])
+ const xp=Number(pr.rows[0]?.xp_total??0), levels=lv.rows
+ let level=1
+ for(const l of levels) if(xp>=Number(l.xp_required)) level=Number(l.level)
+ const current=levels[level-1],next=levels[Math.min(level,34)]
+ const claimed=new Set(cl.rows.map((r:any)=>`${r.level}:${r.track}`))
+ return {season, xp, level, premium:!!pm.rowCount, levels:levels.map((l:any)=>({...l,freeClaimed:claimed.has(`${l.level}:free`),premiumClaimed:claimed.has(`${l.level}:premium`)})), nextXp:next?Number(next.xp_required):null, currentXp:Number(current?.xp_required??0)}
+}
