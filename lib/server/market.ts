@@ -133,6 +133,9 @@ export function ensureMarketSchema() {
         ('starr-pack','Pakiet Gwiezdny','Trzy przedmioty w korzystnej cenie.',ARRAY['pin-starr-drop','frame-starr','effect-spark'],1050,'🌠'),
         ('arena-pack','Pakiet Areny','Kosmetyki dla wojownika areny.',ARRAY['spray-boom','badge-ace','theme-neon'],1250,'🎁')
       ON CONFLICT(id) DO UPDATE SET item_ids=EXCLUDED.item_ids,price=EXCLUDED.price;
+      INSERT INTO market_bonus_events(id,name,starts_at,ends_at,bonus_config) VALUES
+        ('starr-celebration','Święto Starr',now(),now()+interval '14 days','{"event":5}')
+      ON CONFLICT(id) DO NOTHING;
     `)
   })().catch((error) => { ready = null; throw error })
   return ready
