@@ -17,9 +17,30 @@ export type RewardsProgramConfig={
   vault:Array<{id:string;name:string;description:string;emoji:string;costKeys:number;reward:Reward;active:boolean}>
 }
 const DEFAULT_CONFIG:RewardsProgramConfig={
-  fragmentGoal:10,dropPool,boxPool:boxPool.map(rewards=>({weight:1,rewards})),firstLogin:{enabled:false,reward:null},calendar:[],
-  luckyDays:{},streakMilestones:{},chain:{missionIds:[],reward:null},
-  weekend:{enabled:false,minimumWeeklyClaims:3,reward:null},milestones:[],vault:[]
+  fragmentGoal:10,
+  dropPool:dropPool.map(r=>({...r,weight:1})),
+  boxPool:boxPool.map(rewards=>({weight:1,rewards})),
+  firstLogin:{enabled:true,reward:{type:'bc',amount:1,label:'BrawlCoins',emoji:'🪙'}},
+  calendar:Array.from({length:30},(_,i)=>i===6||i===20?{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'}:i===13||i===27?{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'}:i===29?{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}:{type:'bc',amount:1,label:'BrawlCoins',emoji:'🪙'}),
+  luckyDays:{'5':{title:'Piątkowy Lucky Day',description:'Dodatkowy fragment BrawlDaily Box za aktywność.',reward:{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'}}},
+  streakMilestones:{
+    '3':{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'},
+    '7':{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'},
+    '14':{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'},
+    '30':{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}
+  },
+  chain:{missionIds:['d-01','d-02','d-03'],reward:{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'}},
+  weekend:{enabled:true,minimumWeeklyClaims:3,reward:{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'}},
+  milestones:[
+    {id:'earned-1000',threshold:1000,reward:{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'}},
+    {id:'earned-5000',threshold:5000,reward:{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'}},
+    {id:'earned-10000',threshold:10000,reward:{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}}
+  ],
+  vault:[
+    {id:'fragment-cache',name:'Skrzynia fragmentów',description:'Pakiet fragmentów do złożenia BrawlDaily Boxa.',emoji:'🧩',costKeys:2,reward:{type:'fragments',amount:5,label:'Fragmenty BrawlDaily Box',emoji:'🧩'},active:true},
+    {id:'daily-box',name:'BrawlDaily Box',description:'Pełna skrzynka z losowym zestawem nagród.',emoji:'📦',costKeys:3,reward:{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'},active:true},
+    {id:'coin-cache',name:'Skarbiec BrawlCoins',description:'Mała paczka BrawlCoins. Nadal obowiązuje dzienny limit 800 BC.',emoji:'🪙',costKeys:5,reward:{type:'bc',amount:30,label:'BrawlCoins',emoji:'🪙'},active:true}
+  ]
 }
 let ready:Promise<void>|null=null
 export async function ensureRewardsProgramSchema(){
