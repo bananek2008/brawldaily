@@ -37,7 +37,7 @@ export default async function Home() {
           </div>
         </div>
         <div className="mt-7 flex flex-wrap justify-center gap-3">
-          <Link href="/missions" className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-primary px-6 font-extrabold text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl">
+          <Link href="/missions" className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-primary px-6 font-extrabold text-white bd-white-stroke shadow-lg shadow-primary/20 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl">
             Katalog misji <ArrowRight className="size-4" aria-hidden />
           </Link>
           {!hasLinkedAccount && <Link href="/connect" className="inline-flex min-h-12 items-center rounded-2xl border border-border bg-secondary/80 px-6 font-bold backdrop-blur transition-all duration-200 hover:-translate-y-0.5 hover:bg-secondary">Połącz konto</Link>}

@@ -575,3 +575,35 @@ html, body, body *:not(svg):not(path):not(circle):not(rect):not(line):not(polyli
 .bd-select-option { color: var(--foreground); transition: background .16s ease, color .16s ease, transform .16s ease; }
 .bd-select-option:hover { background: color-mix(in srgb, var(--primary) 12%, var(--secondary)); transform: translateX(2px); }
 .bd-select-option.is-selected { background: color-mix(in srgb, var(--primary) 20%, var(--secondary)); color: var(--primary); box-shadow: inset 3px 0 var(--primary); }
+
+
+/* FINAL WHITE GLYPH OUTLINE — medium black edge on each character, not around the text block. */
+:where(
+  [class~="text-white"], [class*="text-white/"], [class*="text-white "],
+  [class~="text-foreground"], [class~="text-card-foreground"],
+  [class~="text-secondary-foreground"], [class~="text-primary-foreground"],
+  [class*="text-[#fff"], [class*="text-[#FFF"],
+  [style*="color: white"], [style*="color:white"],
+  [style*="color: #fff"], [style*="color:#fff"],
+  [style*="color: #FFF"], [style*="color:#FFF"],
+  .bd-white-stroke
+) {
+  -webkit-text-stroke: 1px #030712 !important;
+  paint-order: stroke fill;
+  text-shadow: 0 0 .35px #030712;
+}
+/* Muted copy stays soft and clean; the outline is reserved for white/cream lettering. */
+[class*="text-muted"] {
+  -webkit-text-stroke: 0 !important;
+  text-shadow: none !important;
+}
+/* Keep Baloo 2 consistent in controls and generated UI, including Polish diacritics. */
+html, body, body *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon),
+body *::before, body *::after {
+  font-family: var(--font-bd-baloo), sans-serif !important;
+}
+.bd-white-stroke {
+  color: #fff !important;
+  -webkit-text-stroke: 1px #030712 !important;
+  paint-order: stroke fill;
+}
