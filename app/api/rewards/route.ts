@@ -12,7 +12,7 @@ export const POST=withUser(async(user,req)=>{
   const input=await body<{action?:string;kind?:string;id?:string}>(req)
   let result:any
   if(input.action==='open'&&input.kind==='drop')result=await claimProgramReward(user.id,'daily_drop')
-  else if(input.action==='open'&&input.kind==='crafted_box')result=await openReward(user.id,'crafted_box')
+  else if(input.action==='open'&&input.kind==='crafted_box'){const config=await getRewardsProgramConfig();result=await openReward(user.id,'crafted_box',config.boxPool)}
   else if(input.action==='exchange_fragments'){
     const config=await getRewardsProgramConfig()
     result=await exchangeFragments(user.id,config.fragmentGoal)
