@@ -269,7 +269,7 @@ type CreditOptions = {
   userId: string
   amount: number
   reason: string
-  sourceType: 'mission' | 'achievement' | 'admin'
+  sourceType: 'mission' | 'achievement' | 'admin' | 'reward'
   sourceId: string
   idempotencyKey: string
   actor?: string
@@ -284,7 +284,7 @@ export async function creditInTransaction(client: PoolClient, opts: CreditOption
   if (opts.capDaily && opts.amount > 0) {
     const today = await client.query(
       `SELECT COALESCE(sum(amount),0)::int AS s FROM bc_ledger
-       WHERE user_id=$1 AND amount>0 AND source_type IN ('mission','achievement')
+       WHERE user_id=$1 AND amount>0 AND source_type IN ('mission','achievement','reward')
        AND (created_at AT TIME ZONE '${TZ}')::date = (now() AT TIME ZONE '${TZ}')::date`,
       [opts.userId],
     )
