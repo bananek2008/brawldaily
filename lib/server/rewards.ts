@@ -115,6 +115,6 @@ export async function exchangeFragments(userId:string,goal=10) {
     const key='fragment-exchange:'+randomUUID()
     await c.query('INSERT INTO reward_claims(user_id,claim_key,source,rewards) VALUES($1,$2,$3,$4)',[userId,key,'fragment_exchange',JSON.stringify([{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}])])
     await c.query('COMMIT')
-    return {ok:true as const}
+    return {ok:true as const,rewards:[{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}]}
   } catch(e){await c.query('ROLLBACK').catch(()=>{});throw e} finally{c.release()}
 }
