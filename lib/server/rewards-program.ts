@@ -119,7 +119,7 @@ export async function claimProgramReward(userId:string,action:string,id?:string)
       const row=await client.query('SELECT calendar_started_on FROM reward_program_state WHERE user_id=$1 FOR UPDATE',[userId])
       let start=row.rows[0]?.calendar_started_on
       if(!start){await client.query('INSERT INTO reward_program_state(user_id,calendar_started_on) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET calendar_started_on=COALESCE(reward_program_state.calendar_started_on,EXCLUDED.calendar_started_on)',[userId,day]);start=day}
-      const index=Number((await client.query('SELECT ($1::date-$2::date)::int AS n',[day,start])).rows[0].n
+      const index=Number((await client.query('SELECT ($1::date-$2::date)::int AS n',[day,start])).rows[0].n)
       if(index<0||index>=config.calendar.length){await client.query('ROLLBACK');return {error:'calendar_unavailable'} as const}
       await client.query('COMMIT')
       return grantClaim(userId,'calendar:'+day,'calendar',[config.calendar[index]])
