@@ -1,5 +1,6 @@
 import 'server-only'
 import { pool } from '@/lib/db'
+import { MISSIONS } from '@/lib/missions'
 import { computeProgress, EconomyError } from '@/lib/server/engine'
 import { grantReward, ensureRewardsSchema, rewardsState, dropPool, boxPool, pickWeighted, type Reward } from '@/lib/server/rewards'
 
@@ -74,16 +75,16 @@ export function validateRewardsProgramConfig(v:any):v is RewardsProgramConfig{
   if(!Number.isInteger(v.fragmentGoal)||v.fragmentGoal<1||v.fragmentGoal>100)return false
   if(!Array.isArray(v.dropPool)||v.dropPool.length<1||v.dropPool.length>100||!v.dropPool.every(validReward))return false
   if(!Array.isArray(v.boxPool)||v.boxPool.length<1||v.boxPool.length>50||!v.boxPool.every((x:any)=>x&&Number.isInteger(x.weight)&&x.weight>0&&x.weight<=100000&&Array.isArray(x.rewards)&&x.rewards.length>0&&x.rewards.length<=10&&x.rewards.every(validReward)))return false
-  if(!v.firstLogin||typeof v.firstLogin.enabled!=='boolean'||(v.firstLogin.reward!==null&&!validReward(v.firstLogin.reward)))return false
-  if(!Array.isArray(v.calendar)||v.calendar.length>30||!v.calendar.every(validReward))return false
+  if(!v.firstLogin||typeof v.firstLogin.enabled!=='boolean'||(v.firstLogin.reward!==null&&!validReward(v.firstLogin.reward))||(v.firstLogin.enabled&&!v.firstLogin.reward))return false
+  if(!Array.isArray(v.calendar)||(v.calendar.length!==0&&v.calendar.length!==30)||!v.calendar.every(validReward))return false
   if(!v.luckyDays||typeof v.luckyDays!=='object'||Array.isArray(v.luckyDays))return false
   for(const [day,item] of Object.entries(v.luckyDays)){if(!['0','1','2','3','4','5','6'].includes(day)||!item||typeof item!=='object'||typeof (item as any).title!=='string'||(item as any).title.length>80||((item as any).reward!==null&&!validReward((item as any).reward)))return false}
   if(!v.streakMilestones||typeof v.streakMilestones!=='object'||Array.isArray(v.streakMilestones))return false
   for(const [n,r] of Object.entries(v.streakMilestones)){if(!/^([1-9]|[1-2][0-9]|30)$/.test(n)||!validReward(r))return false}
-  if(!v.chain||!Array.isArray(v.chain.missionIds)||v.chain.missionIds.length>10||!v.chain.missionIds.every((x:any)=>typeof x==='string'&&x.length<=100)||(v.chain.reward!==null&&!validReward(v.chain.reward)))return false
+  if(!v.chain||!Array.isArray(v.chain.missionIds)||v.chain.missionIds.length>10||new Set(v.chain.missionIds).size!==v.chain.missionIds.length||!v.chain.missionIds.every((x:any)=>typeof x==='string'&&MISSIONS.some(m=>m.id===x&&m.category==='daily'))||(v.chain.reward!==null&&!validReward(v.chain.reward)))return false
   if(!v.weekend||typeof v.weekend.enabled!=='boolean'||!Number.isInteger(v.weekend.minimumWeeklyClaims)||v.weekend.minimumWeeklyClaims<1||v.weekend.minimumWeeklyClaims>30||(v.weekend.reward!==null&&!validReward(v.weekend.reward)))return false
-  if(!Array.isArray(v.milestones)||v.milestones.length>50||!v.milestones.every((x:any)=>x&&typeof x.id==='string'&&/^[a-z0-9_-]{1,60}$/.test(x.id)&&Number.isSafeInteger(x.threshold)&&x.threshold>0&&x.threshold<=100000000&&validReward(x.reward)))return false
-  if(!Array.isArray(v.vault)||v.vault.length>100||!v.vault.every((x:any)=>x&&typeof x.id==='string'&&/^[a-z0-9_-]{1,60}$/.test(x.id)&&typeof x.name==='string'&&x.name.trim().length>0&&x.name.length<=80&&typeof x.description==='string'&&x.description.length<=300&&typeof x.emoji==='string'&&x.emoji.length<=16&&Number.isInteger(x.costKeys)&&x.costKeys>0&&x.costKeys<=10000&&typeof x.active==='boolean'&&validReward(x.reward)))return false
+  if(!Array.isArray(v.milestones)||v.milestones.length>50||new Set(v.milestones.map((x:any)=>x?.id)).size!==v.milestones.length||!v.milestones.every((x:any)=>x&&typeof x.id==='string'&&/^[a-z0-9_-]{1,60}$/.test(x.id)&&Number.isSafeInteger(x.threshold)&&x.threshold>0&&x.threshold<=100000000&&validReward(x.reward)))return false
+  if(!Array.isArray(v.vault)||v.vault.length>100||new Set(v.vault.map((x:any)=>x?.id)).size!==v.vault.length||!v.vault.every((x:any)=>x&&typeof x.id==='string'&&/^[a-z0-9_-]{1,60}$/.test(x.id)&&typeof x.name==='string'&&x.name.trim().length>0&&x.name.length<=80&&typeof x.description==='string'&&x.description.length<=300&&typeof x.emoji==='string'&&x.emoji.length<=16&&Number.isInteger(x.costKeys)&&x.costKeys>0&&x.costKeys<=10000&&typeof x.active==='boolean'&&validReward(x.reward)))return false
   return true
 }
 async function dateAndDow(client:any){
