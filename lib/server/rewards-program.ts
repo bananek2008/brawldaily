@@ -127,7 +127,7 @@ export async function claimProgramReward(userId:string,action:string,id?:string)
       const yesterday=(await client.query("SELECT ($1::date-1)::text AS d",[day])).rows[0].d
       const streak=previous===yesterday?Number(state.rows[0].streak)+1:1
       const rewards:Reward[]=[pickWeighted(config.dropPool)]
-      const streakReward=config.streakMilestones[String(streak)]
+      const streakReward=config.streakMilestones[String(streak)]??(streak%30===0?config.streakMilestones['30']:undefined)
       if(streakReward)rewards.push(streakReward)
       for(let i=0;i<rewards.length;i++)await grantReward(client,userId,rewards[i],`reward:${userId}:daily-drop:${day}:${i}`)
       await client.query('INSERT INTO reward_claims(user_id,claim_key,source,rewards) VALUES($1,$2,$3,$4)',[userId,'daily-drop:'+day,'drop',JSON.stringify(rewards)])
@@ -242,7 +242,7 @@ export async function rewardsProgramState(userId:string){
   })
   const chainReady=!!config.chain.reward&&chainMissions.length>0&&chainMissions.every(m=>m.state==='ready'||m.state==='claimed')
   const streakMilestones=Object.entries(config.streakMilestones).map(([days,reward])=>({days:Number(days),reward,reached:Number(st.streak)>=Number(days)})).sort((a,b)=>a.days-b.days)
-  const nextStreakMilestone=streakMilestones.find(m=>m.days>Number(st.streak))??null
+  const nextStreakMilestone=streakMilestones.find(m=>m.days>Number(st.streak))??(config.streakMilestones['30']?{days:(Math.floor(Number(st.streak)/30)+1)*30,reward:config.streakMilestones['30'],reached:false}:null)
   const calendarDays=calendarDates.map(x=>{
     const key='calendar:'+x.day
     const wasClaimed=claimed.has(key)
