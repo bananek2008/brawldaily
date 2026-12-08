@@ -65,9 +65,9 @@ export async function getRewardsProgramConfig():Promise<RewardsProgramConfig>{
   await ensureRewardsProgramSchema()
   const r=await pool.query("SELECT config FROM reward_program_config WHERE config_key='main'")
   const stored=r.rows[0]?.config??{}
-  const mergeRewards=(base:Reward[],saved:Reward[])=>{const byId=new Map<string,Reward>();for(const r of [...base,...saved])byId.set(r.itemId??`${r.type}:${r.label}:${r.amount}`,r);return [...byId.values()]};
+  const mergeRewards=(base:Reward[],saved?:Reward[])=>{const initial=Array.isArray(saved)?saved:base;const byId=new Map<string,Reward>();for(const r of initial)byId.set(r.itemId??`${r.type}:${r.label}:${r.amount}`,r);for(const r of base.filter(x=>x.type==='item'&&x.itemId&&(x.itemId.startsWith('pin-bd-')||x.itemId.startsWith('bdx-')))){if(!byId.has(r.itemId!))byId.set(r.itemId!,r)}return [...byId.values()]};
   const baseBoxes=DEFAULT_CONFIG.boxPool;const savedBoxes=stored.boxPool??[];const cosmeticBoxes=baseBoxes.filter(x=>x.rewards.some(r=>r.type==='item'&&r.itemId&&(r.itemId.startsWith('pin-bd-')||r.itemId.startsWith('spray-bd-')||r.itemId.startsWith('icon-bd-')||r.itemId.startsWith('title-bd-')||r.itemId.startsWith('theme-bd-')||r.itemId.startsWith('bdx-'))));const boxPool=[...savedBoxes,...cosmeticBoxes.filter(x=>!savedBoxes.some((y:any)=>y.rewards.some((a:Reward)=>x.rewards.some((b:Reward)=>a.itemId&&a.itemId===b.itemId))))];
-  return {...DEFAULT_CONFIG,...stored,dropPool:mergeRewards(DEFAULT_CONFIG.dropPool,stored.dropPool??[]),boxPool,streakMilestones:{...DEFAULT_CONFIG.streakMilestones,...(stored.streakMilestones??{})}}
+  return {...DEFAULT_CONFIG,...stored,dropPool:mergeRewards(DEFAULT_CONFIG.dropPool,stored.dropPool),boxPool,streakMilestones:{...DEFAULT_CONFIG.streakMilestones,...(stored.streakMilestones??{})}}
 }
 function validReward(v:any):v is Reward{
   if(!v||typeof v!=='object'||!['bc','keys','fragments','box','item'].includes(v.type))return false
