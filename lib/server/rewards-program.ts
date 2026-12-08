@@ -1,7 +1,7 @@
 import 'server-only'
 import { pool } from '@/lib/db'
 import { MISSIONS } from '@/lib/missions'
-import { computeProgress, EconomyError } from '@/lib/server/engine'
+import { computeProgress, EconomyError, DAILY_BC_CAP } from '@/lib/server/engine'
 import { grantReward, ensureRewardsSchema, rewardsState, dropPool, boxPool, pickWeighted, RewardError, type Reward } from '@/lib/server/rewards'
 
 export type RewardsProgramConfig={
@@ -122,11 +122,15 @@ export async function claimProgramReward(userId:string,action:string,id?:string)
       if(prior.rowCount){await client.query('ROLLBACK');return {error:'already_claimed'} as const}
       const activity=await client.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND mission_id LIKE 'd-%' AND claimed_at >= date_trunc('day',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
       if(Number(activity.rows[0].n)<1){await client.query('ROLLBACK');return {error:'activity_required'} as const}
+      const earnedToday=await client.query(`SELECT COALESCE(sum(amount),0)::int AS total FROM bc_ledger WHERE user_id=$1 AND amount>0 AND source_type IN ('mission','achievement','reward') AND (created_at AT TIME ZONE 'Europe/Warsaw')::date=(now() AT TIME ZONE 'Europe/Warsaw')::date`,[userId])
+      const remaining=Math.max(0,DAILY_BC_CAP-Number(earnedToday.rows[0].total))
+      const eligibleDrop=config.dropPool.filter(r=>r.type!=='bc'||r.amount<=remaining)
+      if(!eligibleDrop.length){await client.query('ROLLBACK');return {error:'daily_cap'} as const}
       const state=await client.query('SELECT streak,last_drop_day FROM reward_program_state WHERE user_id=$1 FOR UPDATE',[userId])
       const previous=state.rows[0]?.last_drop_day?String(state.rows[0].last_drop_day).slice(0,10):null
       const yesterday=(await client.query("SELECT ($1::date-1)::text AS d",[day])).rows[0].d
       const streak=previous===yesterday?Number(state.rows[0].streak)+1:1
-      const rewards:Reward[]=[pickWeighted(config.dropPool)]
+      const rewards:Reward[]=[pickWeighted(eligibleDrop)]
       const streakReward=config.streakMilestones[String(streak)]??(streak%30===0?config.streakMilestones['30']:undefined)
       if(streakReward)rewards.push(streakReward)
       for(let i=0;i<rewards.length;i++)await grantReward(client,userId,rewards[i],`reward:${userId}:daily-drop:${day}:${i}`)
