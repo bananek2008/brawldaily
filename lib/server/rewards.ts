@@ -38,13 +38,19 @@ export type Reward = {type:'bc'|'keys'|'fragments'|'box'|'item';amount:number;la
 export const dropPool: Reward[] = [
   {type:'bc',amount:8,label:'BrawlCoins',emoji:'🪙',rarity:'common',weight:35},
   {type:'bc',amount:12,label:'BrawlCoins',emoji:'🪙',rarity:'rare',weight:30},
-  {type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑',rarity:'epic',weight:10},
-  {type:'fragments',amount:1,label:'Fragmenty Boxa',emoji:'🧩',rarity:'rare',weight:25}
+  {type:'keys',amount:1,label:'BrawlDaily Keys',emoji:'🔑',rarity:'epic',weight:10},
+  {type:'fragments',amount:1,label:'Fragmenty Boxa',emoji:'🧩',rarity:'rare',weight:20},
+  {type:'item',amount:1,itemId:'pin-bd-starlight',label:'Pin: Blask Starr',emoji:'🌟',rarity:'epic',weight:4},
+  {type:'item',amount:1,itemId:'spray-bd-nebula',label:'Spray: Mgławica',emoji:'🌌',rarity:'mythic',weight:2},
+  {type:'item',amount:1,itemId:'icon-bd-guardian',label:'Ikona: Strażnik',emoji:'🛡️',rarity:'epic',weight:3}
 ]
 export const boxPool: Reward[][] = [
   [{type:'bc',amount:18,label:'BrawlCoins',emoji:'🪙'},{type:'fragments',amount:2,label:'Fragmenty Boxa',emoji:'🧩'}],
-  [{type:'bc',amount:12,label:'BrawlCoins',emoji:'🪙'},{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'}],
-  [{type:'bc',amount:24,label:'BrawlCoins',emoji:'🪙'},{type:'fragments',amount:1,label:'Fragmenty Boxa',emoji:'🧩'}]
+  [{type:'bc',amount:12,label:'BrawlCoins',emoji:'🪙'},{type:'keys',amount:1,label:'BrawlDaily Keys',emoji:'🔑'}],
+  [{type:'bc',amount:24,label:'BrawlCoins',emoji:'🪙'},{type:'fragments',amount:1,label:'Fragmenty Boxa',emoji:'🧩'}],
+  [{type:'item',amount:1,itemId:'pin-bd-starlight',label:'Pin: Blask Starr',emoji:'🌟',rarity:'epic'},{type:'item',amount:1,itemId:'title-bd-dropmaster',label:'Tytuł: Mistrz Dropów',emoji:'🏅',rarity:'legendary'}],
+  [{type:'item',amount:1,itemId:'spray-bd-nebula',label:'Spray: Mgławica',emoji:'🌌',rarity:'mythic'},{type:'item',amount:1,itemId:'theme-bd-cosmic',label:'Tło: Kosmiczny Błysk',emoji:'✨',rarity:'legendary'}],
+  [{type:'item',amount:1,itemId:'icon-bd-guardian',label:'Ikona: Strażnik',emoji:'🛡️',rarity:'epic'},{type:'bc',amount:18,label:'BrawlCoins',emoji:'🪙'}]
 ]
 export const pick = <T,>(a:T[]) => a[randomInt(a.length)]
 export const pickWeighted = <T extends {weight?:number}>(a:T[]) => {const total=a.reduce((n,x)=>n+(x.weight??1),0);let n=randomInt(total);for(const x of a){n-=x.weight??1;if(n<0)return x}return a[a.length-1]}
