@@ -32,8 +32,7 @@ export async function ensureRewardsProgramSchema(){
       calendar_started_on date,
       updated_at timestamptz NOT NULL DEFAULT now()
     );
-    INSERT INTO reward_program_config(config_key,config) VALUES('main',$1::jsonb) ON CONFLICT(config_key) DO NOTHING;
-  `,[JSON.stringify(DEFAULT_CONFIG)]).then(()=>undefined).catch(e=>{ready=null;throw e})
+  `).then(async()=>{await pool.query("INSERT INTO reward_program_config(config_key,config) VALUES('main',$1::jsonb) ON CONFLICT(config_key) DO NOTHING",[JSON.stringify(DEFAULT_CONFIG)])}).then(()=>undefined).catch(e=>{ready=null;throw e})
   return ready
 }
 export async function getRewardsProgramConfig():Promise<RewardsProgramConfig>{
