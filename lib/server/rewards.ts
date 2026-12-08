@@ -91,15 +91,15 @@ export async function openReward(userId:string,kind:'drop'|'box'|'crafted_box') 
     return {ok:true as const,rewards}
   } catch(e){await c.query('ROLLBACK').catch(()=>{});throw e} finally{c.release()}
 }
-export async function exchangeFragments(userId:string) {
+export async function exchangeFragments(userId:string,goal=10) {
   await ensureRewardsSchema()
   const c=await pool.connect()
   try {
     await c.query('BEGIN')
     await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['rewards:'+userId])
     const w=await c.query('SELECT box_fragments FROM reward_wallets WHERE user_id=$1 FOR UPDATE',[userId])
-    if(!w.rows[0]||w.rows[0].box_fragments<10){await c.query('ROLLBACK');return {error:'not_enough_fragments'} as const}
-    await c.query('UPDATE reward_wallets SET box_fragments=box_fragments-10,brawl_boxes=brawl_boxes+1,updated_at=now() WHERE user_id=$1',[userId])
+    if(!w.rows[0]||w.rows[0].box_fragments<goal){await c.query('ROLLBACK');return {error:'not_enough_fragments'} as const}
+    await c.query('UPDATE reward_wallets SET box_fragments=box_fragments-$2,brawl_boxes=brawl_boxes+1,updated_at=now() WHERE user_id=$1',[userId,goal])
     const key='fragment-exchange:'+Date.now()+':'+Math.random().toString(36).slice(2)
     await c.query('INSERT INTO reward_claims(user_id,claim_key,source,rewards) VALUES($1,$2,$3,$4)',[userId,key,'fragment_exchange',JSON.stringify([{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}])])
     await c.query('COMMIT')
