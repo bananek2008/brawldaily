@@ -241,6 +241,31 @@ export function ensureMarketSchema() {
       ('title-bd-dropmaster','Tytuł: Mistrz Dropów','Limitowany tytuł dostępny wyłącznie z BrawlDaily Drop i Box.','title','legendary',9999,'🏅',903,'reward_only','{}'),
       ('theme-bd-cosmic','Tło: Kosmiczny Błysk','Limitowane tło dostępne wyłącznie z BrawlDaily Drop i Box.','profile_theme','legendary',9999,'✨',904,'reward_only','{}')
       ON CONFLICT(id) DO UPDATE SET name=EXCLUDED.name,description=EXCLUDED.description,category=EXCLUDED.category,rarity=EXCLUDED.rarity,emoji=EXCLUDED.emoji,offer_type='reward_only',active=true`)
+
+    await pool.query(`INSERT INTO market_items(id,name,description,category,rarity,price,emoji,sort_order,offer_type,bonus_config) VALUES
+      ('bdx-pin-firefly','Pin: Świetlik','Kosmetyk dostępny wyłącznie w nagrodach BrawlDaily.','pin','rare',9999,'🪲',910,'reward_only','{}'),
+      ('bdx-pin-comet','Pin: Kometa','Kosmetyk dostępny wyłącznie w nagrodach BrawlDaily.','pin','epic',9999,'☄️',911,'reward_only','{}'),
+      ('bdx-pin-gem','Pin: Kryształ','Kosmetyk dostępny wyłącznie w nagrodach BrawlDaily.','pin','mythic',9999,'💎',912,'reward_only','{}'),
+      ('bdx-pin-crown','Pin: Korona Starr','Kosmetyk dostępny wyłącznie w nagrodach BrawlDaily.','pin','legendary',9999,'👑',913,'reward_only','{}'),
+      ('bdx-pin-ghost','Pin: Widmo','Kosmetyk dostępny wyłącznie w nagrodach BrawlDaily.','pin','epic',9999,'👻',914,'reward_only','{}'),
+      ('bdx-spray-neon','Spray: Neonowy znak','Kosmetyk dostępny wyłącznie w nagrodach BrawlDaily.','spray','rare',9999,'🟣',915,'reward_only','{}'),
+      ('bdx-spray-flame','Spray: Płomień','Kosmetyk dostępny wyłącznie w nagrodach BrawlDaily.','spray','epic',9999,'🔥',916,'reward_only','{}'),
+      ('bdx-spray-starfall','Spray: Deszcz gwiazd','Kosmetyk dostępny wyłącznie w nagrodach BrawlDaily.','spray','mythic',9999,'🌠',917,'reward_only','{}'),
+      ('bdx-icon-fox','Ikona: Lis','Kosmetyk dostępny wyłącznie w nagrodach BrawlDaily.','profile_icon','rare',9999,'🦊',918,'reward_only','{}'),
+      ('bdx-icon-dragon','Ikona: Smok','Kosmetyk dostępny wyłącznie w nagrodach BrawlDaily.','profile_icon','epic',9999,'🐉',919,'reward_only','{}'),
+      ('bdx-icon-galaxy','Ikona: Galaktyka','Kosmetyk dostępny wyłącznie w nagrodach BrawlDaily.','profile_icon','mythic',9999,'🌌',920,'reward_only','{}'),
+      ('bdx-icon-royal','Ikona: Królewska','Kosmetyk dostępny wyłącznie w nagrodach BrawlDaily.','profile_icon','legendary',9999,'💠',921,'reward_only','{}'),
+      ('bdx-title-spark','Tytuł: Iskra','Kosmetyk dostępny wyłącznie w nagrodach BrawlDaily.','title','rare',9999,'⚡',922,'reward_only','{}'),
+      ('bdx-title-unstoppable','Tytuł: Niepowstrzymany','Kosmetyk dostępny wyłącznie w nagrodach BrawlDaily.','title','epic',9999,'💪',923,'reward_only','{}'),
+      ('bdx-title-starrborn','Tytuł: Dziecko Starr','Kosmetyk dostępny wyłącznie w nagrodach BrawlDaily.','title','mythic',9999,'🌟',924,'reward_only','{}'),
+      ('bdx-title-legendary','Tytuł: Absolutna legenda','Kosmetyk dostępny wyłącznie w nagrodach BrawlDaily.','title','legendary',9999,'🏆',925,'reward_only','{}'),
+      ('bdx-theme-aurora','Tło: Zorza','Kosmetyk dostępny wyłącznie w nagrodach BrawlDaily.','profile_theme','rare',9999,'🌈',926,'reward_only','{}'),
+      ('bdx-theme-deep-space','Tło: Głęboki kosmos','Kosmetyk dostępny wyłącznie w nagrodach BrawlDaily.','profile_theme','epic',9999,'🪐',927,'reward_only','{}'),
+      ('bdx-theme-voltage','Tło: Wysokie napięcie','Kosmetyk dostępny wyłącznie w nagrodach BrawlDaily.','profile_theme','mythic',9999,'⚡',928,'reward_only','{}'),
+      ('bdx-theme-golden','Tło: Złota era','Kosmetyk dostępny wyłącznie w nagrodach BrawlDaily.','profile_theme','legendary',9999,'✨',929,'reward_only','{}'),
+      ('bdx-theme-shadow','Tło: Cień areny','Kosmetyk dostępny wyłącznie w nagrodach BrawlDaily.','profile_theme','limited',9999,'🌑',930,'reward_only','{}')
+      ON CONFLICT(id) DO UPDATE SET name=EXCLUDED.name,description=EXCLUDED.description,category=EXCLUDED.category,rarity=EXCLUDED.rarity,emoji=EXCLUDED.emoji,offer_type='reward_only',active=true`)
+
   })().catch((error) => { ready = null; throw error })
   return ready
 }
