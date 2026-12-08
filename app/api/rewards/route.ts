@@ -3,7 +3,7 @@ import { ensureRewardsSchema, rewardsState, openReward, exchangeFragments } from
 export const GET=withUser(async user=>{await ensureRewardsSchema();return json(await rewardsState(user.id))})
 export const POST=withUser(async(user,req)=>{
  const input=await body<{action?:string;kind?:string}>(req)
- if(input.action==='open'&&(input.kind==='drop'||input.kind==='box')){
+ if(input.action==='open'&&(input.kind==='drop'||input.kind==='box'||input.kind==='crafted_box')){
   const result=await openReward(user.id,input.kind)
   if('error' in result)return json(result,409)
   return json(result)
