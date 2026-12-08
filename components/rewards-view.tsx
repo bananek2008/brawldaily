@@ -20,7 +20,7 @@ export function RewardsView(){
  const {data,mutate,isLoading,error:loadError}=useSWR<Data>('/api/rewards',fetcher)
  const {data:artData}=useSWR<{items:Array<{item_id:string;emoji:string;image_data_url:string|null}>}>('/api/reward-assets',fetcher)
  const art=new Map((artData?.items??[]).map(x=>[x.item_id,x]))
- const mark=(id:string,emoji:string)=>{const a=art.get(id);return a?.image_data_url?<img src={a.image_data_url} alt="" className="inline-block size-8 object-contain"/>:a?.emoji??emoji}
+ const mark=(id:string,emoji:string)=>{const a=art.get(id);return a?.image_data_url?<span className="relative inline-flex size-8 items-center justify-center"><span>{a.emoji||emoji}</span><img src={a.image_data_url} alt="" className="absolute inset-0 size-full object-contain" onError={e=>e.currentTarget.remove()}/></span>:a?.emoji??emoji}
  const [busy,setBusy]=useState(false),[result,setResult]=useState<Reward[]|null>(null),[error,setError]=useState('')
  async function act(action:string,kind?:string,id?:string){
   setBusy(true);setError('');setResult(null)
