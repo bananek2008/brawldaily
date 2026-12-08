@@ -8,11 +8,13 @@ import { ACHIEVEMENTS } from '@/lib/achievements'
 import { getUser } from '@/lib/server/session'
 import { pool } from '@/lib/db'
 import { ensureMarketSchema } from '@/lib/server/market'
+import { getSiteAssets } from '@/lib/server/site-assets'
 
 export const dynamic = 'force-dynamic'
 
 export default async function Home() {
   const user=await getUser()
+  const siteAssets=await getSiteAssets()
   let themeImage:string|null=null
   let hasLinkedAccount=false
   if(user){
@@ -25,6 +27,7 @@ export default async function Home() {
   return (
     <div className="flex flex-col gap-6">
       <section className="rise relative overflow-hidden bd-hero rounded-[2rem] border border-border bg-gradient-to-br from-secondary via-card to-secondary bg-cover bg-center p-6 text-center shadow-[0_24px_70px_-42px_rgba(124,140,255,.55)] sm:p-12" style={themeImage?{backgroundImage:`linear-gradient(180deg,rgba(8,10,20,.78),rgba(8,10,20,.58)),url("${themeImage}")`}:undefined}>
+        <div className="bd-hero-stars" aria-hidden="true">{Array.from({length:14},(_,i)=><span key={i} className="bd-hero-star">{siteAssets.hero_stars?<img src={siteAssets.hero_stars} alt="" />:'✦'}</span>)}</div>
         <p className={`mb-3 inline-flex items-center rounded-full border border-primary/25 bg-primary/10 px-4 py-1.5 text-xs font-extrabold tracking-[.18em] uppercase ${themeImage?"text-white/80":"text-accent"}`}>Codzienne misje</p>
         <BrandMark className="mx-auto mb-4 size-24 rounded-[25%] border-[3px] border-black object-cover shadow-[0_12px_30px_rgba(0,0,0,.3)] transition-transform duration-500 hover:rotate-3 hover:scale-105 sm:size-28" />
         <h1 className={`font-heading text-4xl font-extrabold tracking-tight text-balance drop-shadow-sm sm:text-6xl ${themeImage?"text-white":"text-foreground"}`}>BrawlDaily</h1>
