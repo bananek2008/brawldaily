@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { DifficultyBadge, PageHeader } from '@/components/ui-bits'
 import { MissionPanel } from '@/components/mission-panel'
@@ -19,7 +18,6 @@ export default async function MissionPage({ params }: { params: Promise<{ id: st
   if (!m) notFound()
   return (
     <>
-      <Link href="/missions" className="mb-3 inline-block text-sm font-semibold text-primary underline underline-offset-4">← Wszystkie misje</Link>
       <PageHeader title={m.title} lead={m.description}>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <DifficultyBadge difficulty={m.difficulty} />
