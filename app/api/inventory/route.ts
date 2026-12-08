@@ -18,7 +18,7 @@ export const GET=withUser(async user=>{
   await ensureRewardsSchema()
   await pool.query("INSERT INTO activity(user_id,kind,day) VALUES($1,'inventory_visit',(now() AT TIME ZONE 'Europe/Warsaw')::date) ON CONFLICT DO NOTHING",[user.id])
   const [items,loadout,daily,weekly,monthly,event,activeEvents]=await Promise.all([
-    pool.query(`SELECT i.id,i.name,i.description,i.category,i.rarity,COALESCE(a.image_data_url,i.image_url) AS image_url,COALESCE(a.emoji,i.emoji) AS emoji,i.bonus_config,p.purchased_at,p.grant_type
+    pool.query(`SELECT i.id,COALESCE(NULLIF(a.display_name,''),i.name) AS name,i.description,i.category,i.rarity,COALESCE(a.image_data_url,i.image_url) AS image_url,COALESCE(a.emoji,i.emoji) AS emoji,i.bonus_config,p.purchased_at,p.grant_type
       FROM market_purchases p JOIN market_items i ON i.id=p.item_id LEFT JOIN reward_item_art a ON a.item_id=i.id
       WHERE p.user_id=$1 AND i.category=ANY(ARRAY['pin','spray','profile_icon','title','profile_theme'])
       UNION ALL
