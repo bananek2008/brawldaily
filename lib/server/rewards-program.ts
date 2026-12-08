@@ -203,30 +203,67 @@ export async function rewardsProgramState(userId:string){
     pool.query('SELECT streak,last_drop_day,calendar_started_on FROM reward_program_state WHERE user_id=$1',[userId]),
     pool.query("SELECT (now() AT TIME ZONE 'Europe/Warsaw')::date::text AS day,extract(dow from now() AT TIME ZONE 'Europe/Warsaw')::int AS dow"),
     computeProgress(userId),
-    pool.query("SELECT COALESCE(sum(amount),0)::bigint AS n FROM bc_ledger WHERE user_id=$1 AND amount>0 AND source_type IN ('mission','achievement') AND source_id NOT LIKE 'reward:%'",[userId])
+    pool.query("SELECT COALESCE(sum(amount),0)::bigint AS n FROM bc_ledger WHERE user_id=$1 AND amount>0 AND source_type IN ('mission','achievement','reward') AND source_id NOT LIKE 'reward:%:milestone:%'",[userId])
   ])
-  const d=day.rows[0],s=state.rows[0]??{streak:0,last_drop_day:null,calendar_started_on:null}
-  const weekClaims=await pool.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND mission_id LIKE 'w-%' AND claimed_at >= date_trunc('week',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
-  const dailyClaims=await pool.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND mission_id LIKE 'd-%' AND claimed_at >= date_trunc('day',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
-  const chainReady=!!config.chain.reward&&config.chain.missionIds.length>0&&config.chain.missionIds.every(mid=>['ready','claimed'].includes(progress.items[mid]?.state))
-  const elapsedDays=s.calendar_started_on?Number((await pool.query('SELECT ($1::date-$2::date)::int AS n',[d.day,s.calendar_started_on])).rows[0].n):0
-  const calendarIndex=config.calendar.length?((elapsedDays%config.calendar.length)+config.calendar.length)%config.calendar.length:0
+  const d=day.rows[0],st=state.rows[0]??{streak:0,last_drop_day:null,calendar_started_on:null}
+  const [weekClaims,dailyClaims]=await Promise.all([
+    pool.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND mission_id LIKE 'w-%' AND claimed_at >= date_trunc('week',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId]),
+    pool.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND mission_id LIKE 'd-%' AND claimed_at >= date_trunc('day',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
+  ])
   const week=(await pool.query("SELECT to_char(date_trunc('week',now() AT TIME ZONE 'Europe/Warsaw'),'IYYY-IW') AS w")).rows[0].w
-  const trackedKeys=[`daily-drop:${d.day}`,`calendar:${d.day}`,`first-login:${d.day}`,`lucky-day:${d.day}`,`daily-chain:${d.day}`,`weekend:${week}`,...config.milestones.map(m=>`milestone:${m.id}`),...config.vault.map(v=>`vault:${v.id}`)]
+  const elapsedDays=st.calendar_started_on?Number((await pool.query('SELECT ($1::date-$2::date)::int AS n',[d.day,st.calendar_started_on])).rows[0].n):0
+  const calendarIndex=config.calendar.length?((elapsedDays%config.calendar.length)+config.calendar.length)%config.calendar.length:0
+  let calendarDates:any[]=[]
+  if(config.calendar.length){
+    const cycleOffset=Math.floor(Math.max(0,elapsedDays)/config.calendar.length)*config.calendar.length
+    const cycleStart=(await pool.query('SELECT ($1::date+$2::int)::date::text AS day',[st.calendar_started_on??d.day,cycleOffset])).rows[0].day
+    const dates=await pool.query('SELECT ($1::date+n)::date::text AS day,n::int AS idx FROM generate_series(0,$2::int-1) n',[cycleStart,config.calendar.length])
+    calendarDates=dates.rows
+  }
+  const trackedKeys=[`daily-drop:${d.day}`,`calendar:${d.day}`,`first-login:${d.day}`,`lucky-day:${d.day}`,`daily-chain:${d.day}`,`weekend:${week}`,...calendarDates.map(x=>`calendar:${x.day}`),...config.milestones.map(m=>`milestone:${m.id}`),...config.vault.map(v=>`vault:${v.id}`)]
   const claimRows=await pool.query('SELECT claim_key FROM reward_claims WHERE user_id=$1 AND claim_key=ANY($2::text[])',[userId,trackedKeys])
   const claimed=new Set(claimRows.rows.map((x:any)=>x.claim_key))
   const vaultItemIds=config.vault.filter(v=>v.active&&v.reward.type==='item'&&v.reward.itemId).map(v=>v.reward.itemId!)
   const ownedVaultRows=vaultItemIds.length?await pool.query('SELECT item_id FROM reward_inventory_items WHERE user_id=$1 AND item_id=ANY($2::text[]) UNION SELECT item_id FROM market_purchases WHERE user_id=$1 AND item_id=ANY($2::text[])',[userId,vaultItemIds]):{rows:[] as any[]}
   const ownedVaultItems=new Set(ownedVaultRows.rows.map((x:any)=>x.item_id))
   const lucky=config.luckyDays[String(d.dow)]??null
-  return {...base,fragmentGoal:config.fragmentGoal,streak:s.streak,dropClaimed:claimed.has('daily-drop:'+d.day),canDailyDrop:!claimed.has('daily-drop:'+d.day)&&Number(dailyClaims.rows[0].n)>0,canDailyBox:Number(base.wallet.brawl_boxes)>0,
-    calendarIndex,calendarReward:config.calendar[calendarIndex]??null,calendarClaimed:claimed.has('calendar:'+d.day),
-    firstLoginAvailable:config.firstLogin.enabled&&!!config.firstLogin.reward&&!claimed.has('first-login:'+d.day),
-    luckyDay:lucky,luckyDayAvailable:!!lucky?.reward&&!claimed.has('lucky-day:'+d.day),
-    chainReady,chainClaimed:claimed.has('daily-chain:'+d.day),
+  const luckyEntries=Object.entries(config.luckyDays).filter(([,x])=>!!x.reward)
+  let nextLuckyDay:any=null
+  if(luckyEntries.length){
+    const next=luckyEntries.map(([dow,item])=>{let offset=(Number(dow)-d.dow+7)%7;if(offset===0&&claimed.has('lucky-day:'+d.day))offset=7;return {offset,item}}).sort((a,b)=>a.offset-b.offset)[0]
+    const date=(await pool.query('SELECT ($1::date+$2::int)::date::text AS day',[d.day,next.offset])).rows[0].day
+    nextLuckyDay={...next.item,date,daysUntil:next.offset}
+  }
+  const chainMissions=config.chain.missionIds.map(id=>{
+    const mission=MISSIONS.find(m=>m.id===id)
+    const p=progress.items[id]
+    return {id,title:mission?.title??id,description:mission?.description??'',target:p?.target??mission?.target??0,value:p?.value??0,state:p?.state??'unavailable'}
+  })
+  const chainReady=!!config.chain.reward&&chainMissions.length>0&&chainMissions.every(m=>m.state==='ready'||m.state==='claimed')
+  const streakMilestones=Object.entries(config.streakMilestones).map(([days,reward])=>({days:Number(days),reward,reached:Number(st.streak)>=Number(days)})).sort((a,b)=>a.days-b.days)
+  const nextStreakMilestone=streakMilestones.find(m=>m.days>Number(st.streak))??null
+  const calendarDays=calendarDates.map(x=>{
+    const key='calendar:'+x.day
+    const wasClaimed=claimed.has(key)
+    const status=x.day<d.day?(wasClaimed?'claimed':'missed'):x.day===d.day?(wasClaimed?'claimed':'available'):'future'
+    return {day:x.day,index:x.idx+1,reward:config.calendar[x.idx],status}
+  })
+  return {
+    ...base,fragmentGoal:config.fragmentGoal,streak:Number(st.streak),
+    dropClaimed:claimed.has('daily-drop:'+d.day),
+    canDailyDrop:!claimed.has('daily-drop:'+d.day)&&Number(dailyClaims.rows[0].n)>0,
+    canDailyBox:Number(base.wallet.brawl_boxes)>0,
+    calendarIndex,calendarReward:config.calendar[calendarIndex]??null,calendarClaimed:claimed.has('calendar:'+d.day),calendarDays,
+    firstLoginAvailable:config.firstLogin.enabled&&!!config.firstLogin.reward&&!claimed.has('first-login:'+d.day),firstLoginReward:config.firstLogin.reward,
+    luckyDay:lucky,luckyDayAvailable:!!lucky?.reward&&!claimed.has('lucky-day:'+d.day),nextLuckyDay,
+    chainReady,chainClaimed:claimed.has('daily-chain:'+d.day),chainMissions,chainReward:config.chain.reward,
     weekendAvailable:config.weekend.enabled&&config.weekend.rewards.length>0&&(d.dow===0||d.dow===6)&&Number(weekClaims.rows[0].n)>=config.weekend.minimumWeeklyClaims&&!claimed.has('weekend:'+week),
-    weekendClaimed:claimed.has('weekend:'+week),weeklyClaims:weekClaims.rows[0].n,coinEarned:Number(earned.rows[0].n),
+    weekendClaimed:claimed.has('weekend:'+week),weeklyClaims:Number(weekClaims.rows[0].n),weekendRequired:config.weekend.minimumWeeklyClaims,weekendRewards:config.weekend.rewards,
+    coinEarned:Number(earned.rows[0].n),
+    streakMilestones,nextStreakMilestone,
     milestones:config.milestones.map(m=>({...m,unlocked:Number(earned.rows[0].n)>=m.threshold,claimed:claimed.has('milestone:'+m.id)})),
     vault:config.vault.filter(v=>v.active).map(v=>({...v,owned:claimed.has('vault:'+v.id)||(v.reward.type==='item'&&!!v.reward.itemId&&ownedVaultItems.has(v.reward.itemId))})),
-    dropOdds:config.dropPool.map(r=>({...r,percent:100*(r.weight??1)/config.dropPool.reduce((n,x)=>n+(x.weight??1),0)})),boxOdds:config.boxPool.map((x,i)=>({id:i,percent:100*x.weight/config.boxPool.reduce((n,y)=>n+y.weight,0),rewards:x.rewards}))}
+    dropOdds:config.dropPool.map(r=>({...r,percent:100*(r.weight??1)/config.dropPool.reduce((n,x)=>n+(x.weight??1),0)})),
+    boxOdds:config.boxPool.map((x,i)=>({id:i,percent:100*x.weight/config.boxPool.reduce((n,y)=>n+y.weight,0),rewards:x.rewards}))
+  }
 }
