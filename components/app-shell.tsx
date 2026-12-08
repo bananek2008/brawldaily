@@ -24,6 +24,7 @@ import {
   Search,
   ShoppingBag,
   Settings,
+  Shuffle,
   Sparkles,
   Target,
   Ticket,
