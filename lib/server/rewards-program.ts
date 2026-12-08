@@ -67,6 +67,7 @@ function validReward(v:any):v is Reward{
   if(!v||typeof v!=='object'||!['bc','keys','fragments','box','item'].includes(v.type))return false
   if(!Number.isSafeInteger(v.amount)||v.amount<1||v.amount>10000||typeof v.label!=='string'||!v.label.trim()||v.label.length>80||typeof v.emoji!=='string'||v.emoji.length>16)return false
   if(v.weight!==undefined&&(!Number.isInteger(v.weight)||v.weight<1||v.weight>100000))return false
+  if(v.rarity!==undefined&&!['common','rare','super_rare','epic','mythic','legendary'].includes(v.rarity))return false
   if(v.type==='item'&&(typeof v.itemId!=='string'||!v.itemId.trim()||v.itemId.length>100))return false
   return true
 }
