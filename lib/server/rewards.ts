@@ -34,10 +34,10 @@ export async function ensureRewardsSchema() {
 }
 export type Reward = {type:'bc'|'keys'|'fragments'|'box'|'item';amount:number;label:string;emoji:string;itemId?:string;rarity?:string;weight?:number}
 export const dropPool: Reward[] = [
-  {type:'bc',amount:8,label:'BrawlCoins',emoji:'🪙'},
-  {type:'bc',amount:12,label:'BrawlCoins',emoji:'🪙'},
-  {type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'},
-  {type:'fragments',amount:1,label:'Fragmenty Boxa',emoji:'🧩'}
+  {type:'bc',amount:8,label:'BrawlCoins',emoji:'🪙',rarity:'common',weight:30},
+  {type:'bc',amount:12,label:'BrawlCoins',emoji:'🪙',rarity:'rare',weight:25},
+  {type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑',rarity:'epic',weight:20},
+  {type:'fragments',amount:1,label:'Fragmenty Boxa',emoji:'🧩',rarity:'rare',weight:25}
 ]
 export const boxPool: Reward[][] = [
   [{type:'bc',amount:18,label:'BrawlCoins',emoji:'🪙'},{type:'fragments',amount:2,label:'Fragmenty Boxa',emoji:'🧩'}],
