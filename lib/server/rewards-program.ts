@@ -1,9 +1,8 @@
 import 'server-only'
 import { pool } from '@/lib/db'
 import { computeProgress, EconomyError } from '@/lib/server/engine'
-import { grantReward, ensureRewardsSchema, rewardsState, dropPool, boxPool, pick, pickWeighted, type Reward } from '@/lib/server/rewards'
+import { grantReward, ensureRewardsSchema, rewardsState, dropPool, boxPool, pickWeighted, type Reward } from '@/lib/server/rewards'
 
-const TZ='Europe/Warsaw'
 export type RewardsProgramConfig={
   fragmentGoal:number
   dropPool:Reward[]
@@ -45,6 +44,7 @@ export async function getRewardsProgramConfig():Promise<RewardsProgramConfig>{
 function validReward(v:any):v is Reward{
   if(!v||typeof v!=='object'||!['bc','keys','fragments','box','item'].includes(v.type))return false
   if(!Number.isSafeInteger(v.amount)||v.amount<1||v.amount>10000||typeof v.label!=='string'||!v.label.trim()||v.label.length>80||typeof v.emoji!=='string'||v.emoji.length>16)return false
+  if(v.weight!==undefined&&(!Number.isInteger(v.weight)||v.weight<1||v.weight>100000))return false
   if(v.type==='item'&&(typeof v.itemId!=='string'||!v.itemId.trim()||v.itemId.length>100))return false
   return true
 }
