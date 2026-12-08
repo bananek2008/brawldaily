@@ -27,18 +27,18 @@ export async function ensureRewardsSchema() {
   return ready
 }
 export type Reward = {type:'bc'|'keys'|'fragments'|'box'|'item';amount:number;label:string;emoji:string;itemId?:string;rarity?:string}
-const dropPool: Reward[] = [
+export const dropPool: Reward[] = [
   {type:'bc',amount:8,label:'BrawlCoins',emoji:'🪙'},
   {type:'bc',amount:12,label:'BrawlCoins',emoji:'🪙'},
   {type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'},
   {type:'fragments',amount:1,label:'Fragmenty Boxa',emoji:'🧩'}
 ]
-const boxPool: Reward[][] = [
+export const boxPool: Reward[][] = [
   [{type:'bc',amount:18,label:'BrawlCoins',emoji:'🪙'},{type:'fragments',amount:2,label:'Fragmenty Boxa',emoji:'🧩'}],
   [{type:'bc',amount:12,label:'BrawlCoins',emoji:'🪙'},{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'}],
   [{type:'bc',amount:24,label:'BrawlCoins',emoji:'🪙'},{type:'fragments',amount:1,label:'Fragmenty Boxa',emoji:'🧩'}]
 ]
-const pick = <T,>(a:T[]) => a[Math.floor(Math.random()*a.length)]
+export const pick = <T,>(a:T[]) => a[Math.floor(Math.random()*a.length)]
 export async function grantReward(client:any,userId:string,r:Reward,key:string) {
   if(r.type==='bc') {
     await creditInTransaction(client,{
