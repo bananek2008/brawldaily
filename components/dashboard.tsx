@@ -62,7 +62,7 @@ export function Dashboard() {
           <p className="text-sm text-muted-foreground" role="status">{note || (g?.linked ? `Ostatnia synchronizacja: ${g.lastSyncAt ? new Date(g.lastSyncAt).toLocaleString('pl-PL') : 'brak'}` : 'Połącz konto Brawl Stars, aby odblokować misje wymagające danych z gry.')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {bonus && bonus.state !== 'claimed' && bonus.state !== 'ready' && <button onClick={dailyBonus} disabled={busy} className="min-h-12 rounded-2xl bg-primary px-5 font-bold text-primary-foreground disabled:opacity-60">Wejdź po dzienny bonus</button>}
+          {bonus && bonus.state !== 'claimed' && bonus.state !== 'ready' && <button onClick={dailyBonus} disabled={busy} className="min-h-12 rounded-2xl bg-primary px-5 font-bold text-white bd-white-stroke disabled:opacity-60">Wejdź po dzienny bonus</button>}
           {g?.linked ? <button onClick={sync} disabled={busy} className="min-h-12 rounded-2xl bg-secondary px-5 font-bold disabled:opacity-60">Synchronizuj konto</button> : <Link href="/connect" className="inline-flex min-h-12 items-center rounded-2xl bg-secondary px-5 font-bold">Połącz konto</Link>}
         </div>
       </Card>
