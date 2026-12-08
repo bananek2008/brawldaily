@@ -45,9 +45,9 @@ function RewardsInner(){
  const left=Math.max(0,data.fragmentGoal-data.wallet.box_fragments)
  return <div className="space-y-5">
   <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-   <div className="bd-card rounded-2xl border p-4"><p className="text-xs text-muted-foreground">BrawlCoins</p><p className="mt-1 text-2xl font-black">🪙 {data.balance}</p><p className="mt-1 text-[10px] text-muted-foreground">Dzienny limit: {data.dailyBcCap-data.dailyBcRemaining}/{data.dailyBcCap} BC</p></div>
+   <div className="bd-card rounded-2xl border p-4"><p className="text-xs text-muted-foreground">BrawlCoins</p><p className="mt-1 flex items-center gap-1 text-2xl font-black"><CurrencyMark type="brawlcoins" className="size-8"/> {data.balance}</p><p className="mt-1 text-[10px] text-muted-foreground">Dzienny limit: {data.dailyBcCap-data.dailyBcRemaining}/{data.dailyBcCap} BC</p></div>
    <div className="bd-card rounded-2xl border p-4"><p className="text-xs text-muted-foreground">{assetName('brawl-keys','BrawlDaily Keys')}</p><p className="mt-1 flex items-center gap-1 text-2xl font-black">{mark('brawl-keys','🔑')} {data.wallet.brawl_keys}</p></div>
-   <div className="bd-card rounded-2xl border p-4"><p className="text-xs text-muted-foreground">Gotowe Boxy</p><p className="mt-1 text-2xl font-black">📦 {data.wallet.brawl_boxes}</p></div>
+   <div className="bd-card rounded-2xl border p-4"><p className="text-xs text-muted-foreground">{assetName('brawl-daily-box','Gotowe Boxy')}</p><p className="mt-1 flex items-center gap-1 text-2xl font-black">{mark('brawl-daily-box','📦')} {data.wallet.brawl_boxes}</p></div>
    <div className="bd-card rounded-2xl border p-4"><p className="text-xs text-muted-foreground">{assetName(data.streak>=14?'drop-series-starr':data.streak>=7?'drop-series-gold':data.streak>=3?'drop-series-silver':'drop-series-bronze','Seria Dropów')}</p><p className="mt-1 text-2xl font-black">{mark(data.streak>=14?'drop-series-starr':data.streak>=7?'drop-series-gold':data.streak>=3?'drop-series-silver':'drop-series-bronze','🔥')} {data.streak} dni</p>{data.nextStreakMilestone&&<><p className="mt-1 text-xs text-muted-foreground">Następny próg: {data.nextStreakMilestone.days} dni</p><div className="mt-1"><RewardPill reward={data.nextStreakMilestone.reward} art={art}/></div></>}</div>
   </section>
   <section className="grid gap-3 sm:grid-cols-2">
