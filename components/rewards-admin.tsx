@@ -4,6 +4,7 @@ import useSWR from 'swr'
 import {Card} from './ui-bits'
 import {fetcher,send} from './use-api'
 
+// IDs below are seeded as reward-only items and can be renamed or re-skinned here.
 const exclusiveCosmetics=[{id:'pin-bd-starlight',name:'Pin: Blask Starr',emoji:'🌟'},{id:'spray-bd-nebula',name:'Spray: Mgławica',emoji:'🌌'},{id:'icon-bd-guardian',name:'Ikona: Strażnik',emoji:'🛡️'},{id:'title-bd-dropmaster',name:'Tytuł: Mistrz Dropów',emoji:'🏅'},{id:'theme-bd-cosmic',name:'Tło: Kosmiczny Błysk',emoji:'✨'}]
 
 export function RewardsAdmin(){
