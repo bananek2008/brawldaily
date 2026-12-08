@@ -26,7 +26,7 @@ export async function ensureRewardsSchema() {
   `).then(() => undefined).catch(e => { ready = null; throw e })
   return ready
 }
-type Reward = {type:'bc'|'keys'|'fragments';amount:number;label:string;emoji:string}
+export type Reward = {type:'bc'|'keys'|'fragments'|'box'|'item';amount:number;label:string;emoji:string;itemId?:string;rarity?:string}
 const dropPool: Reward[] = [
   {type:'bc',amount:8,label:'BrawlCoins',emoji:'🪙'},
   {type:'bc',amount:12,label:'BrawlCoins',emoji:'🪙'},
@@ -39,14 +39,19 @@ const boxPool: Reward[][] = [
   [{type:'bc',amount:24,label:'BrawlCoins',emoji:'🪙'},{type:'fragments',amount:1,label:'Fragmenty Boxa',emoji:'🧩'}]
 ]
 const pick = <T,>(a:T[]) => a[Math.floor(Math.random()*a.length)]
-async function grant(client:any,userId:string,r:Reward,key:string) {
+export async function grantReward(client:any,userId:string,r:Reward,key:string) {
   if(r.type==='bc') {
     await creditInTransaction(client,{
       userId,amount:r.amount,reason:'BrawlDaily reward: '+r.label,sourceType:'achievement',
       sourceId:key,idempotencyKey:key,capDaily:true,
     })
+  } else if(r.type==='item') {
+    if(!r.itemId) throw new Error('invalid_reward_item')
+    const item=await client.query('SELECT id FROM market_items WHERE id=$1 AND active=true',[r.itemId])
+    if(!item.rowCount) throw new Error('reward_item_unavailable')
+    await client.query("INSERT INTO market_purchases(user_id,item_id,price_paid,grant_type) VALUES($1,$2,1,'reward') ON CONFLICT(user_id,item_id) DO NOTHING",[userId,r.itemId])
   } else {
-    const col=r.type==='keys'?'brawl_keys':'box_fragments'
+    const col=r.type==='keys'?'brawl_keys':r.type==='box'?'brawl_boxes':'box_fragments'
     await client.query('INSERT INTO reward_wallets(user_id,'+col+') VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET '+col+'=reward_wallets.'+col+'+$2,updated_at=now()',[userId,r.amount])
   }
 }
@@ -80,7 +85,7 @@ export async function openReward(userId:string,kind:'drop'|'box'|'crafted_box') 
     const old=await c.query('SELECT 1 FROM reward_claims WHERE user_id=$1 AND claim_key=$2',[userId,key])
     if(old.rowCount){await c.query('ROLLBACK');return {error:'already_claimed'} as const}
     const rewards=kind==='drop'?[pick(dropPool)]:pick(boxPool)
-    for(let i=0;i<rewards.length;i++) await grant(c,userId,rewards[i],'reward:'+userId+':'+key+':'+i)
+    for(let i=0;i<rewards.length;i++) await grantReward(c,userId,rewards[i],'reward:'+userId+':'+key+':'+i)
     await c.query('INSERT INTO reward_claims(user_id,claim_key,source,rewards) VALUES($1,$2,$3,$4)',[userId,key,kind,JSON.stringify(rewards)])
     await c.query('COMMIT')
     return {ok:true as const,rewards}
