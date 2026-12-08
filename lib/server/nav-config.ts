@@ -19,8 +19,6 @@ export const NAV_ITEMS = [
   { href:'/brawlers', pl:'Zadymiarze', en:'Brawlers', icon:'Layers' },
   { href:'/clubs', pl:'Kluby', en:'Clubs', icon:'Users' },
   { href:'/maps', pl:'Mapy', en:'Maps', icon:'CalendarDays' },
-  { href:'/search', pl:'Wyszukiwarka', en:'Search', icon:'Search' },
-  { href:'/random', pl:'Losowy element', en:'Random item', icon:'Shuffle' },
   { href:'/favorites', pl:'Ulubione', en:'Favorites', icon:'Heart' },
   { href:'/reports', pl:'Zgłoszenia', en:'Reports', icon:'Archive' },
   { href:'/help', pl:'Pomoc', en:'Help', icon:'Search' },

@@ -1,13 +1,13 @@
 import type { Metadata, Viewport } from 'next'
-import { Nunito, Baloo_2 } from 'next/font/google'
+import { Baloo_2 } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { SettingsProvider } from '@/components/settings-provider'
 import { AppShell } from '@/components/app-shell'
 import { LanguageTranslator } from '@/components/language-translator'
 import './globals.css'
 
-const body = Nunito({ subsets: ['latin', 'latin-ext'], variable: '--font-body' })
-const display = Baloo_2({ subsets: ['latin', 'latin-ext'], variable: '--font-display', weight: ['400', '500', '600', '700', '800'] })
+// TYPOGRAPHY LOCK: Baloo 2 is the site-wide font. Do not replace it unless the site owner explicitly requests another font.
+const baloo = Baloo_2({ subsets: ['latin', 'latin-ext'], variable: '--font-bd-baloo', weight: ['400', '500', '600', '700', '800'] })
 
 export const metadata: Metadata = {
   title: { default: 'BrawlDaily — codzienne misje i BrawlCoins', template: '%s · BrawlDaily' },
@@ -24,7 +24,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pl" className={`dark bg-background ${body.variable} ${display.variable}`} suppressHydrationWarning>
+    <html lang="pl" className={`dark bg-background ${baloo.variable}`} suppressHydrationWarning>
       <body>
         <SettingsProvider>
           <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground">

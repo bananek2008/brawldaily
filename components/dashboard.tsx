@@ -69,7 +69,7 @@ export function Dashboard() {
       <section className="rise">
         <div className="mb-3 flex items-end justify-between">
           <h2 className="font-heading text-2xl font-semibold">Dzisiejsze misje</h2>
-          <Link href="/missions" className="text-sm font-semibold text-primary underline underline-offset-4">Wszystkie misje</Link>
+          <Link href="/missions" className="bd-all-missions inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border-2 border-primary/40 bg-primary/10 px-3 text-sm font-extrabold text-primary shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/70 hover:bg-primary/15">Wszystkie misje</Link>
         </div>
         <ul className="grid gap-3 sm:grid-cols-2">
           {daily.map((m) => {

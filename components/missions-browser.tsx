@@ -32,7 +32,7 @@ export function MissionsBrowser({ initialCategory = 'daily' as Category | 'all' 
   const filtered = cat !== 'all' || diff !== 'all' || q !== ''
 
   const chip = (active: boolean) =>
-    `min-h-11 rounded-full border px-4 text-sm font-semibold transition-colors ${active ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-secondary'}`
+    `min-h-11 rounded-2xl border-2 px-4 text-sm font-extrabold shadow-sm transition-all duration-200 ${active ? 'border-primary/80 bg-primary text-primary-foreground shadow-md shadow-primary/20' : 'border-primary/25 bg-card hover:border-primary/55 hover:bg-secondary'}`
 
   return (
     <div className="flex flex-col gap-5">
@@ -65,7 +65,7 @@ export function MissionsBrowser({ initialCategory = 'daily' as Category | 'all' 
       <div className="flex items-center justify-between text-sm text-muted-foreground" aria-live="polite">
         <span>Znaleziono: {list.length}</span>
         {filtered && (
-          <button className="font-semibold text-primary underline underline-offset-4" onClick={() => { setCat('all'); setDiff('all'); setQ(''); setPage(1) }}>
+          <button className="bd-clear-filters inline-flex min-h-10 items-center justify-center rounded-xl border border-primary/35 bg-primary/10 px-3 font-extrabold text-primary shadow-sm transition-all hover:border-primary/60 hover:bg-primary/15" onClick={() => { setCat('all'); setDiff('all'); setQ(''); setPage(1) }}>
             Wyczyść filtry
           </button>
         )}
