@@ -26,7 +26,7 @@ export async function POST(req:Request){
  for(const r of input.config.calendar)add(r)
  for(const x of Object.values(input.config.luckyDays) as any[])add(x.reward)
  for(const r of Object.values(input.config.streakMilestones))add(r)
- add(input.config.chain.reward);add(input.config.weekend.reward)
+ add(input.config.chain.reward);for(const r of input.config.weekend.rewards)add(r)
  for(const m of input.config.milestones)add(m.reward)
  for(const v of input.config.vault)add(v.reward)
  if(itemIds.length){
