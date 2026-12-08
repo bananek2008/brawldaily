@@ -207,7 +207,7 @@ export async function rewardsProgramState(userId:string){
   const d=day.rows[0],s=state.rows[0]??{streak:0,last_drop_day:null,calendar_started_on:null}
   const weekClaims=await pool.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND mission_id LIKE 'w-%' AND claimed_at >= date_trunc('week',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
   const dailyClaims=await pool.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND mission_id LIKE 'd-%' AND claimed_at >= date_trunc('day',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
-  const chainReady=config.chain.missionIds.length>0&&config.chain.missionIds.every(mid=>['ready','claimed'].includes(progress.items[mid]?.state))
+  const chainReady=!!config.chain.reward&&config.chain.missionIds.length>0&&config.chain.missionIds.every(mid=>['ready','claimed'].includes(progress.items[mid]?.state))
   const elapsedDays=s.calendar_started_on?Number((await pool.query('SELECT ($1::date-$2::date)::int AS n',[d.day,s.calendar_started_on])).rows[0].n):0
   const calendarIndex=config.calendar.length?((elapsedDays%config.calendar.length)+config.calendar.length)%config.calendar.length:0
   const claimed=new Set(base.claims.map((x:any)=>x.claim_key))
@@ -218,7 +218,7 @@ export async function rewardsProgramState(userId:string){
     firstLoginAvailable:config.firstLogin.enabled&&!!config.firstLogin.reward&&!claimed.has('first-login:'+d.day),
     luckyDay:lucky,luckyDayAvailable:!!lucky?.reward&&!claimed.has('lucky-day:'+d.day),
     chainReady,chainClaimed:claimed.has('daily-chain:'+d.day),
-    weekendAvailable:config.weekend.enabled&&(d.dow===0||d.dow===6)&&Number(weekClaims.rows[0].n)>=config.weekend.minimumWeeklyClaims&&!claimed.has('weekend:'+week),
+    weekendAvailable:config.weekend.enabled&&!!config.weekend.reward&&(d.dow===0||d.dow===6)&&Number(weekClaims.rows[0].n)>=config.weekend.minimumWeeklyClaims&&!claimed.has('weekend:'+week),
     weekendClaimed:claimed.has('weekend:'+week),weeklyClaims:weekClaims.rows[0].n,coinEarned:Number(earned.rows[0].n),
     milestones:config.milestones.map(m=>({...m,unlocked:Number(earned.rows[0].n)>=m.threshold,claimed:claimed.has('milestone:'+m.id)})),
     vault:config.vault.filter(v=>v.active).map(v=>({...v,owned:claimed.has('vault:'+v.id)})),
