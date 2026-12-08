@@ -5,6 +5,7 @@ import useSWR from 'swr'
 import { Archive, Backpack, BarChart3, CalendarCheck, CalendarDays, ChartColumn, Coins, Compass, Crown, Gamepad2, Gift, Globe, Heart, Home, Layers, Link2, Search, Settings, Shield, ShoppingBag, Shuffle, Sparkles, Star, Target, Ticket, Trophy, User, Users, Wrench, Zap } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Card } from './ui-bits'
+import { CustomSelect } from './custom-select'
 import { fetcher, send } from './use-api'
 
 type Item={href:string;pl:string;en:string;icon:string}
@@ -36,7 +37,7 @@ export function NavigationAdmin(){
  const Preview=ICONS[icon]??Home
  return <div className="flex flex-col gap-3">
   <Card><h2 className="font-heading text-lg font-bold">Wygląd pozycji menu</h2><p className="mt-1 text-sm text-muted-foreground">Zmieniasz etykietę i ikonę konkretnej zakładki w menu pod przyciskiem trzech kresek oraz w nawigacji desktopowej. Adresy i działanie zakładek pozostają bez zmian.</p>
-   <label className="mt-4 block text-sm font-semibold">Wybierz zakładkę<select className={field+' mt-1'} value={current?.href??''} onChange={e=>{const x=items.find(i=>i.href===e.target.value);if(x)choose(x)}}>{items.map(i=><option key={i.href} value={i.href}>{i.pl} · {i.href}</option>)}</select></label>
+   <label className="mt-4 block text-sm font-semibold">Wybierz zakładkę<CustomSelect ariaLabel='Wybierz zakładkę' className={field+' mt-1'} value={current?.href??''} onChange={value=>{const x=items.find(i=>i.href===value);if(x)choose(x)}} options={items.map(i=>({value:i.href,label:i.pl+' · '+i.href}))} /></label>
   </Card>
   {current&&<Card>
    <div className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-secondary/60 p-3"><span className="flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground"><Preview className="size-6"/></span><span><span className="block text-xs text-muted-foreground">Podgląd pozycji</span><strong>{pl||current.pl}</strong></span></div>
@@ -44,7 +45,7 @@ export function NavigationAdmin(){
     <label className="text-sm font-semibold">Nazwa polska<input className={field+' mt-1'} maxLength={40} value={pl} onChange={e=>setPl(e.target.value)}/></label>
     <label className="text-sm font-semibold">Nazwa angielska<input className={field+' mt-1'} maxLength={40} value={en} onChange={e=>setEn(e.target.value)}/></label>
    </div>
-   <label className="mt-3 block text-sm font-semibold">Ikona<select className={field+' mt-1'} value={icon} onChange={e=>setIcon(e.target.value)}>{OPTIONS.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
+   <label className="mt-3 block text-sm font-semibold">Ikona<CustomSelect ariaLabel='Ikona' className={field+' mt-1'} value={icon} onChange={setIcon} options={OPTIONS.map(x=>({value:x,label:x}))} /></label>
    <button type="button" disabled={busy||!pl.trim()||!en.trim()} onClick={()=>void save()} className="mt-4 min-h-11 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy?'Zapisywanie…':'Zapisz pozycję menu'}</button>
    <p role="status" className="mt-3 text-sm text-accent">{note}</p>
   </Card>}

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import useSWR from 'swr'
 import { AuthGate } from './auth-gate'
 import { Card } from './ui-bits'
+import { CustomSelect } from './custom-select'
 import { fetcher, send } from './use-api'
 
 const STATUS: Record<string, string> = { open: 'Oczekuje na przegląd', actioned: 'Rozpatrzone – podjęto działania', dismissed: 'Rozpatrzone – bez działań' }
@@ -26,9 +27,7 @@ function Inner() {
           if (r.ok) { setReason(''); setTarget(''); void mutate() }
         }}>
           <label className="flex flex-col gap-1 text-sm font-semibold">Rodzaj
-            <select value={type} onChange={(e) => setType(e.target.value)} className={`${field} h-12`}>
-              <option value="profile">Profil użytkownika</option><option value="user">Zachowanie użytkownika</option><option value="appeal">Odwołanie od decyzji moderacji</option><option value="other">Inne</option>
-            </select>
+            <CustomSelect ariaLabel='Rodzaj zgłoszenia' value={type} onChange={setType} className={`${field} h-12`} options={[{value:'profile',label:'Profil użytkownika'},{value:'user',label:'Zachowanie użytkownika'},{value:'appeal',label:'Odwołanie od decyzji moderacji'},{value:'other',label:'Inne'}]} />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold">Nazwa użytkownika lub numer decyzji
             <input value={target} onChange={(e) => setTarget(e.target.value)} required maxLength={60} className={`${field} h-12`} />

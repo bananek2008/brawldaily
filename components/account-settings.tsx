@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { authClient } from '@/lib/auth-client'
 import { AuthGate } from './auth-gate'
 import { Card } from './ui-bits'
+import { CustomSelect } from './custom-select'
 import { refreshAll, send } from './use-api'
 
 const VIS = [['public', 'Wszyscy'], ['friends', 'Tylko znajomi'], ['private', 'Tylko ja']]
@@ -26,7 +27,7 @@ function Inner({ me }: { me: any }) {
   const input = 'h-12 w-full rounded-2xl border border-input bg-background px-4 outline-none focus-visible:ring-2 focus-visible:ring-ring'
   const sel = (k: keyof typeof f, label: string) => (
     <label className="flex flex-col gap-1 text-sm font-semibold">{label}
-      <select value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} className={input}>{VIS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+      <CustomSelect value={String(f[k])} onChange={(value) => setF({ ...f, [k]: value })} options={VIS.map(([value, label]) => ({ value, label }))} ariaLabel={label} className={input} />
     </label>
   )
   return (

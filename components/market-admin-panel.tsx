@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import useSWR from 'swr'
 import { Card } from './ui-bits'
+import { CustomSelect } from './custom-select'
 import { CurrencyMark } from './currency-mark'
 import { fetcher } from './use-api'
 
@@ -56,9 +57,9 @@ export function MarketAdminPanel(){
     <label className="text-sm font-semibold">Nazwa<input className={input+' mt-1'} maxLength={80} value={form.name} onChange={e=>set('name',e.target.value)}/></label>
     <label className="text-sm font-semibold">Cena <CurrencyMark type="brawlcoins" className="inline-block size-4 align-text-bottom"/> BC<input className={input+' mt-1'} type="number" min="1" max="100000" value={form.price} onChange={e=>set('price',e.target.value)}/></label>
     <label className="text-sm font-semibold sm:col-span-2">Opis<textarea className={input+' mt-1 min-h-20 py-2'} maxLength={400} value={form.description} onChange={e=>set('description',e.target.value)}/></label>
-    <label className="text-sm font-semibold">Kategoria<select className={input+' mt-1'} value={form.category} onChange={e=>set('category',e.target.value)}>{cats.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
-    <label className="text-sm font-semibold">Rzadkość<select className={input+' mt-1'} value={form.rarity} onChange={e=>set('rarity',e.target.value)}>{rarities.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
-    <label className="text-sm font-semibold">Typ oferty<select className={input+' mt-1'} value={form.offerType} onChange={e=>set('offerType',e.target.value)}>{offers.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+    <label className="text-sm font-semibold">Kategoria<CustomSelect ariaLabel='Kategoria' className={input+' mt-1'} value={form.category} onChange={v=>set('category',v)} options={cats.map(([value,label])=>({value,label}))} /></label>
+    <label className="text-sm font-semibold">Rzadkość<CustomSelect ariaLabel='Rzadkość' className={input+' mt-1'} value={form.rarity} onChange={v=>set('rarity',v)} options={rarities.map(([value,label])=>({value,label}))} /></label>
+    <label className="text-sm font-semibold">Typ oferty<CustomSelect ariaLabel='Typ oferty' className={input+' mt-1'} value={form.offerType} onChange={v=>set('offerType',v)} options={offers.map(([value,label])=>({value,label}))} /></label>
     <label className="text-sm font-semibold">Emoji zastępcze<input className={input+' mt-1'} value={form.emoji} maxLength={16} onChange={e=>set('emoji',e.target.value)}/></label>
     {(['daily','weekly','monthly','event'] as const).map(k=><label key={k} className="text-sm font-semibold">Bonus {({daily:'dzienny',weekly:'tygodniowy',monthly:'miesięczny',event:'wydarzenia'} as any)[k]} (%)<input className={input+' mt-1'} type="number" min="0" max="10" value={(form as any)[k]} onChange={e=>set(k,e.target.value)}/></label>)}
     <label className="text-sm font-semibold">Początek oferty<input className={input+' mt-1'} type="datetime-local" value={form.startsAt} onChange={e=>set('startsAt',e.target.value)}/></label>

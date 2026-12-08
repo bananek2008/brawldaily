@@ -11,6 +11,7 @@ import { BrawlersAdminPanel } from './brawlers-admin-panel'
 import { NavigationAdmin } from './navigation-admin'
 import { fetcher, send, useMe } from './use-api'
 import { MISSIONS } from '@/lib/missions'
+import { CustomSelect } from './custom-select'
 import Link from 'next/link'
 
 const input = 'h-11 w-full rounded-xl border border-input bg-background px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring'
@@ -56,7 +57,7 @@ export function AdminPanel() {
       {tab==='missions'&&<Card>
         <h2 className="mb-3 font-heading text-lg font-semibold">Konfiguracja misji</h2>
         <div className="grid gap-3 sm:grid-cols-4">
-          <select aria-label="Misja" value={missionId} onChange={(e) => setMissionId(e.target.value)} className={`${input} sm:col-span-2`}>{MISSIONS.map((m) => <option key={m.id} value={m.id}>{m.code} · {m.title}</option>)}</select>
+          <CustomSelect ariaLabel="Misja" value={missionId} onChange={setMissionId} options={MISSIONS.map((m) => ({ value: m.id, label: `${m.code} · ${m.title}` }))} className={`${input} sm:col-span-2`} />
           <input aria-label="Nadpisana nagroda BC (puste = domyślna)" placeholder="Nagroda BC (opcjonalnie)" value={bc} onChange={(e) => setBc(e.target.value)} className={input} inputMode="numeric" />
           <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="size-5" /> Aktywna</label>
         </div>
