@@ -138,7 +138,7 @@ export async function claimProgramReward(userId:string,action:string,id?:string)
   }
   if(action==='weekend'){
     if(!config.weekend.enabled||!config.weekend.reward||!(dow===0||dow===6))return {error:'not_available'} as const
-    const count=await pool.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND claimed_at >= date_trunc('week',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
+    const count=await pool.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND mission_id LIKE 'w-%' AND claimed_at >= date_trunc('week',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
     if(count.rows[0].n<config.weekend.minimumWeeklyClaims)return {error:'not_ready'} as const
     const week=(await pool.query("SELECT to_char(date_trunc('week',now() AT TIME ZONE 'Europe/Warsaw'),'IYYY-IW') AS w")).rows[0].w
     return grantClaim(userId,'weekend:'+week,'weekend_chest',[config.weekend.reward])
@@ -179,13 +179,13 @@ export async function rewardsProgramState(userId:string){
   ])
   const d=day.rows[0],s=state.rows[0]??{streak:0,last_drop_day:null,calendar_started_on:null}
   const weekClaims=await pool.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND claimed_at >= date_trunc('week',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
-  const dailyClaims=await pool.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND claimed_at >= date_trunc('day',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
+  const dailyClaims=await pool.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND mission_id LIKE 'd-%' AND claimed_at >= date_trunc('day',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
   const chainReady=config.chain.missionIds.length>0&&config.chain.missionIds.every(mid=>['ready','claimed'].includes(progress.items[mid]?.state))
   const calendarIndex=s.calendar_started_on?Number((await pool.query('SELECT ($1::date-$2::date)::int AS n',[d.day,s.calendar_started_on])).rows[0].n):0
   const claimed=new Set(base.claims.map((x:any)=>x.claim_key))
   const week=(await pool.query("SELECT to_char(date_trunc('week',now() AT TIME ZONE 'Europe/Warsaw'),'IYYY-IW') AS w")).rows[0].w
   const lucky=config.luckyDays[String(d.dow)]??null
-  return {...base,streak:s.streak,dropClaimed:claimed.has('daily-drop:'+d.day),canDailyDrop:!claimed.has('daily-drop:'+d.day)&&Number(dailyClaims.rows[0].n)>0,canDailyBox:Number(base.wallet.brawl_boxes)>0,
+  return {...base,fragmentGoal:config.fragmentGoal,streak:s.streak,dropClaimed:claimed.has('daily-drop:'+d.day),canDailyDrop:!claimed.has('daily-drop:'+d.day)&&Number(dailyClaims.rows[0].n)>0,canDailyBox:Number(base.wallet.brawl_boxes)>0,
     calendarIndex,calendarReward:config.calendar[calendarIndex]??null,calendarClaimed:claimed.has('calendar:'+d.day),
     firstLoginAvailable:config.firstLogin.enabled&&!!config.firstLogin.reward&&!claimed.has('first-login:'+d.day),
     luckyDay:lucky,luckyDayAvailable:!!lucky?.reward&&!claimed.has('lucky-day:'+d.day),
