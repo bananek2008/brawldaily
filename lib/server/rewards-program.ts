@@ -144,8 +144,9 @@ export async function claimProgramReward(userId:string,action:string,id?:string)
       const row=await client.query('SELECT calendar_started_on FROM reward_program_state WHERE user_id=$1 FOR UPDATE',[userId])
       let start=row.rows[0]?.calendar_started_on
       if(!start){await client.query('INSERT INTO reward_program_state(user_id,calendar_started_on) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET calendar_started_on=COALESCE(reward_program_state.calendar_started_on,EXCLUDED.calendar_started_on)',[userId,day]);start=day}
-      const index=Number((await client.query('SELECT ($1::date-$2::date)::int AS n',[day,start])).rows[0].n)
-      if(index<0||index>=config.calendar.length){await client.query('ROLLBACK');return {error:'calendar_unavailable'} as const}
+      const elapsed=Number((await client.query('SELECT ($1::date-$2::date)::int AS n',[day,start])).rows[0].n)
+      const index=config.calendar.length?((elapsed%config.calendar.length)+config.calendar.length)%config.calendar.length:0
+      if(elapsed<0||!config.calendar.length){await client.query('ROLLBACK');return {error:'calendar_unavailable'} as const}
       await client.query('COMMIT')
       return grantClaim(userId,'calendar:'+day,'calendar',[config.calendar[index]])
     }catch(e){await client.query('ROLLBACK').catch(()=>{});throw e}finally{client.release()}
@@ -206,7 +207,8 @@ export async function rewardsProgramState(userId:string){
   const weekClaims=await pool.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND mission_id LIKE 'w-%' AND claimed_at >= date_trunc('week',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
   const dailyClaims=await pool.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND mission_id LIKE 'd-%' AND claimed_at >= date_trunc('day',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
   const chainReady=config.chain.missionIds.length>0&&config.chain.missionIds.every(mid=>['ready','claimed'].includes(progress.items[mid]?.state))
-  const calendarIndex=s.calendar_started_on?Number((await pool.query('SELECT ($1::date-$2::date)::int AS n',[d.day,s.calendar_started_on])).rows[0].n):0
+  const elapsedDays=s.calendar_started_on?Number((await pool.query('SELECT ($1::date-$2::date)::int AS n',[d.day,s.calendar_started_on])).rows[0].n):0
+  const calendarIndex=config.calendar.length?((elapsedDays%config.calendar.length)+config.calendar.length)%config.calendar.length:0
   const claimed=new Set(base.claims.map((x:any)=>x.claim_key))
   const week=(await pool.query("SELECT to_char(date_trunc('week',now() AT TIME ZONE 'Europe/Warsaw'),'IYYY-IW') AS w")).rows[0].w
   const lucky=config.luckyDays[String(d.dow)]??null
