@@ -19,7 +19,7 @@ export type RewardsProgramConfig={
 }
 const DEFAULT_CONFIG:RewardsProgramConfig={
   fragmentGoal:10,
-  dropPool:dropPool.map(r=>({...r,weight:1})),
+  dropPool:dropPool.map(r=>({...r})),
   boxPool:boxPool.map(rewards=>({weight:1,rewards})),
   firstLogin:{enabled:true,reward:{type:'bc',amount:1,label:'BrawlCoins',emoji:'🪙'}},
   calendar:Array.from({length:30},(_,i)=>i===6||i===20?{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'}:i===13||i===27?{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'}:i===29?{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}:{type:'bc',amount:1,label:'BrawlCoins',emoji:'🪙'}),
@@ -168,6 +168,8 @@ export async function claimProgramReward(userId:string,action:string,id?:string)
   if(action==='lucky_day'){
     const lucky=config.luckyDays[String(dow)]
     if(!lucky?.reward)return {error:'not_available'} as const
+    const activity=await pool.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND mission_id LIKE 'd-%' AND claimed_at >= date_trunc('day',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
+    if(Number(activity.rows[0].n)<1)return {error:'activity_required'} as const
     return grantClaim(userId,'lucky-day:'+day,'lucky_day',[lucky.reward])
   }
   if(action==='daily_chain'){
@@ -274,7 +276,7 @@ export async function rewardsProgramState(userId:string){
     canDailyBox:Number(base.wallet.brawl_boxes)>0&&eligibleBoxPool.length>0,
     calendarIndex,calendarReward:config.calendar[calendarIndex]??null,calendarClaimed:claimed.has('calendar:'+d.day),calendarDays,
     firstLoginAvailable:config.firstLogin.enabled&&!!config.firstLogin.reward&&!claimed.has('first-login:'+d.day),firstLoginReward:config.firstLogin.reward,
-    luckyDay:lucky,luckyDayAvailable:!!lucky?.reward&&!claimed.has('lucky-day:'+d.day),nextLuckyDay,
+    luckyDay:lucky,luckyDayAvailable:!!lucky?.reward&&!claimed.has('lucky-day:'+d.day)&&Number(dailyClaims.rows[0].n)>0,luckyDayActivityRequired:!!lucky?.reward&&!claimed.has('lucky-day:'+d.day)&&Number(dailyClaims.rows[0].n)===0,nextLuckyDay,
     chainReady,chainClaimed:claimed.has('daily-chain:'+d.day),chainMissions,chainReward:config.chain.reward,
     weekendAvailable:config.weekend.enabled&&config.weekend.rewards.length>0&&(d.dow===0||d.dow===6)&&Number(weekClaims.rows[0].n)>=config.weekend.minimumWeeklyClaims&&!claimed.has('weekend:'+week),
     weekendClaimed:claimed.has('weekend:'+week),weeklyClaims:Number(weekClaims.rows[0].n),weekendRequired:config.weekend.minimumWeeklyClaims,weekendRewards:config.weekend.rewards,dailyBcRemaining,dailyBcCap:DAILY_BC_CAP,
