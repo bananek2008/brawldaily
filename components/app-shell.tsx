@@ -55,6 +55,7 @@ const MAIN: Item[] = [
   { href: '/', pl: 'Start', en: 'Home', icon: Home },
   { href: '/missions', pl: 'Misje', en: 'Missions', icon: Target },
   { href: '/achievements', pl: 'Osiągnięcia', en: 'Achievements', icon: Sparkles },
+  { href: '/rewards', pl: 'Dropy i Boxy', en: 'Drops & Boxes', icon: Gift },
   { href: '/wallet', pl: 'BrawlCoins', en: 'BrawlCoins', icon: Coins },
   { href: '/market', pl: 'Market', en: 'Market', icon: ShoppingBag },
   { href: '/seasons', pl: 'Karnet sezonowy', en: 'Season Pass', icon: Ticket },
