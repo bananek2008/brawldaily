@@ -215,6 +215,9 @@ export async function rewardsProgramState(userId:string){
   const trackedKeys=[`daily-drop:${d.day}`,`calendar:${d.day}`,`first-login:${d.day}`,`lucky-day:${d.day}`,`daily-chain:${d.day}`,`weekend:${week}`,...config.milestones.map(m=>`milestone:${m.id}`),...config.vault.map(v=>`vault:${v.id}`)]
   const claimRows=await pool.query('SELECT claim_key FROM reward_claims WHERE user_id=$1 AND claim_key=ANY($2::text[])',[userId,trackedKeys])
   const claimed=new Set(claimRows.rows.map((x:any)=>x.claim_key))
+  const vaultItemIds=config.vault.filter(v=>v.active&&v.reward.type==='item'&&v.reward.itemId).map(v=>v.reward.itemId!)
+  const ownedVaultRows=vaultItemIds.length?await pool.query('SELECT item_id FROM reward_inventory_items WHERE user_id=$1 AND item_id=ANY($2::text[]) UNION SELECT item_id FROM market_purchases WHERE user_id=$1 AND item_id=ANY($2::text[])',[userId,vaultItemIds]):{rows:[] as any[]}
+  const ownedVaultItems=new Set(ownedVaultRows.rows.map((x:any)=>x.item_id))
   const lucky=config.luckyDays[String(d.dow)]??null
   return {...base,fragmentGoal:config.fragmentGoal,streak:s.streak,dropClaimed:claimed.has('daily-drop:'+d.day),canDailyDrop:!claimed.has('daily-drop:'+d.day)&&Number(dailyClaims.rows[0].n)>0,canDailyBox:Number(base.wallet.brawl_boxes)>0,
     calendarIndex,calendarReward:config.calendar[calendarIndex]??null,calendarClaimed:claimed.has('calendar:'+d.day),
@@ -224,6 +227,6 @@ export async function rewardsProgramState(userId:string){
     weekendAvailable:config.weekend.enabled&&!!config.weekend.reward&&(d.dow===0||d.dow===6)&&Number(weekClaims.rows[0].n)>=config.weekend.minimumWeeklyClaims&&!claimed.has('weekend:'+week),
     weekendClaimed:claimed.has('weekend:'+week),weeklyClaims:weekClaims.rows[0].n,coinEarned:Number(earned.rows[0].n),
     milestones:config.milestones.map(m=>({...m,unlocked:Number(earned.rows[0].n)>=m.threshold,claimed:claimed.has('milestone:'+m.id)})),
-    vault:config.vault.filter(v=>v.active).map(v=>({...v,owned:claimed.has('vault:'+v.id)})),
+    vault:config.vault.filter(v=>v.active).map(v=>({...v,owned:claimed.has('vault:'+v.id)||(v.reward.type==='item'&&!!v.reward.itemId&&ownedVaultItems.has(v.reward.itemId))})),
     dropOdds:config.dropPool.map(r=>({...r,percent:100*(r.weight??1)/config.dropPool.reduce((n,x)=>n+(x.weight??1),0)})),boxOdds:config.boxPool.map((x,i)=>({id:i,percent:100*x.weight/config.boxPool.reduce((n,y)=>n+y.weight,0),rewards:x.rewards}))}
 }
