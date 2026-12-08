@@ -552,3 +552,26 @@ html, body, body *:not(svg):not(path):not(circle):not(rect):not(line):not(polyli
 .bd-filter-option:hover { background: color-mix(in srgb, var(--primary) 12%, var(--secondary)); transform: translateX(2px); }
 .bd-filter-option.is-selected { background: color-mix(in srgb, var(--primary) 20%, var(--secondary)); color: var(--primary); box-shadow: inset 3px 0 var(--primary); }
 .bd-all-missions, .bd-clear-filters { border-radius: .9rem; }
+
+
+/* Shared animated dropdown skin — replaces browser-native grey select popups throughout the entire app. */
+.bd-select-trigger {
+  border-color: color-mix(in srgb, var(--primary) 42%, var(--border));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--primary) 12%, var(--card)), var(--card));
+  color: var(--foreground);
+  box-shadow: 0 4px 14px -12px var(--primary);
+  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.bd-select-trigger:hover:not(:disabled), .bd-select-trigger[aria-expanded="true"] {
+  border-color: color-mix(in srgb, var(--primary) 70%, var(--accent));
+  box-shadow: 0 8px 20px -15px var(--primary);
+}
+.bd-select-menu {
+  border-color: color-mix(in srgb, var(--primary) 48%, var(--border));
+  background: linear-gradient(150deg, color-mix(in srgb, var(--primary) 13%, var(--card)), var(--card) 55%, color-mix(in srgb, var(--accent) 8%, var(--card)));
+  transform-origin: top center;
+  animation: bd-pop-in .2s cubic-bezier(.16,1,.3,1) both;
+}
+.bd-select-option { color: var(--foreground); transition: background .16s ease, color .16s ease, transform .16s ease; }
+.bd-select-option:hover { background: color-mix(in srgb, var(--primary) 12%, var(--secondary)); transform: translateX(2px); }
+.bd-select-option.is-selected { background: color-mix(in srgb, var(--primary) 20%, var(--secondary)); color: var(--primary); box-shadow: inset 3px 0 var(--primary); }
