@@ -2,7 +2,7 @@ import 'server-only'
 import { pool } from '@/lib/db'
 import { MISSIONS } from '@/lib/missions'
 import { computeProgress, EconomyError } from '@/lib/server/engine'
-import { grantReward, ensureRewardsSchema, rewardsState, dropPool, boxPool, pickWeighted, type Reward } from '@/lib/server/rewards'
+import { grantReward, ensureRewardsSchema, rewardsState, dropPool, boxPool, pickWeighted, RewardError, type Reward } from '@/lib/server/rewards'
 
 export type RewardsProgramConfig={
   fragmentGoal:number
@@ -104,7 +104,7 @@ async function grantClaim(userId:string,key:string,source:string,rewards:Reward[
     await c.query('INSERT INTO reward_claims(user_id,claim_key,source,rewards) VALUES($1,$2,$3,$4)',[userId,key,source,JSON.stringify(rewards)])
     await c.query('COMMIT')
     return {ok:true as const,rewards}
-  }catch(e){await c.query('ROLLBACK').catch(()=>{});if(e instanceof EconomyError)return {error:e.message} as const;throw e}
+  }catch(e){await c.query('ROLLBACK').catch(()=>{});if(e instanceof EconomyError)return {error:e.message} as const;if(e instanceof RewardError)return {error:e.code} as const;throw e}
   finally{c.release()}
 }
 export async function claimProgramReward(userId:string,action:string,id?:string){
