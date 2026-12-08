@@ -13,7 +13,7 @@ export type RewardsProgramConfig={
   luckyDays:Record<string,{title:string;description:string;reward:Reward|null}>
   streakMilestones:Record<string,Reward>
   chain:{missionIds:string[];reward:Reward|null}
-  weekend:{enabled:boolean;minimumWeeklyClaims:number;reward:Reward|null}
+  weekend:{enabled:boolean;minimumWeeklyClaims:number;rewards:Reward[]}
   milestones:Array<{id:string;threshold:number;reward:Reward}>
   vault:Array<{id:string;name:string;description:string;emoji:string;costKeys:number;reward:Reward;active:boolean}>
 }
@@ -31,11 +31,11 @@ const DEFAULT_CONFIG:RewardsProgramConfig={
     '30':{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}
   },
   chain:{missionIds:['d-01','d-02','d-03'],reward:{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'}},
-  weekend:{enabled:true,minimumWeeklyClaims:3,reward:{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'}},
+  weekend:{enabled:true,minimumWeeklyClaims:3,rewards:[{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'},{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'}]},
   milestones:[
     {id:'earned-1000',threshold:1000,reward:{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'}},
     {id:'earned-5000',threshold:5000,reward:{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'}},
-    {id:'earned-10000',threshold:10000,reward:{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}}
+    {id:'earned-25000',threshold:25000,reward:{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}}
   ],
   vault:[
     {id:'fragment-cache',name:'Skrzynia fragmentów',description:'Pakiet fragmentów do złożenia BrawlDaily Boxa.',emoji:'🧩',costKeys:2,reward:{type:'fragments',amount:5,label:'Fragmenty BrawlDaily Box',emoji:'🧩'},active:true},
@@ -83,7 +83,7 @@ export function validateRewardsProgramConfig(v:any):v is RewardsProgramConfig{
   if(!v.streakMilestones||typeof v.streakMilestones!=='object'||Array.isArray(v.streakMilestones))return false
   for(const [n,r] of Object.entries(v.streakMilestones)){if(!/^([1-9]|[1-2][0-9]|30)$/.test(n)||!validReward(r))return false}
   if(!v.chain||!Array.isArray(v.chain.missionIds)||v.chain.missionIds.length>10||new Set(v.chain.missionIds).size!==v.chain.missionIds.length||!v.chain.missionIds.every((x:any)=>typeof x==='string'&&MISSIONS.some(m=>m.id===x&&m.category==='daily'))||(v.chain.reward!==null&&!validReward(v.chain.reward)))return false
-  if(!v.weekend||typeof v.weekend.enabled!=='boolean'||!Number.isInteger(v.weekend.minimumWeeklyClaims)||v.weekend.minimumWeeklyClaims<1||v.weekend.minimumWeeklyClaims>30||(v.weekend.reward!==null&&!validReward(v.weekend.reward)))return false
+  if(!v.weekend||typeof v.weekend.enabled!=='boolean'||!Number.isInteger(v.weekend.minimumWeeklyClaims)||v.weekend.minimumWeeklyClaims<1||v.weekend.minimumWeeklyClaims>30||!Array.isArray(v.weekend.rewards)||v.weekend.rewards.length>10||!v.weekend.rewards.every(validReward)||(v.weekend.enabled&&v.weekend.rewards.length===0))return false
   if(!Array.isArray(v.milestones)||v.milestones.length>50||new Set(v.milestones.map((x:any)=>x?.id)).size!==v.milestones.length||!v.milestones.every((x:any)=>x&&typeof x.id==='string'&&/^[a-z0-9_-]{1,60}$/.test(x.id)&&Number.isSafeInteger(x.threshold)&&x.threshold>0&&x.threshold<=100000000&&validReward(x.reward)))return false
   if(!Array.isArray(v.vault)||v.vault.length>100||new Set(v.vault.map((x:any)=>x?.id)).size!==v.vault.length||!v.vault.every((x:any)=>x&&typeof x.id==='string'&&/^[a-z0-9_-]{1,60}$/.test(x.id)&&typeof x.name==='string'&&x.name.trim().length>0&&x.name.length<=80&&typeof x.description==='string'&&x.description.length<=300&&typeof x.emoji==='string'&&x.emoji.length<=16&&Number.isInteger(x.costKeys)&&x.costKeys>0&&x.costKeys<=10000&&typeof x.active==='boolean'&&validReward(x.reward)))return false
   return true
@@ -165,16 +165,16 @@ export async function claimProgramReward(userId:string,action:string,id?:string)
     return grantClaim(userId,'daily-chain:'+day,'daily_chain',[config.chain.reward])
   }
   if(action==='weekend'){
-    if(!config.weekend.enabled||!config.weekend.reward||!(dow===0||dow===6))return {error:'not_available'} as const
+    if(!config.weekend.enabled||!config.weekend.rewards.length||!(dow===0||dow===6))return {error:'not_available'} as const
     const count=await pool.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND mission_id LIKE 'w-%' AND claimed_at >= date_trunc('week',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
     if(count.rows[0].n<config.weekend.minimumWeeklyClaims)return {error:'not_ready'} as const
     const week=(await pool.query("SELECT to_char(date_trunc('week',now() AT TIME ZONE 'Europe/Warsaw'),'IYYY-IW') AS w")).rows[0].w
-    return grantClaim(userId,'weekend:'+week,'weekend_chest',[config.weekend.reward])
+    return grantClaim(userId,'weekend:'+week,'weekend_chest',config.weekend.rewards)
   }
   if(action==='milestone'){
     const milestone=config.milestones.find(x=>x.id===id)
     if(!milestone)return {error:'not_found'} as const
-    const earned=await pool.query("SELECT COALESCE(sum(amount),0)::bigint AS n FROM bc_ledger WHERE user_id=$1 AND amount>0 AND source_type IN ('mission','achievement') AND source_id NOT LIKE 'reward:%'",[userId])
+    const earned=await pool.query("SELECT COALESCE(sum(amount),0)::bigint AS n FROM bc_ledger WHERE user_id=$1 AND amount>0 AND source_type IN ('mission','achievement','reward') AND source_id NOT LIKE 'reward:%:milestone:%'",[userId])
     if(Number(earned.rows[0].n)<milestone.threshold)return {error:'not_ready'} as const
     return grantClaim(userId,'milestone:'+milestone.id,'coin_milestone',[milestone.reward])
   }
@@ -224,7 +224,7 @@ export async function rewardsProgramState(userId:string){
     firstLoginAvailable:config.firstLogin.enabled&&!!config.firstLogin.reward&&!claimed.has('first-login:'+d.day),
     luckyDay:lucky,luckyDayAvailable:!!lucky?.reward&&!claimed.has('lucky-day:'+d.day),
     chainReady,chainClaimed:claimed.has('daily-chain:'+d.day),
-    weekendAvailable:config.weekend.enabled&&!!config.weekend.reward&&(d.dow===0||d.dow===6)&&Number(weekClaims.rows[0].n)>=config.weekend.minimumWeeklyClaims&&!claimed.has('weekend:'+week),
+    weekendAvailable:config.weekend.enabled&&config.weekend.rewards.length>0&&(d.dow===0||d.dow===6)&&Number(weekClaims.rows[0].n)>=config.weekend.minimumWeeklyClaims&&!claimed.has('weekend:'+week),
     weekendClaimed:claimed.has('weekend:'+week),weeklyClaims:weekClaims.rows[0].n,coinEarned:Number(earned.rows[0].n),
     milestones:config.milestones.map(m=>({...m,unlocked:Number(earned.rows[0].n)>=m.threshold,claimed:claimed.has('milestone:'+m.id)})),
     vault:config.vault.filter(v=>v.active).map(v=>({...v,owned:claimed.has('vault:'+v.id)||(v.reward.type==='item'&&!!v.reward.itemId&&ownedVaultItems.has(v.reward.itemId))})),
