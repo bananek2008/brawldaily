@@ -28,19 +28,20 @@ const DEFAULT_CONFIG:RewardsProgramConfig={
     '3':{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'},
     '7':{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'},
     '14':{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'},
+    '21':{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'},
     '30':{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}
   },
-  chain:{missionIds:['d-01','d-02','d-03'],reward:{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'}},
-  weekend:{enabled:true,minimumWeeklyClaims:3,rewards:[{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'},{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'}]},
+  chain:{missionIds:['d-01','d-02','d-03'],reward:{type:'bc',amount:3,label:'BrawlCoins',emoji:'🪙'}},
+  weekend:{enabled:true,minimumWeeklyClaims:3,rewards:[{type:'bc',amount:3,label:'BrawlCoins',emoji:'🪙'},{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'}]},
   milestones:[
     {id:'earned-1000',threshold:1000,reward:{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'}},
     {id:'earned-5000',threshold:5000,reward:{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'}},
     {id:'earned-25000',threshold:25000,reward:{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}}
   ],
   vault:[
-    {id:'fragment-cache',name:'Skrzynia fragmentów',description:'Pakiet fragmentów do złożenia BrawlDaily Boxa.',emoji:'🧩',costKeys:2,reward:{type:'fragments',amount:5,label:'Fragmenty BrawlDaily Box',emoji:'🧩'},active:true},
-    {id:'daily-box',name:'BrawlDaily Box',description:'Pełna skrzynka z losowym zestawem nagród.',emoji:'📦',costKeys:3,reward:{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'},active:true},
-    {id:'coin-cache',name:'Skarbiec BrawlCoins',description:'Mała paczka BrawlCoins. Nadal obowiązuje dzienny limit 800 BC.',emoji:'🪙',costKeys:5,reward:{type:'bc',amount:30,label:'BrawlCoins',emoji:'🪙'},active:true}
+    {id:'fragment-cache',name:'Skrzynia fragmentów',description:'Pakiet fragmentów do złożenia BrawlDaily Boxa.',emoji:'🧩',costKeys:3,reward:{type:'fragments',amount:5,label:'Fragmenty BrawlDaily Box',emoji:'🧩'},active:true},
+    {id:'daily-box',name:'BrawlDaily Box',description:'Pełna skrzynka z losowym zestawem nagród.',emoji:'📦',costKeys:7,reward:{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'},active:true},
+    {id:'coin-cache',name:'Skarbiec BrawlCoins',description:'Mała paczka BrawlCoins. Nadal obowiązuje dzienny limit 800 BC.',emoji:'🪙',costKeys:10,reward:{type:'bc',amount:30,label:'BrawlCoins',emoji:'🪙'},active:true}
   ]
 }
 let ready:Promise<void>|null=null
