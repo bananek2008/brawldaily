@@ -48,23 +48,29 @@ export const boxPool: Reward[][] = [
 ]
 export const pick = <T,>(a:T[]) => a[randomInt(a.length)]
 export const pickWeighted = <T extends {weight?:number}>(a:T[]) => {const total=a.reduce((n,x)=>n+(x.weight??1),0);let n=randomInt(total);for(const x of a){n-=x.weight??1;if(n<0)return x}return a[a.length-1]}
-export async function grantReward(client:any,userId:string,r:Reward,key:string) {
+export async function grantReward(client:any,userId:string,r:Reward,key:string):Promise<Reward> {
   if(r.type==='bc') {
     await creditInTransaction(client,{
       userId,amount:r.amount,reason:'BrawlDaily reward: '+r.label,sourceType:'reward',
       sourceId:key,idempotencyKey:key,capDaily:true,
     })
+    return r
   } else if(r.type==='item') {
     if(!r.itemId) throw new RewardError('invalid_reward_item')
     await ensureMarketSchema()
     const item=await client.query('SELECT id FROM market_items WHERE id=$1 AND active=true',[r.itemId])
     if(!item.rowCount) throw new RewardError('reward_item_unavailable')
     const owned=await client.query('SELECT 1 FROM market_purchases WHERE user_id=$1 AND item_id=$2 UNION ALL SELECT 1 FROM reward_inventory_items WHERE user_id=$1 AND item_id=$2',[userId,r.itemId])
-    if(owned.rowCount) throw new RewardError('already_owned_item')
+    if(owned.rowCount){
+      await client.query('INSERT INTO reward_wallets(user_id,box_fragments) VALUES($1,1) ON CONFLICT(user_id) DO UPDATE SET box_fragments=reward_wallets.box_fragments+1,updated_at=now()',[userId])
+      return {type:'fragments',amount:1,label:'Fragment za duplikat',emoji:'🧩'}
+    }
     await client.query('INSERT INTO reward_inventory_items(user_id,item_id,grant_source) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[userId,r.itemId,key])
+    return r
   } else {
     const col=r.type==='keys'?'brawl_keys':r.type==='box'?'brawl_boxes':'box_fragments'
     await client.query('INSERT INTO reward_wallets(user_id,'+col+') VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET '+col+'=reward_wallets.'+col+'+$2,updated_at=now()',[userId,r.amount])
+    return r
   }
 }
 
@@ -106,10 +112,11 @@ export async function openReward(userId:string,kind:'drop'|'box'|'crafted_box',c
     const eligibleBoxes=poolForBox.filter(x=>x.rewards.every(r=>r.type!=='item'||!r.itemId||!ownedItems.has(r.itemId))&&x.rewards.filter(r=>r.type==='bc').reduce((n,r)=>n+r.amount,0)<=remaining)
     const rewards=kind==='drop'?(eligibleDrop.length?[pickWeighted(eligibleDrop)]:[]):eligibleBoxes.length?pickWeighted(eligibleBoxes).rewards:[]
     if(!rewards.length){await c.query('ROLLBACK');return {error:'daily_cap'} as const}
-    for(let i=0;i<rewards.length;i++) await grantReward(c,userId,rewards[i],'reward:'+userId+':'+key+':'+i)
-    await c.query('INSERT INTO reward_claims(user_id,claim_key,source,rewards) VALUES($1,$2,$3,$4)',[userId,key,kind,JSON.stringify(rewards)])
+    const actualRewards:Reward[]=[]
+    for(let i=0;i<rewards.length;i++) actualRewards.push(await grantReward(c,userId,rewards[i],'reward:'+userId+':'+key+':'+i))
+    await c.query('INSERT INTO reward_claims(user_id,claim_key,source,rewards) VALUES($1,$2,$3,$4)',[userId,key,kind,JSON.stringify(actualRewards)])
     await c.query('COMMIT')
-    return {ok:true as const,rewards}
+    return {ok:true as const,rewards:actualRewards}
   } catch(e){await c.query('ROLLBACK').catch(()=>{});if(e instanceof EconomyError)return {error:e.message} as const;if(e instanceof RewardError)return {error:e.code} as const;throw e} finally{c.release()}
 }
 export async function exchangeFragments(userId:string,goal=10) {
