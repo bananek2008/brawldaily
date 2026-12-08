@@ -64,7 +64,8 @@ export async function ensureRewardsProgramSchema(){
 export async function getRewardsProgramConfig():Promise<RewardsProgramConfig>{
   await ensureRewardsProgramSchema()
   const r=await pool.query("SELECT config FROM reward_program_config WHERE config_key='main'")
-  const stored=r.rows[0]?.config??{}\n  return {...DEFAULT_CONFIG,...stored,streakMilestones:{...DEFAULT_CONFIG.streakMilestones,...(stored.streakMilestones??{})}}
+  const stored=r.rows[0]?.config??{}
+  return {...DEFAULT_CONFIG,...stored,streakMilestones:{...DEFAULT_CONFIG.streakMilestones,...(stored.streakMilestones??{})}}
 }
 function validReward(v:any):v is Reward{
   if(!v||typeof v!=='object'||!['bc','keys','fragments','box','item'].includes(v.type))return false
