@@ -22,22 +22,22 @@ const DEFAULT_CONFIG:RewardsProgramConfig={
   dropPool:dropPool.map(r=>({...r})),
   boxPool:boxPool.map(rewards=>({weight:1,rewards})),
   firstLogin:{enabled:true,reward:{type:'bc',amount:1,label:'BrawlCoins',emoji:'🪙'}},
-  calendar:Array.from({length:30},(_,i)=>i===6||i===20?{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'}:i===13||i===27?{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'}:i===29?{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}:{type:'bc',amount:1,label:'BrawlCoins',emoji:'🪙'}),
+  calendar:Array.from({length:30},(_,i)=>i===6||i===20?{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'}:i===13||i===27?{type:'keys',amount:1,label:'BrawlDaily Keys',emoji:'🔑'}:i===29?{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}:{type:'bc',amount:1,label:'BrawlCoins',emoji:'🪙'}),
   luckyDays:{'5':{title:'Piątkowy Lucky Day',description:'Dodatkowy fragment BrawlDaily Box za aktywność.',reward:{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'}}},
   streakMilestones:{
     '1':{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'},
     '3':{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'},
     '5':{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'},
-    '7':{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'},
+    '7':{type:'keys',amount:1,label:'BrawlDaily Keys',emoji:'🔑'},
     '14':{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'},
-    '21':{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'},
+    '21':{type:'keys',amount:1,label:'BrawlDaily Keys',emoji:'🔑'},
     '30':{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}
   },
   chain:{missionIds:['d-01','d-02','d-03'],reward:{type:'bc',amount:3,label:'BrawlCoins',emoji:'🪙'}},
   weekend:{enabled:true,minimumWeeklyClaims:3,rewards:[{type:'bc',amount:3,label:'BrawlCoins',emoji:'🪙'},{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'}]},
   milestones:[
     {id:'earned-1000',threshold:1000,reward:{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'}},
-    {id:'earned-5000',threshold:5000,reward:{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'}},
+    {id:'earned-5000',threshold:5000,reward:{type:'keys',amount:1,label:'BrawlDaily Keys',emoji:'🔑'}},
     {id:'earned-25000',threshold:25000,reward:{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}}
   ],
   vault:[
@@ -65,7 +65,9 @@ export async function getRewardsProgramConfig():Promise<RewardsProgramConfig>{
   await ensureRewardsProgramSchema()
   const r=await pool.query("SELECT config FROM reward_program_config WHERE config_key='main'")
   const stored=r.rows[0]?.config??{}
-  return {...DEFAULT_CONFIG,...stored,streakMilestones:{...DEFAULT_CONFIG.streakMilestones,...(stored.streakMilestones??{})}}
+  const mergeRewards=(base:Reward[],saved:Reward[])=>{const byId=new Map<string,Reward>();for(const r of [...base,...saved])byId.set(r.itemId??`${r.type}:${r.label}:${r.amount}`,r);return [...byId.values()]};
+  const baseBoxes=DEFAULT_CONFIG.boxPool;const savedBoxes=stored.boxPool??[];const cosmeticBoxes=baseBoxes.filter(x=>x.rewards.some(r=>r.type==='item'&&r.itemId?.startsWith('pin-bd-')||r.type==='item'&&r.itemId?.startsWith('spray-bd-')||r.type==='item'&&r.itemId?.startsWith('icon-bd-')||r.type==='item'&&r.itemId?.startsWith('title-bd-')||r.type==='item'&&r.itemId?.startsWith('theme-bd-')));const boxPool=[...savedBoxes,...cosmeticBoxes.filter(x=>!savedBoxes.some((y:any)=>y.rewards.some((a:Reward)=>x.rewards.some((b:Reward)=>a.itemId&&a.itemId===b.itemId))))];
+  return {...DEFAULT_CONFIG,...stored,dropPool:mergeRewards(DEFAULT_CONFIG.dropPool,stored.dropPool??[]),boxPool,streakMilestones:{...DEFAULT_CONFIG.streakMilestones,...(stored.streakMilestones??{})}}
 }
 function validReward(v:any):v is Reward{
   if(!v||typeof v!=='object'||!['bc','keys','fragments','box','item'].includes(v.type))return false

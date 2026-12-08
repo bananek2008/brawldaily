@@ -234,6 +234,13 @@ export function ensureMarketSchema() {
         ('starr-celebration','Święto Starr',now(),now()+interval '14 days','{"event":5}')
       ON CONFLICT(id) DO NOTHING;
     `)
+    await pool.query(`INSERT INTO market_items(id,name,description,category,rarity,price,emoji,sort_order,offer_type,bonus_config) VALUES
+      ('pin-bd-starlight','Pin: Blask Starr','Limitowany pin dostępny wyłącznie z BrawlDaily Drop i Box.','pin','epic',9999,'🌟',900,'reward_only','{}'),
+      ('spray-bd-nebula','Spray: Mgławica','Limitowany spray dostępny wyłącznie z BrawlDaily Drop i Box.','spray','mythic',9999,'🌌',901,'reward_only','{}'),
+      ('icon-bd-guardian','Ikona: Strażnik','Limitowana ikona dostępna wyłącznie z BrawlDaily Drop i Box.','profile_icon','epic',9999,'🛡️',902,'reward_only','{}'),
+      ('title-bd-dropmaster','Tytuł: Mistrz Dropów','Limitowany tytuł dostępny wyłącznie z BrawlDaily Drop i Box.','title','legendary',9999,'🏅',903,'reward_only','{}'),
+      ('theme-bd-cosmic','Tło: Kosmiczny Błysk','Limitowane tło dostępne wyłącznie z BrawlDaily Drop i Box.','profile_theme','legendary',9999,'✨',904,'reward_only','{}')
+      ON CONFLICT(id) DO UPDATE SET name=EXCLUDED.name,description=EXCLUDED.description,category=EXCLUDED.category,rarity=EXCLUDED.rarity,emoji=EXCLUDED.emoji,offer_type='reward_only',active=true`)
   })().catch((error) => { ready = null; throw error })
   return ready
 }
