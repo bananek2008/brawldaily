@@ -227,6 +227,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <X className="size-6" aria-hidden />
               </button>
             </div>
+            {me?.isAdmin&&<Link href="/admin" onClick={close} className="mb-3 flex min-h-12 items-center gap-3 rounded-2xl border border-primary/40 bg-primary/10 px-3 font-black text-foreground"><Shield className="size-5 text-primary"/>Panel Administratora</Link>}
+            {me?.isTester&&!me?.isAdmin&&<Link href="/tester" onClick={close} className="mb-3 flex min-h-12 items-center gap-3 rounded-2xl border border-primary/40 bg-primary/10 px-3 font-black text-foreground"><Wrench className="size-5 text-primary"/>Panel Testera</Link>}
             <NavContent onNavigate={close} overrides={overrides} />
           </div>
         </div>

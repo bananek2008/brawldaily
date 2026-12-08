@@ -37,21 +37,41 @@ export async function ensureRewardsSchema() {
 export class RewardError extends Error { constructor(public code:string){super(code);this.name='RewardError'} }
 export type Reward = {type:'bc'|'keys'|'fragments'|'box'|'item';amount:number;label:string;emoji:string;itemId?:string;rarity?:string;weight?:number}
 export const dropPool: Reward[] = [
-  {type:'bc',amount:8,label:'BrawlCoins',emoji:'🪙',rarity:'common',weight:35},
-  {type:'bc',amount:12,label:'BrawlCoins',emoji:'🪙',rarity:'rare',weight:30},
-  {type:'keys',amount:1,label:'BrawlDaily Keys',emoji:'🔑',rarity:'epic',weight:10},
-  {type:'fragments',amount:1,label:'Fragmenty Boxa',emoji:'🧩',rarity:'rare',weight:20},
-  {type:'item',amount:1,itemId:'pin-bd-starlight',label:'Pin: Blask Starr',emoji:'🌟',rarity:'epic',weight:4},
-  {type:'item',amount:1,itemId:'spray-bd-nebula',label:'Spray: Mgławica',emoji:'🌌',rarity:'mythic',weight:2},
-  {type:'item',amount:1,itemId:'icon-bd-guardian',label:'Ikona: Strażnik',emoji:'🛡️',rarity:'epic',weight:3}
+  {type:'bc',amount:6,label:'BrawlCoins',emoji:'🪙',rarity:'common',weight:24},
+  {type:'bc',amount:10,label:'BrawlCoins',emoji:'🪙',rarity:'common',weight:20},
+  {type:'bc',amount:15,label:'BrawlCoins',emoji:'🪙',rarity:'rare',weight:14},
+  {type:'bc',amount:25,label:'BrawlCoins',emoji:'🪙',rarity:'epic',weight:7},
+  {type:'keys',amount:1,label:'BrawlDaily Keys',emoji:'🔑',rarity:'rare',weight:8},
+  {type:'keys',amount:2,label:'BrawlDaily Keys',emoji:'🔑',rarity:'epic',weight:3},
+  {type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩',rarity:'common',weight:12},
+  {type:'fragments',amount:2,label:'Fragmenty BrawlDaily Box',emoji:'🧩',rarity:'rare',weight:5},
+  {type:'item',amount:1,itemId:'pin-bd-starlight',label:'Pin: Blask Starr',emoji:'🌟',rarity:'epic',weight:2},
+  {type:'item',amount:1,itemId:'spray-bd-nebula',label:'Spray: Mgławica',emoji:'🌌',rarity:'mythic',weight:1},
+  {type:'item',amount:1,itemId:'icon-bd-guardian',label:'Ikona: Strażnik',emoji:'🛡️',rarity:'epic',weight:2},
+  {type:'item',amount:1,itemId:'bdx-pin-firefly',label:'Pin: Świetlik',emoji:'🪲',rarity:'rare',weight:3},
+  {type:'item',amount:1,itemId:'bdx-pin-comet',label:'Pin: Kometa',emoji:'☄️',rarity:'epic',weight:2},
+  {type:'item',amount:1,itemId:'bdx-pin-gem',label:'Pin: Kryształ',emoji:'💎',rarity:'mythic',weight:1},
+  {type:'item',amount:1,itemId:'bdx-pin-ghost',label:'Pin: Widmo',emoji:'👻',rarity:'epic',weight:2},
+  {type:'item',amount:1,itemId:'bdx-spray-neon',label:'Spray: Neonowy znak',emoji:'🟣',rarity:'rare',weight:3},
+  {type:'item',amount:1,itemId:'bdx-spray-flame',label:'Spray: Płomień',emoji:'🔥',rarity:'epic',weight:2},
+  {type:'item',amount:1,itemId:'bdx-icon-fox',label:'Ikona: Lis',emoji:'🦊',rarity:'rare',weight:3},
+  {type:'item',amount:1,itemId:'bdx-icon-dragon',label:'Ikona: Smok',emoji:'🐉',rarity:'epic',weight:2},
+  {type:'item',amount:1,itemId:'bdx-title-spark',label:'Tytuł: Iskra',emoji:'⚡',rarity:'rare',weight:2},
+  {type:'item',amount:1,itemId:'bdx-theme-aurora',label:'Tło: Zorza',emoji:'🌈',rarity:'rare',weight:2}
 ]
 export const boxPool: Reward[][] = [
-  [{type:'bc',amount:18,label:'BrawlCoins',emoji:'🪙'},{type:'fragments',amount:2,label:'Fragmenty Boxa',emoji:'🧩'}],
-  [{type:'bc',amount:12,label:'BrawlCoins',emoji:'🪙'},{type:'keys',amount:1,label:'BrawlDaily Keys',emoji:'🔑'}],
-  [{type:'bc',amount:24,label:'BrawlCoins',emoji:'🪙'},{type:'fragments',amount:1,label:'Fragmenty Boxa',emoji:'🧩'}],
+  [{type:'bc',amount:25,label:'BrawlCoins',emoji:'🪙',rarity:'common'},{type:'fragments',amount:2,label:'Fragmenty BrawlDaily Box',emoji:'🧩',rarity:'rare'}],
+  [{type:'bc',amount:18,label:'BrawlCoins',emoji:'🪙',rarity:'common'},{type:'keys',amount:1,label:'BrawlDaily Keys',emoji:'🔑',rarity:'rare'}],
+  [{type:'bc',amount:35,label:'BrawlCoins',emoji:'🪙',rarity:'rare'},{type:'fragments',amount:3,label:'Fragmenty BrawlDaily Box',emoji:'🧩',rarity:'epic'}],
   [{type:'item',amount:1,itemId:'pin-bd-starlight',label:'Pin: Blask Starr',emoji:'🌟',rarity:'epic'},{type:'item',amount:1,itemId:'title-bd-dropmaster',label:'Tytuł: Mistrz Dropów',emoji:'🏅',rarity:'legendary'}],
   [{type:'item',amount:1,itemId:'spray-bd-nebula',label:'Spray: Mgławica',emoji:'🌌',rarity:'mythic'},{type:'item',amount:1,itemId:'theme-bd-cosmic',label:'Tło: Kosmiczny Błysk',emoji:'✨',rarity:'legendary'}],
-  [{type:'item',amount:1,itemId:'icon-bd-guardian',label:'Ikona: Strażnik',emoji:'🛡️',rarity:'epic'},{type:'bc',amount:18,label:'BrawlCoins',emoji:'🪙'}]
+  [{type:'item',amount:1,itemId:'icon-bd-guardian',label:'Ikona: Strażnik',emoji:'🛡️',rarity:'epic'},{type:'bc',amount:25,label:'BrawlCoins',emoji:'🪙'}],
+  [{type:'item',amount:1,itemId:'bdx-pin-comet',label:'Pin: Kometa',emoji:'☄️',rarity:'epic'},{type:'item',amount:1,itemId:'bdx-spray-neon',label:'Spray: Neonowy znak',emoji:'🟣',rarity:'rare'}],
+  [{type:'item',amount:1,itemId:'bdx-pin-gem',label:'Pin: Kryształ',emoji:'💎',rarity:'mythic'},{type:'item',amount:1,itemId:'bdx-icon-galaxy',label:'Ikona: Galaktyka',emoji:'🌌',rarity:'mythic'}],
+  [{type:'item',amount:1,itemId:'bdx-spray-starfall',label:'Spray: Deszcz gwiazd',emoji:'🌠',rarity:'mythic'},{type:'item',amount:1,itemId:'bdx-title-starrborn',label:'Tytuł: Dziecko Starr',emoji:'🌟',rarity:'mythic'}],
+  [{type:'item',amount:1,itemId:'bdx-icon-royal',label:'Ikona: Królewska',emoji:'💠',rarity:'legendary'},{type:'item',amount:1,itemId:'bdx-theme-golden',label:'Tło: Złota era',emoji:'✨',rarity:'legendary'}],
+  [{type:'item',amount:1,itemId:'bdx-title-unstoppable',label:'Tytuł: Niepowstrzymany',emoji:'💪',rarity:'epic'},{type:'item',amount:1,itemId:'bdx-theme-deep-space',label:'Tło: Głęboki kosmos',emoji:'🪐',rarity:'epic'}],
+  [{type:'item',amount:1,itemId:'bdx-pin-crown',label:'Pin: Korona Starr',emoji:'👑',rarity:'legendary'},{type:'item',amount:1,itemId:'bdx-theme-shadow',label:'Tło: Cień areny',emoji:'🌑',rarity:'limited'}]
 ]
 export const pick = <T,>(a:T[]) => a[randomInt(a.length)]
 export const pickWeighted = <T extends {weight?:number}>(a:T[]) => {const total=a.reduce((n,x)=>n+(x.weight??1),0);let n=randomInt(total);for(const x of a){n-=x.weight??1;if(n<0)return x}return a[a.length-1]}
