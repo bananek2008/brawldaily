@@ -50,7 +50,7 @@ export const pickWeighted = <T extends {weight?:number}>(a:T[]) => {const total=
 export async function grantReward(client:any,userId:string,r:Reward,key:string) {
   if(r.type==='bc') {
     await creditInTransaction(client,{
-      userId,amount:r.amount,reason:'BrawlDaily reward: '+r.label,sourceType:'achievement',
+      userId,amount:r.amount,reason:'BrawlDaily reward: '+r.label,sourceType:'reward',
       sourceId:key,idempotencyKey:key,capDaily:true,
     })
   } else if(r.type==='item') {
