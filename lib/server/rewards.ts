@@ -99,8 +99,11 @@ export async function openReward(userId:string,kind:'drop'|'box'|'crafted_box',c
     const earned=await c.query(`SELECT COALESCE(sum(amount),0)::int AS total FROM bc_ledger WHERE user_id=$1 AND amount>0 AND source_type IN ('mission','achievement','reward') AND (created_at AT TIME ZONE 'Europe/Warsaw')::date=(now() AT TIME ZONE 'Europe/Warsaw')::date`,[userId])
     const remaining=Math.max(0,DAILY_BC_CAP-Number(earned.rows[0].total))
     const poolForBox=configuredBoxPool?.length?configuredBoxPool:boxPool.map(rewards=>({weight:1,rewards}))
-    const eligibleDrop=dropPool.filter(r=>r.type!=='bc'||r.amount<=remaining)
-    const eligibleBoxes=poolForBox.filter(x=>x.rewards.filter(r=>r.type==='bc').reduce((n,r)=>n+r.amount,0)<=remaining)
+    const itemIds=Array.from(new Set(poolForBox.flatMap(x=>x.rewards.filter(r=>r.type==='item'&&r.itemId).map(r=>r.itemId!))))
+    const ownedRows=itemIds.length?await c.query('SELECT item_id FROM market_purchases WHERE user_id=$1 AND item_id=ANY($2::text[]) UNION SELECT item_id FROM reward_inventory_items WHERE user_id=$1 AND item_id=ANY($2::text[])',[userId,itemIds]):{rows:[] as any[]}
+    const ownedItems=new Set(ownedRows.rows.map((x:any)=>x.item_id))
+    const eligibleDrop=dropPool.filter(r=>(r.type!=='bc'||r.amount<=remaining)&&(r.type!=='item'||!r.itemId||!ownedItems.has(r.itemId)))
+    const eligibleBoxes=poolForBox.filter(x=>x.rewards.every(r=>r.type!=='item'||!r.itemId||!ownedItems.has(r.itemId))&&x.rewards.filter(r=>r.type==='bc').reduce((n,r)=>n+r.amount,0)<=remaining)
     const rewards=kind==='drop'?(eligibleDrop.length?[pickWeighted(eligibleDrop)]:[]):eligibleBoxes.length?pickWeighted(eligibleBoxes).rewards:[]
     if(!rewards.length){await c.query('ROLLBACK');return {error:'daily_cap'} as const}
     for(let i=0;i<rewards.length;i++) await grantReward(c,userId,rewards[i],'reward:'+userId+':'+key+':'+i)
