@@ -52,7 +52,7 @@ export async function rewardsState(userId:string) {
   await ensureRewardsSchema()
   const [day,wallet,claims,balance]=await Promise.all([
     pool.query("SELECT (now() AT TIME ZONE 'Europe/Warsaw')::date::text AS day"),
-    pool.query('SELECT brawl_keys,box_fragments FROM reward_wallets WHERE user_id=$1',[userId]),
+    pool.query('SELECT brawl_keys,brawl_boxes,box_fragments FROM reward_wallets WHERE user_id=$1',[userId]),
     pool.query('SELECT claim_key,source,rewards,created_at FROM reward_claims WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50',[userId]),
     pool.query('SELECT COALESCE(sum(amount),0)::int AS balance FROM bc_ledger WHERE user_id=$1',[userId])
   ])
