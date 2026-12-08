@@ -1,5 +1,6 @@
 import 'server-only'
 import { pool } from '@/lib/db'
+import { creditInTransaction, EconomyError } from '@/lib/server/engine'
 
 let ready: Promise<void> | null = null
 export async function ensureRewardsSchema() {
@@ -40,14 +41,16 @@ const boxPool: Reward[][] = [
 const pick = <T,>(a:T[]) => a[Math.floor(Math.random()*a.length)]
 async function grant(client:any,userId:string,r:Reward,key:string) {
   if(r.type==='bc') {
-    const b=await client.query('SELECT COALESCE(sum(amount),0)::int AS b FROM bc_ledger WHERE user_id=$1',[userId])
-    const after=Number(b.rows[0].b)+r.amount
-    await client.query("INSERT INTO bc_ledger(user_id,amount,reason,source_type,source_id,idempotency_key,balance_after,actor) VALUES($1,$2,$3,'reward_system',$4,$5,$6,'system') ON CONFLICT(idempotency_key) DO NOTHING",[userId,r.amount,r.label,key,key,after])
+    await creditInTransaction(client,{
+      userId,amount:r.amount,reason:'BrawlDaily reward: '+r.label,sourceType:'achievement',
+      sourceId:key,idempotencyKey:key,capDaily:true,
+    })
   } else {
     const col=r.type==='keys'?'brawl_keys':'box_fragments'
     await client.query('INSERT INTO reward_wallets(user_id,'+col+') VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET '+col+'=reward_wallets.'+col+'+$2,updated_at=now()',[userId,r.amount])
   }
 }
+
 export async function rewardsState(userId:string) {
   await ensureRewardsSchema()
   const [day,wallet,claims,balance]=await Promise.all([
