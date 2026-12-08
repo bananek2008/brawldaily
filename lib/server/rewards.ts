@@ -36,9 +36,9 @@ export async function ensureRewardsSchema() {
 export class RewardError extends Error { constructor(public code:string){super(code);this.name='RewardError'} }
 export type Reward = {type:'bc'|'keys'|'fragments'|'box'|'item';amount:number;label:string;emoji:string;itemId?:string;rarity?:string;weight?:number}
 export const dropPool: Reward[] = [
-  {type:'bc',amount:8,label:'BrawlCoins',emoji:'🪙',rarity:'common',weight:30},
-  {type:'bc',amount:12,label:'BrawlCoins',emoji:'🪙',rarity:'rare',weight:25},
-  {type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑',rarity:'epic',weight:20},
+  {type:'bc',amount:8,label:'BrawlCoins',emoji:'🪙',rarity:'common',weight:35},
+  {type:'bc',amount:12,label:'BrawlCoins',emoji:'🪙',rarity:'rare',weight:30},
+  {type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑',rarity:'epic',weight:10},
   {type:'fragments',amount:1,label:'Fragmenty Boxa',emoji:'🧩',rarity:'rare',weight:25}
 ]
 export const boxPool: Reward[][] = [
