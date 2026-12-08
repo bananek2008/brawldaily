@@ -3,13 +3,14 @@ import { pool } from '@/lib/db'
 
 let ready: Promise<void> | null = null
 
-export const SITE_ASSET_KEYS = ['brawlcoins', 'xp', 'logo'] as const
+export const SITE_ASSET_KEYS = ['brawlcoins', 'xp', 'logo', 'hero_stars'] as const
 export type SiteAssetKey = typeof SITE_ASSET_KEYS[number]
 
 export const DEFAULT_SITE_ASSETS: Record<SiteAssetKey, string | null> = {
   brawlcoins: null,
   xp: null,
   logo: null,
+  hero_stars: null,
 }
 
 export async function ensureSiteAssetsSchema() {
@@ -19,7 +20,10 @@ export async function ensureSiteAssetsSchema() {
       data_url text NOT NULL,
       updated_at timestamptz NOT NULL DEFAULT now()
     )
-  `).then(() => undefined)
+  `).then(async () => {
+    await pool.query(`ALTER TABLE site_assets DROP CONSTRAINT IF EXISTS site_assets_asset_key_check`)
+    await pool.query(`ALTER TABLE site_assets ADD CONSTRAINT site_assets_asset_key_check CHECK (asset_key IN ('brawlcoins','xp','logo','hero_stars'))`)
+  })
   return ready
 }
 

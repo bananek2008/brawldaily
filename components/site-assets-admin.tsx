@@ -10,9 +10,10 @@ const items = [
   { key: 'brawlcoins', title: 'BrawlCoins', description: 'Grafika waluty wykorzystywana przy saldzie i nagrodach.' },
   { key: 'xp', title: 'XP', description: 'Grafika punktów doświadczenia wykorzystywana w interfejsie.' },
   { key: 'logo', title: 'Logo BrawlDaily', description: 'Główna identyfikacja marki w nagłówku i na stronie startowej.' },
+  { key: 'hero_stars', title: 'Gwiazdki w tle strony głównej', description: 'Wgraj własną grafikę PNG, JPG lub WebP. Zostanie użyta zamiast domyślnej emoji ✦ w animowanym tle górnej ramki.' },
 ] as const
 
-export function SiteAssetsAdmin({ mode }: { mode: 'currencies' | 'branding' }) {
+export function SiteAssetsAdmin({ mode }: { mode: 'currencies' | 'branding' | 'effects' }) {
   const { data, mutate } = useSWR<any>('/api/site-assets', fetcher)
   const [busy, setBusy] = useState('')
   const [note, setNote] = useState('')
@@ -60,12 +61,12 @@ export function SiteAssetsAdmin({ mode }: { mode: 'currencies' | 'branding' }) {
     setBusy('')
   }
 
-  const shown = items.filter((item) => mode === 'currencies' ? item.key !== 'logo' : item.key === 'logo')
+  const shown = items.filter((item) => mode === 'currencies' ? item.key === 'brawlcoins' || item.key === 'xp' : mode === 'branding' ? item.key === 'logo' : item.key === 'hero_stars')
   return (
     <div className="flex flex-col gap-3">
       <Card>
         <h2 className="font-heading text-lg font-bold">Biblioteka grafik BrawlDaily</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Zarządzanie obejmuje obecnie wszystkie zasoby zarejestrowane w istniejącym systemie: logo marki oraz grafiki BrawlCoins i XP. Pliki są sprawdzane i zapisywane przez chroniony endpoint administratora.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Wybierz grafikę marki, walut lub efektów wizualnych strony głównej. Własny obraz gwiazd zastąpi domyślną emoji w subtelnej animacji ograniczonej do górnej ramki.</p>
       </Card>
       {shown.map((item) => {
         const src = data?.assets?.[item.key] as string | null | undefined
@@ -76,7 +77,7 @@ export function SiteAssetsAdmin({ mode }: { mode: 'currencies' | 'branding' }) {
               <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-border bg-secondary p-2">
                 {preview
                   ? <img src={preview} alt={`Podgląd: ${item.title}`} className="size-full rounded-xl object-contain" />
-                  : item.key === 'logo' ? <span className="font-heading text-xl font-black text-primary">BD ★</span> : <CurrencyMark type={item.key} className="size-12" />}
+                  : item.key === 'logo' ? <span className="font-heading text-xl font-black text-primary">BD ★</span> : item.key === 'hero_stars' ? <span className="text-4xl text-primary">✦</span> : <CurrencyMark type={item.key} className="size-12" />}
               </div>
               <div className="min-w-0 flex-1">
                 <h3 className="font-heading text-lg font-semibold">{item.title}</h3>
