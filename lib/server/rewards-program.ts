@@ -1,7 +1,7 @@
 import 'server-only'
 import { pool } from '@/lib/db'
 import { computeProgress, EconomyError } from '@/lib/server/engine'
-import { grantReward, ensureRewardsSchema, rewardsState, type Reward } from '@/lib/server/rewards'
+import { grantReward, ensureRewardsSchema, rewardsState, dropPool, pick, type Reward } from '@/lib/server/rewards'
 
 const TZ='Europe/Warsaw'
 export type RewardsProgramConfig={
@@ -92,15 +92,16 @@ export async function claimProgramReward(userId:string,action:string,id?:string)
       await client.query('BEGIN');await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',['rewards:'+userId]);await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',['bc:'+userId])
       const prior=await client.query('SELECT 1 FROM reward_claims WHERE user_id=$1 AND claim_key=$2',[userId,'daily-drop:'+day])
       if(prior.rowCount){await client.query('ROLLBACK');return {error:'already_claimed'} as const}
+      const activity=await client.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND claimed_at >= date_trunc('day',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
+      if(Number(activity.rows[0].n)<1){await client.query('ROLLBACK');return {error:'activity_required'} as const}
       const state=await client.query('SELECT streak,last_drop_day FROM reward_program_state WHERE user_id=$1 FOR UPDATE',[userId])
       const previous=state.rows[0]?.last_drop_day?String(state.rows[0].last_drop_day).slice(0,10):null
       const yesterday=(await client.query("SELECT ($1::date-1)::text AS d",[day])).rows[0].d
       const streak=previous===yesterday?Number(state.rows[0].streak)+1:1
-      const rewards:Reward[]=[{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'}]
+      const rewards:Reward[]=[pick(dropPool)]
       const streakReward=config.streakMilestones[String(streak)]
       if(streakReward)rewards.push(streakReward)
-      await grantReward(client,userId,rewards[0],`reward:${userId}:daily-drop:${day}:0`)
-      if(streakReward)await grantReward(client,userId,streakReward,`reward:${userId}:daily-drop:${day}:1`)
+      for(let i=0;i<rewards.length;i++)await grantReward(client,userId,rewards[i],`reward:${userId}:daily-drop:${day}:${i}`)
       await client.query('INSERT INTO reward_claims(user_id,claim_key,source,rewards) VALUES($1,$2,$3,$4)',[userId,'daily-drop:'+day,'drop',JSON.stringify(rewards)])
       await client.query(`INSERT INTO reward_program_state(user_id,streak,last_drop_day) VALUES($1,$2,$3)
         ON CONFLICT(user_id) DO UPDATE SET streak=EXCLUDED.streak,last_drop_day=EXCLUDED.last_drop_day,updated_at=now()`,[userId,streak,day])
