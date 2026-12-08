@@ -32,7 +32,7 @@ export async function ensureRewardsSchema() {
   `).then(() => undefined).catch(e => { ready = null; throw e })
   return ready
 }
-export type Reward = {type:'bc'|'keys'|'fragments'|'box'|'item';amount:number;label:string;emoji:string;itemId?:string;rarity?:string}
+export type Reward = {type:'bc'|'keys'|'fragments'|'box'|'item';amount:number;label:string;emoji:string;itemId?:string;rarity?:string;weight?:number}
 export const dropPool: Reward[] = [
   {type:'bc',amount:8,label:'BrawlCoins',emoji:'🪙'},
   {type:'bc',amount:12,label:'BrawlCoins',emoji:'🪙'},
@@ -45,6 +45,7 @@ export const boxPool: Reward[][] = [
   [{type:'bc',amount:24,label:'BrawlCoins',emoji:'🪙'},{type:'fragments',amount:1,label:'Fragmenty Boxa',emoji:'🧩'}]
 ]
 export const pick = <T,>(a:T[]) => a[Math.floor(Math.random()*a.length)]
+export const pickWeighted = <T extends {weight?:number}>(a:T[]) => {const total=a.reduce((n,x)=>n+(x.weight??1),0);let n=Math.random()*total;for(const x of a){n-=x.weight??1;if(n<0)return x}return a[a.length-1]}
 export async function grantReward(client:any,userId:string,r:Reward,key:string) {
   if(r.type==='bc') {
     await creditInTransaction(client,{
@@ -76,7 +77,7 @@ export async function rewardsState(userId:string) {
   const owned=new Set(claims.rows.map((x:any)=>x.claim_key)), today=day.rows[0].day
   return {day:today,balance:balance.rows[0].balance,wallet:wallet.rows[0]||{brawl_keys:0,brawl_boxes:0,box_fragments:0},canDailyDrop:!owned.has('daily-drop:'+today),canDailyBox:!owned.has('daily-box:'+today),claims:claims.rows,fragmentGoal:10}
 }
-export async function openReward(userId:string,kind:'drop'|'box'|'crafted_box') {
+export async function openReward(userId:string,kind:'drop'|'box'|'crafted_box',configuredBoxPool?:Array<{weight:number;rewards:Reward[]}>) {
   await ensureRewardsSchema()
   const c=await pool.connect()
   try {
@@ -93,7 +94,7 @@ export async function openReward(userId:string,kind:'drop'|'box'|'crafted_box') 
     }
     const old=await c.query('SELECT 1 FROM reward_claims WHERE user_id=$1 AND claim_key=$2',[userId,key])
     if(old.rowCount){await c.query('ROLLBACK');return {error:'already_claimed'} as const}
-    const rewards=kind==='drop'?[pick(dropPool)]:pick(boxPool)
+    const rewards=kind==='drop'?[pick(dropPool)]:configuredBoxPool?.length?pickWeighted(configuredBoxPool).rewards:pick(boxPool)
     for(let i=0;i<rewards.length;i++) await grantReward(c,userId,rewards[i],'reward:'+userId+':'+key+':'+i)
     await c.query('INSERT INTO reward_claims(user_id,claim_key,source,rewards) VALUES($1,$2,$3,$4)',[userId,key,kind,JSON.stringify(rewards)])
     await c.query('COMMIT')
