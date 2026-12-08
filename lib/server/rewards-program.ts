@@ -267,7 +267,7 @@ export async function rewardsProgramState(userId:string){
     luckyDay:lucky,luckyDayAvailable:!!lucky?.reward&&!claimed.has('lucky-day:'+d.day),nextLuckyDay,
     chainReady,chainClaimed:claimed.has('daily-chain:'+d.day),chainMissions,chainReward:config.chain.reward,
     weekendAvailable:config.weekend.enabled&&config.weekend.rewards.length>0&&(d.dow===0||d.dow===6)&&Number(weekClaims.rows[0].n)>=config.weekend.minimumWeeklyClaims&&!claimed.has('weekend:'+week),
-    weekendClaimed:claimed.has('weekend:'+week),weeklyClaims:Number(weekClaims.rows[0].n),weekendRequired:config.weekend.minimumWeeklyClaims,weekendRewards:config.weekend.rewards,dailyBcRemaining,
+    weekendClaimed:claimed.has('weekend:'+week),weeklyClaims:Number(weekClaims.rows[0].n),weekendRequired:config.weekend.minimumWeeklyClaims,weekendRewards:config.weekend.rewards,dailyBcRemaining,dailyBcCap:DAILY_BC_CAP,
     coinEarned:Number(earned.rows[0].n),
     streakMilestones,nextStreakMilestone,
     milestones:config.milestones.map(m=>({...m,unlocked:Number(earned.rows[0].n)>=m.threshold,claimed:claimed.has('milestone:'+m.id)})),
