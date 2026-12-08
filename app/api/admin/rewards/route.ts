@@ -20,6 +20,8 @@ export async function POST(req:Request){
  await ensureMarketSchema()
  const itemIds:string[]=[]
  const add=(r:any)=>{if(r?.type==='item'&&r.itemId)itemIds.push(r.itemId)}
+ for(const r of input.config.dropPool)add(r)
+ for(const x of input.config.boxPool)for(const r of x.rewards)add(r)
  add(input.config.firstLogin.reward)
  for(const r of input.config.calendar)add(r)
  for(const x of Object.values(input.config.luckyDays) as any[])add(x.reward)
