@@ -124,7 +124,10 @@ export async function claimProgramReward(userId:string,action:string,id?:string)
       if(Number(activity.rows[0].n)<1){await client.query('ROLLBACK');return {error:'activity_required'} as const}
       const earnedToday=await client.query(`SELECT COALESCE(sum(amount),0)::int AS total FROM bc_ledger WHERE user_id=$1 AND amount>0 AND source_type IN ('mission','achievement','reward') AND (created_at AT TIME ZONE 'Europe/Warsaw')::date=(now() AT TIME ZONE 'Europe/Warsaw')::date`,[userId])
       const remaining=Math.max(0,DAILY_BC_CAP-Number(earnedToday.rows[0].total))
-      const eligibleDrop=config.dropPool.filter(r=>r.type!=='bc'||r.amount<=remaining)
+      const dropItemIds=Array.from(new Set(config.dropPool.filter(r=>r.type==='item'&&r.itemId).map(r=>r.itemId!)))
+      const ownedDropRows=dropItemIds.length?await client.query('SELECT item_id FROM market_purchases WHERE user_id=$1 AND item_id=ANY($2::text[]) UNION SELECT item_id FROM reward_inventory_items WHERE user_id=$1 AND item_id=ANY($2::text[])',[userId,dropItemIds]):{rows:[] as any[]}
+      const ownedDropItems=new Set(ownedDropRows.rows.map((x:any)=>x.item_id))
+      const eligibleDrop=config.dropPool.filter(r=>(r.type!=='bc'||r.amount<=remaining)&&(r.type!=='item'||!r.itemId||!ownedDropItems.has(r.itemId)))
       if(!eligibleDrop.length){await client.query('ROLLBACK');return {error:'daily_cap'} as const}
       const state=await client.query('SELECT streak,last_drop_day FROM reward_program_state WHERE user_id=$1 FOR UPDATE',[userId])
       const previous=state.rows[0]?.last_drop_day?String(state.rows[0].last_drop_day).slice(0,10):null
