@@ -17,7 +17,7 @@ export const POST=withUser(async(user,req)=>{
     result=await claimProgramReward(user.id,input.action!,input.id)
   }else return json({error:'invalid_action'},400)
   if(result?.error){
-    const status=result.error==='not_found'?404:result.error==='not_ready'||result.error==='activity_required'||result.error==='not_enough_fragments'||result.error==='not_enough_keys'?409:result.error==='daily_cap'?429:result.error==='not_configured'||result.error==='not_available'||result.error==='calendar_unavailable'?409:result.error==='already_claimed'?409:400
+    const status=result.error==='not_found'?404:result.error==='not_ready'||result.error==='activity_required'||result.error==='not_enough_fragments'||result.error==='not_enough_keys'?409:result.error==='daily_cap'?429:result.error==='not_configured'||result.error==='not_available'||result.error==='calendar_unavailable'?409:result.error==='already_claimed'||result.error==='already_owned_item'||result.error==='reward_item_unavailable'?409:400
     return json(result,status)
   }
   return json(result)
