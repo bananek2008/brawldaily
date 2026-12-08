@@ -67,8 +67,8 @@ function validReward(v:any):v is Reward{
   if(!v||typeof v!=='object'||!['bc','keys','fragments','box','item'].includes(v.type))return false
   if(!Number.isSafeInteger(v.amount)||v.amount<1||v.amount>10000||typeof v.label!=='string'||!v.label.trim()||v.label.length>80||typeof v.emoji!=='string'||v.emoji.length>16)return false
   if(v.weight!==undefined&&(!Number.isInteger(v.weight)||v.weight<1||v.weight>100000))return false
-  if(v.rarity!==undefined&&!['common','rare','super_rare','epic','mythic','legendary'].includes(v.rarity))return false
-  if(v.type==='item'&&(typeof v.itemId!=='string'||!v.itemId.trim()||v.itemId.length>100))return false
+  if(v.rarity!==undefined&&!['common','rare','super_rare','epic','mythic','legendary','limited'].includes(v.rarity))return false
+  if(v.type==='item'&&(v.amount!==1||typeof v.itemId!=='string'||!v.itemId.trim()||v.itemId.length>100))return false
   return true
 }
 export function validateRewardsProgramConfig(v:any):v is RewardsProgramConfig{
@@ -79,7 +79,7 @@ export function validateRewardsProgramConfig(v:any):v is RewardsProgramConfig{
   if(!v.firstLogin||typeof v.firstLogin.enabled!=='boolean'||(v.firstLogin.reward!==null&&!validReward(v.firstLogin.reward))||(v.firstLogin.enabled&&!v.firstLogin.reward))return false
   if(!Array.isArray(v.calendar)||(v.calendar.length!==0&&v.calendar.length!==30)||!v.calendar.every(validReward))return false
   if(!v.luckyDays||typeof v.luckyDays!=='object'||Array.isArray(v.luckyDays))return false
-  for(const [day,item] of Object.entries(v.luckyDays)){if(!['0','1','2','3','4','5','6'].includes(day)||!item||typeof item!=='object'||typeof (item as any).title!=='string'||(item as any).title.length>80||((item as any).reward!==null&&!validReward((item as any).reward)))return false}
+  for(const [day,item] of Object.entries(v.luckyDays)){if(!['0','1','2','3','4','5','6'].includes(day)||!item||typeof item!=='object'||typeof (item as any).title!=='string'||(item as any).title.length>80||typeof (item as any).description!=='string'||(item as any).description.length>200||((item as any).reward!==null&&!validReward((item as any).reward)))return false}
   if(!v.streakMilestones||typeof v.streakMilestones!=='object'||Array.isArray(v.streakMilestones))return false
   for(const [n,r] of Object.entries(v.streakMilestones)){if(!/^([1-9]|[1-2][0-9]|30)$/.test(n)||!validReward(r))return false}
   if(!v.chain||!Array.isArray(v.chain.missionIds)||v.chain.missionIds.length>10||new Set(v.chain.missionIds).size!==v.chain.missionIds.length||!v.chain.missionIds.every((x:any)=>typeof x==='string'&&MISSIONS.some(m=>m.id===x&&m.category==='daily'))||(v.chain.reward!==null&&!validReward(v.chain.reward)))return false
