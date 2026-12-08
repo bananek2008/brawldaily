@@ -607,3 +607,26 @@ body *::before, body *::after {
   -webkit-text-stroke: 1px #030712 !important;
   paint-order: stroke fill;
 }
+
+
+/* GLOBAL GLYPH OUTLINE: inherited by every text node across every route/component. */
+body, body *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon) {
+  -webkit-text-stroke: 1.35px #030712 !important;
+  paint-order: stroke fill;
+  text-shadow: 0 0 .45px #030712;
+}
+/* Non-white supporting copy and semantic accent/status colors remain unoutlined. */
+body [class*="text-muted"],
+body [class*="text-slate-"], body [class*="text-gray-"],
+body [class*="text-zinc-"], body [class*="text-neutral-"],
+body [class*="text-stone-"], body [class*="text-blue-"],
+body [class*="text-sky-"], body [class*="text-cyan-"],
+body [class*="text-green-"], body [class*="text-emerald-"],
+body [class*="text-red-"], body [class*="text-orange-"],
+body [class*="text-yellow-"], body [class*="text-amber-"],
+body [class*="text-purple-"], body [class*="text-violet-"],
+body [class*="text-pink-"], body [class*="text-rose-"] {
+  -webkit-text-stroke: 0 !important;
+  text-shadow: none !important;
+}
+/* Keep Baloo 2 global; the outline applies per glyph, never as a text-container border. */
