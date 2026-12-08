@@ -211,8 +211,10 @@ export async function rewardsProgramState(userId:string){
   const chainReady=!!config.chain.reward&&config.chain.missionIds.length>0&&config.chain.missionIds.every(mid=>['ready','claimed'].includes(progress.items[mid]?.state))
   const elapsedDays=s.calendar_started_on?Number((await pool.query('SELECT ($1::date-$2::date)::int AS n',[d.day,s.calendar_started_on])).rows[0].n):0
   const calendarIndex=config.calendar.length?((elapsedDays%config.calendar.length)+config.calendar.length)%config.calendar.length:0
-  const claimed=new Set(base.claims.map((x:any)=>x.claim_key))
   const week=(await pool.query("SELECT to_char(date_trunc('week',now() AT TIME ZONE 'Europe/Warsaw'),'IYYY-IW') AS w")).rows[0].w
+  const trackedKeys=[`daily-drop:${d.day}`,`calendar:${d.day}`,`first-login:${d.day}`,`lucky-day:${d.day}`,`daily-chain:${d.day}`,`weekend:${week}`,...config.milestones.map(m=>`milestone:${m.id}`),...config.vault.map(v=>`vault:${v.id}`)]
+  const claimRows=await pool.query('SELECT claim_key FROM reward_claims WHERE user_id=$1 AND claim_key=ANY($2::text[])',[userId,trackedKeys])
+  const claimed=new Set(claimRows.rows.map((x:any)=>x.claim_key))
   const lucky=config.luckyDays[String(d.dow)]??null
   return {...base,fragmentGoal:config.fragmentGoal,streak:s.streak,dropClaimed:claimed.has('daily-drop:'+d.day),canDailyDrop:!claimed.has('daily-drop:'+d.day)&&Number(dailyClaims.rows[0].n)>0,canDailyBox:Number(base.wallet.brawl_boxes)>0,
     calendarIndex,calendarReward:config.calendar[calendarIndex]??null,calendarClaimed:claimed.has('calendar:'+d.day),
