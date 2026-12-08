@@ -588,9 +588,9 @@ html, body, body *:not(svg):not(path):not(circle):not(rect):not(line):not(polyli
   [style*="color: #FFF"], [style*="color:#FFF"],
   .bd-white-stroke
 ) {
-  -webkit-text-stroke: 1px #030712 !important;
+  -webkit-text-stroke: 1.7px #030712 !important;
   paint-order: stroke fill;
-  text-shadow: 0 0 .35px #030712;
+  text-shadow: 0 0 .7px #030712;
 }
 /* Muted copy stays soft and clean; the outline is reserved for white/cream lettering. */
 [class*="text-muted"] {
@@ -604,16 +604,16 @@ body *::before, body *::after {
 }
 .bd-white-stroke {
   color: #fff !important;
-  -webkit-text-stroke: 1px #030712 !important;
+  -webkit-text-stroke: 1.7px #030712 !important;
   paint-order: stroke fill;
 }
 
 
 /* GLOBAL GLYPH OUTLINE: inherited by every text node across every route/component. */
 body, body *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon) {
-  -webkit-text-stroke: 1.35px #030712 !important;
+  -webkit-text-stroke: 1.7px #030712 !important;
   paint-order: stroke fill;
-  text-shadow: 0 0 .45px #030712;
+  text-shadow: 0 0 .7px #030712;
 }
 /* Non-white supporting copy and semantic accent/status colors remain unoutlined. */
 body [class*="text-muted"],
