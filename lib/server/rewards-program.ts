@@ -1,11 +1,13 @@
 import 'server-only'
 import { pool } from '@/lib/db'
 import { computeProgress, EconomyError } from '@/lib/server/engine'
-import { grantReward, ensureRewardsSchema, rewardsState, dropPool, boxPool, pick, type Reward } from '@/lib/server/rewards'
+import { grantReward, ensureRewardsSchema, rewardsState, dropPool, boxPool, pick, pickWeighted, type Reward } from '@/lib/server/rewards'
 
 const TZ='Europe/Warsaw'
 export type RewardsProgramConfig={
   fragmentGoal:number
+  dropPool:Reward[]
+  boxPool:Array<{weight:number;rewards:Reward[]}>
   firstLogin:{enabled:boolean;reward:Reward|null}
   calendar:Reward[]
   luckyDays:Record<string,{title:string;description:string;reward:Reward|null}>
@@ -16,7 +18,7 @@ export type RewardsProgramConfig={
   vault:Array<{id:string;name:string;description:string;emoji:string;costKeys:number;reward:Reward;active:boolean}>
 }
 const DEFAULT_CONFIG:RewardsProgramConfig={
-  fragmentGoal:10,firstLogin:{enabled:false,reward:null},calendar:[],
+  fragmentGoal:10,dropPool,boxPool:boxPool.map(rewards=>({weight:1,rewards})),firstLogin:{enabled:false,reward:null},calendar:[],
   luckyDays:{},streakMilestones:{},chain:{missionIds:[],reward:null},
   weekend:{enabled:false,minimumWeeklyClaims:3,reward:null},milestones:[],vault:[]
 }
@@ -49,6 +51,8 @@ function validReward(v:any):v is Reward{
 export function validateRewardsProgramConfig(v:any):v is RewardsProgramConfig{
   if(!v||typeof v!=='object'||Array.isArray(v))return false
   if(!Number.isInteger(v.fragmentGoal)||v.fragmentGoal<1||v.fragmentGoal>100)return false
+  if(!Array.isArray(v.dropPool)||v.dropPool.length<1||v.dropPool.length>100||!v.dropPool.every(validReward))return false
+  if(!Array.isArray(v.boxPool)||v.boxPool.length<1||v.boxPool.length>50||!v.boxPool.every((x:any)=>x&&Number.isInteger(x.weight)&&x.weight>0&&x.weight<=100000&&Array.isArray(x.rewards)&&x.rewards.length>0&&x.rewards.length<=10&&x.rewards.every(validReward)))return false
   if(!v.firstLogin||typeof v.firstLogin.enabled!=='boolean'||(v.firstLogin.reward!==null&&!validReward(v.firstLogin.reward)))return false
   if(!Array.isArray(v.calendar)||v.calendar.length>30||!v.calendar.every(validReward))return false
   if(!v.luckyDays||typeof v.luckyDays!=='object'||Array.isArray(v.luckyDays))return false
@@ -98,7 +102,7 @@ export async function claimProgramReward(userId:string,action:string,id?:string)
       const previous=state.rows[0]?.last_drop_day?String(state.rows[0].last_drop_day).slice(0,10):null
       const yesterday=(await client.query("SELECT ($1::date-1)::text AS d",[day])).rows[0].d
       const streak=previous===yesterday?Number(state.rows[0].streak)+1:1
-      const rewards:Reward[]=[pick(dropPool)]
+      const rewards:Reward[]=[pickWeighted(config.dropPool)]
       const streakReward=config.streakMilestones[String(streak)]
       if(streakReward)rewards.push(streakReward)
       for(let i=0;i<rewards.length;i++)await grantReward(client,userId,rewards[i],`reward:${userId}:daily-drop:${day}:${i}`)
@@ -194,5 +198,5 @@ export async function rewardsProgramState(userId:string){
     weekendClaimed:claimed.has('weekend:'+week),weeklyClaims:weekClaims.rows[0].n,coinEarned:Number(earned.rows[0].n),
     milestones:config.milestones.map(m=>({...m,unlocked:Number(earned.rows[0].n)>=m.threshold,claimed:claimed.has('milestone:'+m.id)})),
     vault:config.vault.filter(v=>v.active).map(v=>({...v,owned:claimed.has('vault:'+v.id)})),
-    dropOdds:dropPool.map(r=>({...r,percent:100/dropPool.length})),boxOdds:boxPool.map((r,i)=>({id:i,percent:100/boxPool.length,rewards:r}))}
+    dropOdds:config.dropPool.map(r=>({...r,percent:100*(r.weight??1)/config.dropPool.reduce((n,x)=>n+(x.weight??1),0)})),boxOdds:config.boxPool.map((x,i)=>({id:i,percent:100*x.weight/config.boxPool.reduce((n,y)=>n+y.weight,0),rewards:x.rewards}))}
 }
