@@ -3,13 +3,14 @@ import {pool} from '@/lib/db'
 import {body,json} from '@/lib/server/api'
 import {getUser,isTesterUser,audit} from '@/lib/server/session'
 import {credit} from '@/lib/server/engine'
+import {ensureMarketSchema} from '@/lib/server/market'
 import {ensureRewardsSchema,grantReward,type Reward} from '@/lib/server/rewards'
 import {getRewardsProgramConfig,ensureRewardsProgramSchema} from '@/lib/server/rewards-program'
 
 async function tester(){const user=await getUser();if(!user)return null;const role=await isTesterUser(user.id);return role.tester?user:null}
 function pickWeighted<T extends {weight?:number}>(items:T[]):T|null{if(!items.length)return null;const total=items.reduce((n,x)=>n+(x.weight??1),0);let r=randomInt(Math.max(1,total));for(const x of items){r-=x.weight??1;if(r<0)return x}return items[items.length-1]}
 const validTypes=['bc','keys','fragments','box'] as const
-export async function GET(){const user=await tester();if(!user)return json({error:'forbidden'},403);await ensureRewardsSchema();const [balance,wallet,claims,items]=await Promise.all([
+export async function GET(){const user=await tester();if(!user)return json({error:'forbidden'},403);await ensureRewardsSchema();await ensureMarketSchema();const [balance,wallet,claims,items]=await Promise.all([
  pool.query('SELECT COALESCE(sum(amount),0)::int AS balance FROM bc_ledger WHERE user_id=$1',[user.id]),
  pool.query('SELECT brawl_keys,brawl_boxes,box_fragments FROM reward_wallets WHERE user_id=$1',[user.id]),
  pool.query('SELECT count(*)::int AS claims FROM reward_claims WHERE user_id=$1',[user.id]),
