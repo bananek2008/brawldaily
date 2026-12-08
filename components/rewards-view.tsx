@@ -2,6 +2,7 @@
 import {useState} from 'react'
 import useSWR from 'swr'
 import {fetcher} from './use-api'
+import {AuthGate} from './auth-gate'
 
 type Reward={type:string;amount:number;label:string;emoji:string;rarity?:string;itemId?:string}
 type Data={
@@ -16,7 +17,7 @@ streak:number;fragmentGoal:number;claims:Array<{source:string;rewards:Reward[];c
 }
 const rewardText=(r:Reward)=>`${r.emoji} ${r.label} ×${r.amount}`
 function RewardPill({reward,art}:{reward:Reward;art:Map<string,{emoji:string;image_data_url:string|null}>}){const id=reward.itemId??({keys:'brawl-keys',fragments:'brawl-box-fragment',box:'brawl-daily-box'} as Record<string,string>)[reward.type];const asset=id?art.get(id):undefined;return <span className="inline-flex flex-col gap-0.5 rounded-xl bg-secondary px-3 py-2 text-sm font-bold"><span className="flex items-center gap-1">{asset?.image_data_url?<span className="relative inline-flex size-6 items-center justify-center"><span>{asset.emoji||reward.emoji}</span><img src={asset.image_data_url} alt="" className="absolute inset-0 size-full object-contain" onError={e=>e.currentTarget.remove()}/></span>:asset?.emoji??reward.emoji} {reward.label} ×{reward.amount}</span>{reward.rarity&&<span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{({common:'Pospolita',rare:'Rzadka',super_rare:'Super rzadka',epic:'Epicka',mythic:'Mityczna',legendary:'Legendarna'} as Record<string,string>)[reward.rarity]??reward.rarity}</span>}</span>}
-export function RewardsView(){
+function RewardsInner(){
  const {data,mutate,isLoading,error:loadError}=useSWR<Data>('/api/rewards',fetcher)
  const {data:artData}=useSWR<{items:Array<{item_id:string;emoji:string;image_data_url:string|null}>}>('/api/reward-assets',fetcher)
  const art=new Map((artData?.items??[]).map(x=>[x.item_id,x]))
@@ -62,3 +63,5 @@ export function RewardsView(){
   <section className="bd-card rounded-3xl border p-5"><h2 className="text-lg font-black">Historia nagród</h2>{data.claims.length===0?<p className="mt-3 text-sm text-muted-foreground">Nie masz jeszcze odebranych nagród.</p>:<ul className="mt-3 space-y-3">{data.claims.map((c,i)=><li key={i} className="flex items-start justify-between gap-3 border-b border-border pb-3 last:border-0"><div><p className="font-bold">{({drop:'BrawlDaily Drop',box:'BrawlDaily Box',crafted_box:'BrawlDaily Box',fragment_exchange:'Wymiana fragmentów',first_login:'First Login Reward',calendar:'Daily Gift Calendar',lucky_day:'Lucky Day',daily_chain:'Daily Drop Chain',weekend_chest:'Weekend Chest',coin_milestone:'Coin Milestone Chest',vault:'BrawlCoin Vault'} as Record<string,string>)[c.source]??c.source}</p><p className="text-sm text-muted-foreground">{(c.rewards||[]).map(rewardText).join(' · ')}</p></div><time className="shrink-0 text-xs text-muted-foreground">{new Date(c.created_at).toLocaleDateString('pl-PL')}</time></li>)}</ul>}</section>
  </div>
 }
+
+export function RewardsView(){return <AuthGate reason="System nagród jest dostępny po zalogowaniu.">{()=> <RewardsInner/>}</AuthGate>}
