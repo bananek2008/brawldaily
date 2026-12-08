@@ -216,8 +216,11 @@ export async function rewardsProgramState(userId:string){
   ])
   const d=day.rows[0],st=state.rows[0]??{streak:0,last_drop_day:null,calendar_started_on:null}
   const dailyBcRemaining=Math.max(0,DAILY_BC_CAP-Number(dailyEarned.rows[0].total))
-  const eligibleDropPool=config.dropPool.filter(r=>r.type!=='bc'||r.amount<=dailyBcRemaining)
-  const eligibleBoxPool=config.boxPool.filter(x=>x.rewards.filter(r=>r.type==='bc').reduce((n,r)=>n+r.amount,0)<=dailyBcRemaining)
+  const rewardPoolItemIds=Array.from(new Set([...config.dropPool,...config.boxPool.flatMap(x=>x.rewards)].filter(r=>r.type==='item'&&r.itemId).map(r=>r.itemId!)))
+  const ownedPoolRows=rewardPoolItemIds.length?await pool.query('SELECT item_id FROM market_purchases WHERE user_id=$1 AND item_id=ANY($2::text[]) UNION SELECT item_id FROM reward_inventory_items WHERE user_id=$1 AND item_id=ANY($2::text[])',[userId,rewardPoolItemIds]):{rows:[] as any[]}
+  const ownedPoolItems=new Set(ownedPoolRows.rows.map((x:any)=>x.item_id))
+  const eligibleDropPool=config.dropPool.filter(r=>(r.type!=='bc'||r.amount<=dailyBcRemaining)&&(r.type!=='item'||!r.itemId||!ownedPoolItems.has(r.itemId)))
+  const eligibleBoxPool=config.boxPool.filter(x=>x.rewards.every(r=>r.type!=='item'||!r.itemId||!ownedPoolItems.has(r.itemId))&&x.rewards.filter(r=>r.type==='bc').reduce((n,r)=>n+r.amount,0)<=dailyBcRemaining)
   const [weekClaims,dailyClaims]=await Promise.all([
     pool.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND mission_id LIKE 'w-%' AND claimed_at >= date_trunc('week',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId]),
     pool.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND mission_id LIKE 'd-%' AND claimed_at >= date_trunc('day',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
@@ -263,7 +266,7 @@ export async function rewardsProgramState(userId:string){
   return {
     ...base,fragmentGoal:config.fragmentGoal,streak:Number(st.streak),
     dropClaimed:claimed.has('daily-drop:'+d.day),
-    canDailyDrop:!claimed.has('daily-drop:'+d.day)&&Number(dailyClaims.rows[0].n)>0,
+    canDailyDrop:!claimed.has('daily-drop:'+d.day)&&Number(dailyClaims.rows[0].n)>0&&eligibleDropPool.length>0,
     canDailyBox:Number(base.wallet.brawl_boxes)>0&&eligibleBoxPool.length>0,
     calendarIndex,calendarReward:config.calendar[calendarIndex]??null,calendarClaimed:claimed.has('calendar:'+d.day),calendarDays,
     firstLoginAvailable:config.firstLogin.enabled&&!!config.firstLogin.reward&&!claimed.has('first-login:'+d.day),firstLoginReward:config.firstLogin.reward,
