@@ -22,22 +22,22 @@ const DEFAULT_CONFIG:RewardsProgramConfig={
   dropPool:dropPool.map(r=>({...r})),
   boxPool:boxPool.map(rewards=>({weight:1,rewards})),
   firstLogin:{enabled:true,reward:{type:'bc',amount:1,label:'BrawlCoins',emoji:'🪙'}},
-  calendar:Array.from({length:30},(_,i)=>i===6||i===20?{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'}:i===13||i===27?{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'}:i===29?{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}:{type:'bc',amount:1,label:'BrawlCoins',emoji:'🪙'}),
+  calendar:Array.from({length:30},(_,i)=>i===6||i===20?{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'}:i===13||i===27?{type:'keys',amount:1,label:'BrawlDaily Keys',emoji:'🔑'}:i===29?{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}:{type:'bc',amount:1,label:'BrawlCoins',emoji:'🪙'}),
   luckyDays:{'5':{title:'Piątkowy Lucky Day',description:'Dodatkowy fragment BrawlDaily Box za aktywność.',reward:{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'}}},
   streakMilestones:{
     '1':{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'},
     '3':{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'},
     '5':{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'},
-    '7':{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'},
+    '7':{type:'keys',amount:1,label:'BrawlDaily Keys',emoji:'🔑'},
     '14':{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'},
-    '21':{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'},
+    '21':{type:'keys',amount:1,label:'BrawlDaily Keys',emoji:'🔑'},
     '30':{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}
   },
   chain:{missionIds:['d-01','d-02','d-03'],reward:{type:'bc',amount:3,label:'BrawlCoins',emoji:'🪙'}},
   weekend:{enabled:true,minimumWeeklyClaims:3,rewards:[{type:'bc',amount:3,label:'BrawlCoins',emoji:'🪙'},{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'}]},
   milestones:[
     {id:'earned-1000',threshold:1000,reward:{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'}},
-    {id:'earned-5000',threshold:5000,reward:{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'}},
+    {id:'earned-5000',threshold:5000,reward:{type:'keys',amount:1,label:'BrawlDaily Keys',emoji:'🔑'}},
     {id:'earned-25000',threshold:25000,reward:{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}}
   ],
   vault:[
