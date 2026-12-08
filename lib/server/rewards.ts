@@ -1,4 +1,5 @@
 import 'server-only'
+import { randomInt, randomUUID } from 'node:crypto'
 import { pool } from '@/lib/db'
 import { creditInTransaction, EconomyError } from '@/lib/server/engine'
 import { ensureMarketSchema } from '@/lib/server/market'
@@ -44,8 +45,8 @@ export const boxPool: Reward[][] = [
   [{type:'bc',amount:12,label:'BrawlCoins',emoji:'🪙'},{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'}],
   [{type:'bc',amount:24,label:'BrawlCoins',emoji:'🪙'},{type:'fragments',amount:1,label:'Fragmenty Boxa',emoji:'🧩'}]
 ]
-export const pick = <T,>(a:T[]) => a[Math.floor(Math.random()*a.length)]
-export const pickWeighted = <T extends {weight?:number}>(a:T[]) => {const total=a.reduce((n,x)=>n+(x.weight??1),0);let n=Math.random()*total;for(const x of a){n-=x.weight??1;if(n<0)return x}return a[a.length-1]}
+export const pick = <T,>(a:T[]) => a[randomInt(a.length)]
+export const pickWeighted = <T extends {weight?:number}>(a:T[]) => {const total=a.reduce((n,x)=>n+(x.weight??1),0);let n=randomInt(total);for(const x of a){n-=x.weight??1;if(n<0)return x}return a[a.length-1]}
 export async function grantReward(client:any,userId:string,r:Reward,key:string) {
   if(r.type==='bc') {
     await creditInTransaction(client,{
@@ -90,7 +91,7 @@ export async function openReward(userId:string,kind:'drop'|'box'|'crafted_box',c
       const owned=await c.query('SELECT brawl_boxes FROM reward_wallets WHERE user_id=$1 FOR UPDATE',[userId])
       if(!owned.rows[0]||owned.rows[0].brawl_boxes<1){await c.query('ROLLBACK');return {error:'no_box'} as const}
       await c.query('UPDATE reward_wallets SET brawl_boxes=brawl_boxes-1,updated_at=now() WHERE user_id=$1',[userId])
-      key='crafted-box:'+Date.now()+':'+Math.random().toString(36).slice(2)
+      key='crafted-box:'+randomUUID()
     }
     const old=await c.query('SELECT 1 FROM reward_claims WHERE user_id=$1 AND claim_key=$2',[userId,key])
     if(old.rowCount){await c.query('ROLLBACK');return {error:'already_claimed'} as const}
@@ -110,7 +111,7 @@ export async function exchangeFragments(userId:string,goal=10) {
     const w=await c.query('SELECT box_fragments FROM reward_wallets WHERE user_id=$1 FOR UPDATE',[userId])
     if(!w.rows[0]||w.rows[0].box_fragments<goal){await c.query('ROLLBACK');return {error:'not_enough_fragments'} as const}
     await c.query('UPDATE reward_wallets SET box_fragments=box_fragments-$2,brawl_boxes=brawl_boxes+1,updated_at=now() WHERE user_id=$1',[userId,goal])
-    const key='fragment-exchange:'+Date.now()+':'+Math.random().toString(36).slice(2)
+    const key='fragment-exchange:'+randomUUID()
     await c.query('INSERT INTO reward_claims(user_id,claim_key,source,rewards) VALUES($1,$2,$3,$4)',[userId,key,'fragment_exchange',JSON.stringify([{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}])])
     await c.query('COMMIT')
     return {ok:true as const}
