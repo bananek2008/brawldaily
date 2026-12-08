@@ -1,6 +1,7 @@
 import { pool } from '@/lib/db'
 import { body, json, withUser } from '@/lib/server/api'
 import { ensureMarketSchema, getEquippedBonus, getActiveBonusEvents } from '@/lib/server/market'
+import { ensureRewardsSchema } from '@/lib/server/rewards'
 
 type LoadoutInput = Record<string, unknown>
 const validIds=(v:unknown,max=5):v is string[]=>Array.isArray(v)&&v.length<=max&&v.every(x=>typeof x==='string'&&x.length<=100)&&new Set(v).size===v.length
@@ -14,6 +15,7 @@ const SLOTS = {
 
 export const GET=withUser(async user=>{
   await ensureMarketSchema()
+  await ensureRewardsSchema()
   await pool.query("INSERT INTO activity(user_id,kind,day) VALUES($1,'inventory_visit',(now() AT TIME ZONE 'Europe/Warsaw')::date) ON CONFLICT DO NOTHING",[user.id])
   const [items,loadout,daily,weekly,monthly,event,activeEvents]=await Promise.all([
     pool.query(`SELECT i.id,i.name,i.description,i.category,i.rarity,COALESCE(a.image_data_url,i.image_url) AS image_url,COALESCE(a.emoji,i.emoji) AS emoji,i.bonus_config,p.purchased_at,p.grant_type
@@ -36,6 +38,7 @@ export const GET=withUser(async user=>{
 
 export const PATCH=withUser(async(user,req)=>{
   await ensureMarketSchema()
+  await ensureRewardsSchema()
   const input=await body<LoadoutInput>(req)
   const current=await pool.query('SELECT * FROM market_loadouts WHERE user_id=$1',[user.id])
   const old=current.rows[0]??{}
