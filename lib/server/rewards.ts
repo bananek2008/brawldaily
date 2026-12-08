@@ -1,6 +1,7 @@
 import 'server-only'
 import { pool } from '@/lib/db'
 import { creditInTransaction, EconomyError } from '@/lib/server/engine'
+import { ensureMarketSchema } from '@/lib/server/market'
 
 let ready: Promise<void> | null = null
 export async function ensureRewardsSchema() {
@@ -19,6 +20,11 @@ export async function ensureRewardsSchema() {
       created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(user_id, claim_key)
     );
     CREATE INDEX IF NOT EXISTS reward_claims_user_created ON reward_claims(user_id, created_at DESC);
+    CREATE TABLE IF NOT EXISTS reward_inventory_items (
+      user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+      item_id text NOT NULL, grant_source text NOT NULL DEFAULT 'reward', granted_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY(user_id,item_id)
+    );
     CREATE TABLE IF NOT EXISTS reward_item_art (
       item_id text PRIMARY KEY, emoji text NOT NULL DEFAULT '🎁', image_data_url text,
       updated_at timestamptz NOT NULL DEFAULT now()
@@ -47,9 +53,12 @@ export async function grantReward(client:any,userId:string,r:Reward,key:string) 
     })
   } else if(r.type==='item') {
     if(!r.itemId) throw new Error('invalid_reward_item')
+    await ensureMarketSchema()
     const item=await client.query('SELECT id FROM market_items WHERE id=$1 AND active=true',[r.itemId])
     if(!item.rowCount) throw new Error('reward_item_unavailable')
-    await client.query("INSERT INTO market_purchases(user_id,item_id,price_paid,grant_type) VALUES($1,$2,1,'reward') ON CONFLICT(user_id,item_id) DO NOTHING",[userId,r.itemId])
+    const owned=await client.query('SELECT 1 FROM market_purchases WHERE user_id=$1 AND item_id=$2 UNION ALL SELECT 1 FROM reward_inventory_items WHERE user_id=$1 AND item_id=$2',[userId,r.itemId])
+    if(owned.rowCount) throw new Error('already_owned_item')
+    await client.query('INSERT INTO reward_inventory_items(user_id,item_id,grant_source) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[userId,r.itemId,key])
   } else {
     const col=r.type==='keys'?'brawl_keys':r.type==='box'?'brawl_boxes':'box_fragments'
     await client.query('INSERT INTO reward_wallets(user_id,'+col+') VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET '+col+'=reward_wallets.'+col+'+$2,updated_at=now()',[userId,r.amount])
