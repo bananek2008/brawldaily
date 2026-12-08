@@ -27,6 +27,7 @@ const DEFAULT_CONFIG:RewardsProgramConfig={
   streakMilestones:{
     '1':{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'},
     '3':{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'},
+    '5':{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'},
     '7':{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'},
     '14':{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'},
     '21':{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'},
