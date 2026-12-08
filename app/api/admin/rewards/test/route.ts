@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto'
+import { pool } from '@/lib/db'
 import { body, json } from '@/lib/server/api'
 import { getUser, isAdminEmail, audit } from '@/lib/server/session'
 import { getRewardsProgramConfig } from '@/lib/server/rewards-program'
@@ -20,6 +21,11 @@ export async function POST(req:Request){
  if(input.kind==='drop'){
   const picked=weighted(config.dropPool)
   if(picked)rewards=[picked]
+  const state=await pool.query("SELECT streak,last_drop_day,(now() AT TIME ZONE 'Europe/Warsaw')::date::text AS today,((now() AT TIME ZONE 'Europe/Warsaw')::date-1)::text AS yesterday FROM reward_program_state WHERE user_id=$1",[user.id])
+  const current=state.rows[0]
+  const nextStreak=current?.last_drop_day&&String(current.last_drop_day).slice(0,10)===current.yesterday?Number(current.streak)+1:1
+  const streakReward=config.streakMilestones[String(nextStreak)]??(nextStreak%30===0?config.streakMilestones['30']:undefined)
+  if(streakReward)rewards.push(streakReward)
  }else if(input.kind==='box'){
   const picked=weighted(config.boxPool)
   if(picked)rewards=picked.rewards
