@@ -5,7 +5,7 @@ import {fetcher} from './use-api'
 
 type Reward={type:string;amount:number;label:string;emoji:string;rarity?:string;itemId?:string}
 type Data={
- day:string;balance:number;wallet:{brawl_keys:number;brawl_boxes:number;box_fragments:number};canDailyDrop:boolean;canDailyBox:boolean
+ day:string;balance:number;wallet:{brawl_keys:number;brawl_boxes:number;box_fragments:number};canDailyDrop:boolean;canDailyBox:boolean;dropClaimed:boolean
 streak:number;fragmentGoal:number;claims:Array<{source:string;rewards:Reward[];created_at:string}>
  calendarIndex:number;calendarReward:Reward|null;calendarClaimed:boolean;firstLoginAvailable:boolean
  luckyDay:{title:string;description:string;reward:Reward|null}|null;luckyDayAvailable:boolean
