@@ -33,6 +33,7 @@ export async function ensureRewardsSchema() {
   `).then(() => undefined).catch(e => { ready = null; throw e })
   return ready
 }
+export class RewardError extends Error { constructor(public code:string){super(code);this.name='RewardError'} }
 export type Reward = {type:'bc'|'keys'|'fragments'|'box'|'item';amount:number;label:string;emoji:string;itemId?:string;rarity?:string;weight?:number}
 export const dropPool: Reward[] = [
   {type:'bc',amount:8,label:'BrawlCoins',emoji:'🪙',rarity:'common',weight:30},
@@ -54,12 +55,12 @@ export async function grantReward(client:any,userId:string,r:Reward,key:string) 
       sourceId:key,idempotencyKey:key,capDaily:true,
     })
   } else if(r.type==='item') {
-    if(!r.itemId) throw new Error('invalid_reward_item')
+    if(!r.itemId) throw new RewardError('invalid_reward_item')
     await ensureMarketSchema()
     const item=await client.query('SELECT id FROM market_items WHERE id=$1 AND active=true',[r.itemId])
-    if(!item.rowCount) throw new Error('reward_item_unavailable')
+    if(!item.rowCount) throw new RewardError('reward_item_unavailable')
     const owned=await client.query('SELECT 1 FROM market_purchases WHERE user_id=$1 AND item_id=$2 UNION ALL SELECT 1 FROM reward_inventory_items WHERE user_id=$1 AND item_id=$2',[userId,r.itemId])
-    if(owned.rowCount) throw new Error('already_owned_item')
+    if(owned.rowCount) throw new RewardError('already_owned_item')
     await client.query('INSERT INTO reward_inventory_items(user_id,item_id,grant_source) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[userId,r.itemId,key])
   } else {
     const col=r.type==='keys'?'brawl_keys':r.type==='box'?'brawl_boxes':'box_fragments'
@@ -100,7 +101,7 @@ export async function openReward(userId:string,kind:'drop'|'box'|'crafted_box',c
     await c.query('INSERT INTO reward_claims(user_id,claim_key,source,rewards) VALUES($1,$2,$3,$4)',[userId,key,kind,JSON.stringify(rewards)])
     await c.query('COMMIT')
     return {ok:true as const,rewards}
-  } catch(e){await c.query('ROLLBACK').catch(()=>{});if(e instanceof EconomyError)return {error:e.message} as const;throw e} finally{c.release()}
+  } catch(e){await c.query('ROLLBACK').catch(()=>{});if(e instanceof EconomyError)return {error:e.message} as const;if(e instanceof RewardError)return {error:e.code} as const;throw e} finally{c.release()}
 }
 export async function exchangeFragments(userId:string,goal=10) {
   await ensureRewardsSchema()
