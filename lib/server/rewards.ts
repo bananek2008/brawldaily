@@ -99,7 +99,7 @@ export async function openReward(userId:string,kind:'drop'|'box'|'crafted_box',c
     await c.query('INSERT INTO reward_claims(user_id,claim_key,source,rewards) VALUES($1,$2,$3,$4)',[userId,key,kind,JSON.stringify(rewards)])
     await c.query('COMMIT')
     return {ok:true as const,rewards}
-  } catch(e){await c.query('ROLLBACK').catch(()=>{});throw e} finally{c.release()}
+  } catch(e){await c.query('ROLLBACK').catch(()=>{});if(e instanceof EconomyError)return {error:e.message} as const;throw e} finally{c.release()}
 }
 export async function exchangeFragments(userId:string,goal=10) {
   await ensureRewardsSchema()
