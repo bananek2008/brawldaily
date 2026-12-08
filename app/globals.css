@@ -720,3 +720,37 @@ select option { color: var(--foreground); background: var(--popover); }
 .bd-select-menu { background: color-mix(in srgb,var(--popover) 96%,#102342); border-color: color-mix(in srgb,var(--primary) 35%,var(--border)); backdrop-filter: blur(18px); }
 .bd-select-option { color: var(--foreground); }
 .bd-select-option:hover, .bd-select-option.is-selected { background: color-mix(in srgb,var(--primary) 17%,var(--secondary)); }
+
+
+/* Hero stars: a continuous, staggered diagonal texture, matching the reference video. */
+.bd-hero { isolation: isolate; }
+.bd-hero > .bd-hero-stars {
+  position: absolute; z-index: 0; inset: 0; overflow: hidden;
+  border-radius: inherit; pointer-events: none;
+}
+.bd-hero > :not(.bd-hero-stars) { position: relative; z-index: 1; }
+.bd-hero-star-pattern {
+  position: absolute; top: -58%; left: -18%; width: max-content;
+  display: flex; flex-direction: column; gap: 18px;
+  transform: rotate(-17deg);
+  animation: bd-star-pattern-drift 26s linear infinite;
+  will-change: transform;
+}
+.bd-hero-star-row { display: flex; align-items: center; gap: 25px; width: max-content; }
+.bd-hero-star-row:nth-child(even) { margin-left: 25px; }
+.bd-hero-star-tile { display: grid; flex: 0 0 25px; width: 25px; height: 25px; place-items: center; opacity: .23; }
+.bd-hero-star-tile img { display: block; width: 25px; height: 25px; object-fit: contain; }
+@keyframes bd-star-pattern-drift {
+  from { translate: 0 0; }
+  to { translate: 72px -72px; }
+}
+@media (max-width: 640px) {
+  .bd-hero-star-pattern { top: -45%; left: -115%; gap: 17px; }
+  .bd-hero-star-row { gap: 23px; }
+  .bd-hero-star-tile, .bd-hero-star-tile img { width: 23px; height: 23px; }
+  .bd-hero-star-tile { flex-basis: 23px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bd-hero-star-pattern { animation: none !important; }
+}
+html[data-motion='reduce'] .bd-hero-star-pattern { animation: none !important; }
