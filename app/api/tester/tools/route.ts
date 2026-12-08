@@ -1,7 +1,7 @@
 import {randomInt,randomUUID} from 'node:crypto'
 import {pool} from '@/lib/db'
 import {body,json} from '@/lib/server/api'
-import {getUser,isTesterUser,audit} from '@/lib/server/session'
+import {getUser,isTesterUser,audit,rateLimit} from '@/lib/server/session'
 import {credit} from '@/lib/server/engine'
 import {ensureMarketSchema} from '@/lib/server/market'
 import {ensureRewardsSchema,grantReward,type Reward} from '@/lib/server/rewards'
@@ -18,6 +18,7 @@ export async function GET(){const user=await tester();if(!user)return json({erro
 ]);return json({balance:balance.rows[0].balance,wallet:wallet.rows[0]??{brawl_keys:0,brawl_boxes:0,box_fragments:0},claims:claims.rows[0].claims,purchases:items.rows[0].items})}
 export async function POST(req:Request){
  const user=await tester();if(!user)return json({error:'forbidden'},403)
+ if(!rateLimit('tester-tools:'+user.id,40,60_000))return json({error:'rate_limited'},429)
  const input=await body<any>(req);await ensureRewardsSchema();await ensureRewardsProgramSchema()
  try{
   if(input.action==='currency'){
