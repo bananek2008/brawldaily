@@ -51,7 +51,7 @@ export function AdminPanel() {
       {tab==='branding'&&<SiteAssetsAdmin mode="branding"/>}
       {tab==='brawlers'&&<BrawlersAdminPanel/>}
       {tab==='navigation'&&<NavigationAdmin/>}
-      {tab!=='market'&&tab!=='seasons'&&tab!=='currencies'&&tab!=='branding'&&tab!=='brawlers'&&tab!=='navigation'&&<>
+      {tab!=='market'&&tab!=='seasons'&&tab!=='currencies'&&tab!=='branding'&&tab!=='brawlers'&&tab!=='navigation'&&tab!=='rewards'&&<>
       <p role="status" className="text-sm text-accent">{note}</p>
       {tab==='overview'&&<div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {[['Użytkownicy', c.users], ['Testerzy', c.testers], ['Połączone konta', c.linked], ['Odebrane misje', c.claims], ['BC wydane', c.issued], ['Otwarte zgłoszenia', c.open_reports]].map(([l, v]) => <Card key={String(l)}><p className="text-xs text-muted-foreground">{l}</p><p className="font-heading text-2xl font-semibold tabular-nums">{v}</p></Card>)}
