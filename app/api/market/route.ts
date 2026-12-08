@@ -7,7 +7,7 @@ export const GET = withUser(async (user) => {
   await pool.query("INSERT INTO activity(user_id,kind,day) VALUES($1,'market_visit',(now() AT TIME ZONE 'Europe/Warsaw')::date) ON CONFLICT DO NOTHING",[user.id])
   const [items, owned, balance, collections, bundles, daily, weekly, monthly, event, activeEvents] = await Promise.all([
     pool.query(`SELECT id,name,description,category,rarity,price,image_url,emoji,bonus_config,offer_type,starts_at,ends_at,featured
-      FROM market_items WHERE active=true AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>now())
+      FROM market_items WHERE active=true AND offer_type<>'reward_only' AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>now())
       AND (offer_type<>'rotating' OR mod(extract(week from now())::int + (sort_order/10),2)=0)
       ORDER BY featured DESC,sort_order,name`),
     pool.query(`SELECT p.item_id FROM market_purchases p JOIN market_items i ON i.id=p.item_id WHERE p.user_id=$1 AND i.category=ANY(ARRAY['pin','spray','profile_icon','title','profile_theme'])`,[user.id]),
@@ -63,7 +63,7 @@ export const POST = withUser(async (user,req) => {
       return json({ok:true,balance:after,bundleId:bundle.id,bundleName:bundle.name,price:bundle.price})
     }
     if(typeof input.itemId!=='string'||input.itemId.length<1||input.itemId.length>100){await client.query('ROLLBACK');return json({error:'invalid_item'},400)}
-    const found=await client.query(`SELECT id,name,price FROM market_items WHERE id=$1 AND active=true
+    const found=await client.query(`SELECT id,name,price FROM market_items WHERE id=$1 AND active=true AND offer_type<>'reward_only'
       AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>now())
       AND (offer_type<>'rotating' OR mod(extract(week from now())::int + (sort_order/10),2)=0) FOR SHARE`,[input.itemId])
     const item=found.rows[0]
