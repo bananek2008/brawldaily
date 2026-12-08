@@ -1,5 +1,5 @@
 import { withUser, json, body } from '@/lib/server/api'
-import { ensureRewardsSchema, rewardsState, openReward, exchangeFragments } from '@/lib/server/rewards'
+import { openReward, exchangeFragments } from '@/lib/server/rewards'
 import { claimProgramReward, getRewardsProgramConfig, rewardsProgramState } from '@/lib/server/rewards-program'
 import { rateLimit } from '@/lib/server/session'
 
