@@ -29,6 +29,9 @@ export async function POST(req:Request){
  }else if(input.dataUrl===null){
   await pool.query(`INSERT INTO reward_item_art(item_id,emoji,image_data_url,display_name) VALUES($1,$2,NULL,$3)
     ON CONFLICT(item_id) DO UPDATE SET emoji=EXCLUDED.emoji,image_data_url=NULL,display_name=EXCLUDED.display_name,updated_at=now()`,[itemId,emoji,label||null])
+ }else if(input.label!==undefined){
+  await pool.query(`INSERT INTO reward_item_art(item_id,emoji,display_name) VALUES($1,$2,$3)
+    ON CONFLICT(item_id) DO UPDATE SET emoji=EXCLUDED.emoji,display_name=EXCLUDED.display_name,updated_at=now()`,[itemId,emoji,label||null])
  }else return json({error:'missing_image'},400)
  await audit(user.email,'reward_item_art_update',{itemId,reset:!dataUrl})
  return json({ok:true})
