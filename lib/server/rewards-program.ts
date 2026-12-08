@@ -101,10 +101,11 @@ async function grantClaim(userId:string,key:string,source:string,rewards:Reward[
     await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['bc:'+userId])
     const old=await c.query('SELECT rewards FROM reward_claims WHERE user_id=$1 AND claim_key=$2',[userId,key])
     if(old.rowCount){await c.query('ROLLBACK');return {error:'already_claimed'} as const}
-    for(let i=0;i<rewards.length;i++)await grantReward(c,userId,rewards[i],`reward:${userId}:${key}:${i}`)
-    await c.query('INSERT INTO reward_claims(user_id,claim_key,source,rewards) VALUES($1,$2,$3,$4)',[userId,key,source,JSON.stringify(rewards)])
+    const actualRewards:Reward[]=[]
+    for(let i=0;i<rewards.length;i++)actualRewards.push(await grantReward(c,userId,rewards[i],`reward:${userId}:${key}:${i}`))
+    await c.query('INSERT INTO reward_claims(user_id,claim_key,source,rewards) VALUES($1,$2,$3,$4)',[userId,key,source,JSON.stringify(actualRewards)])
     await c.query('COMMIT')
-    return {ok:true as const,rewards}
+    return {ok:true as const,rewards:actualRewards}
   }catch(e){await c.query('ROLLBACK').catch(()=>{});if(e instanceof EconomyError)return {error:e.message} as const;if(e instanceof RewardError)return {error:e.code} as const;throw e}
   finally{c.release()}
 }
@@ -136,11 +137,12 @@ export async function claimProgramReward(userId:string,action:string,id?:string)
       const rewards:Reward[]=[pickWeighted(eligibleDrop)]
       const streakReward=config.streakMilestones[String(streak)]??(streak%30===0?config.streakMilestones['30']:undefined)
       if(streakReward)rewards.push(streakReward)
-      for(let i=0;i<rewards.length;i++)await grantReward(client,userId,rewards[i],`reward:${userId}:daily-drop:${day}:${i}`)
-      await client.query('INSERT INTO reward_claims(user_id,claim_key,source,rewards) VALUES($1,$2,$3,$4)',[userId,'daily-drop:'+day,'drop',JSON.stringify(rewards)])
+      const actualRewards:Reward[]=[]
+      for(let i=0;i<rewards.length;i++)actualRewards.push(await grantReward(client,userId,rewards[i],`reward:${userId}:daily-drop:${day}:${i}`))
+      await client.query('INSERT INTO reward_claims(user_id,claim_key,source,rewards) VALUES($1,$2,$3,$4)',[userId,'daily-drop:'+day,'drop',JSON.stringify(actualRewards)])
       await client.query(`INSERT INTO reward_program_state(user_id,streak,last_drop_day) VALUES($1,$2,$3)
         ON CONFLICT(user_id) DO UPDATE SET streak=EXCLUDED.streak,last_drop_day=EXCLUDED.last_drop_day,updated_at=now()`,[userId,streak,day])
-      await client.query('COMMIT');return {ok:true as const,rewards,streak}
+      await client.query('COMMIT');return {ok:true as const,rewards:actualRewards,streak}
     }catch(e){await client.query('ROLLBACK').catch(()=>{});if(e instanceof EconomyError)return {error:e.message} as const;throw e}finally{client.release()}
   }
   if(action==='first_login'){
@@ -197,9 +199,9 @@ export async function claimProgramReward(userId:string,action:string,id?:string)
       const wallet=await client.query('SELECT brawl_keys FROM reward_wallets WHERE user_id=$1 FOR UPDATE',[userId])
       if(!wallet.rows[0]||Number(wallet.rows[0].brawl_keys)<item.costKeys){await client.query('ROLLBACK');return {error:'not_enough_keys'} as const}
       await client.query('UPDATE reward_wallets SET brawl_keys=brawl_keys-$2,updated_at=now() WHERE user_id=$1',[userId,item.costKeys])
-      await grantReward(client,userId,item.reward,`reward:${userId}:${key}:0`)
-      await client.query('INSERT INTO reward_claims(user_id,claim_key,source,rewards) VALUES($1,$2,$3,$4)',[userId,key,'vault',JSON.stringify([item.reward])])
-      await client.query('COMMIT');return {ok:true as const,rewards:[item.reward]}
+      const actualReward=await grantReward(client,userId,item.reward,`reward:${userId}:${key}:0`)
+      await client.query('INSERT INTO reward_claims(user_id,claim_key,source,rewards) VALUES($1,$2,$3,$4)',[userId,key,'vault',JSON.stringify([actualReward])])
+      await client.query('COMMIT');return {ok:true as const,rewards:[actualReward]}
     }catch(e){await client.query('ROLLBACK').catch(()=>{});if(e instanceof EconomyError)return {error:e.message} as const;throw e}finally{client.release()}
   }
   return {error:'invalid_action'} as const
