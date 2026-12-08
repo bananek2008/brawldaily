@@ -1,16 +1,18 @@
 'use client'
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 import useSWR from 'swr'
 import {fetcher} from './use-api'
 import {AuthGate} from './auth-gate'
 
-type Reward={type:string;amount:number;label:string;emoji:string;rarity?:string;itemId?:string}
+type Reward={type:string;amount:number;label:string;emoji:string;rarity?:string;itemId?:string;weight?:number}
 type Data={
  day:string;balance:number;wallet:{brawl_keys:number;brawl_boxes:number;box_fragments:number};canDailyDrop:boolean;canDailyBox:boolean;dropClaimed:boolean
 streak:number;fragmentGoal:number;claims:Array<{source:string;rewards:Reward[];created_at:string}>
- calendarIndex:number;calendarReward:Reward|null;calendarClaimed:boolean;firstLoginAvailable:boolean
- luckyDay:{title:string;description:string;reward:Reward|null}|null;luckyDayAvailable:boolean
- chainReady:boolean;chainClaimed:boolean;weekendAvailable:boolean;weekendClaimed:boolean;weeklyClaims:number
+ calendarIndex:number;calendarReward:Reward|null;calendarClaimed:boolean;calendarDays:Array<{day:string;index:number;reward:Reward;status:'claimed'|'missed'|'available'|'future'}>;firstLoginAvailable:boolean;firstLoginReward:Reward|null
+ luckyDay:{title:string;description:string;reward:Reward|null}|null;luckyDayAvailable:boolean;nextLuckyDay:{title:string;description:string;reward:Reward|null;date:string;daysUntil:number}|null
+ chainReady:boolean;chainClaimed:boolean;chainReward:Reward|null;chainMissions:Array<{id:string;title:string;description:string;target:number;value:number;state:string}>
+ weekendAvailable:boolean;weekendClaimed:boolean;weeklyClaims:number;weekendRequired:number;weekendRewards:Reward[]
+ streakMilestones:Array<{days:number;reward:Reward;reached:boolean}>;nextStreakMilestone:{days:number;reward:Reward;reached:boolean}|null
  coinEarned:number;milestones:Array<{id:string;threshold:number;reward:Reward;unlocked:boolean;claimed:boolean}>
  vault:Array<{id:string;name:string;description:string;emoji:string;costKeys:number;reward:Reward;owned:boolean}>
  dropOdds:Array<Reward&{percent:number}>;boxOdds:Array<{id:number;percent:number;rewards:Reward[]}>
@@ -23,15 +25,17 @@ function RewardsInner(){
  const art=new Map((artData?.items??[]).map(x=>[x.item_id,x]))
  const mark=(id:string,emoji:string)=>{const a=art.get(id);return a?.image_data_url?<span className="relative inline-flex size-8 items-center justify-center"><span>{a.emoji||emoji}</span><img src={a.image_data_url} alt="" className="absolute inset-0 size-full object-contain" onError={e=>e.currentTarget.remove()}/></span>:a?.emoji??emoji}
  const [busy,setBusy]=useState(false),[result,setResult]=useState<Reward[]|null>(null),[error,setError]=useState('')
+ const [openingKind,setOpeningKind]=useState<'drop'|'crafted_box'|null>(null),[reveal,setReveal]=useState(false)
+ useEffect(()=>{if(result&&openingKind){const t=window.setTimeout(()=>setReveal(true),1100);return()=>window.clearTimeout(t)}},[result,openingKind])
  async function act(action:string,kind?:string,id?:string){
-  setBusy(true);setError('');setResult(null)
+  setBusy(true);setError('');setResult(null);if(action==='open'){setOpeningKind(kind==='drop'?'drop':'crafted_box');setReveal(false)}else setOpeningKind(null)
   try{
    const r=await fetch('/api/rewards',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,kind,id})})
    const d=await r.json()
-   if(!r.ok)throw new Error(({already_claimed:'Ta nagroda została już odebrana.',not_ready:'Najpierw wykonaj wymagane zadania.',activity_required:'Aby otworzyć Drop, odbierz co najmniej jedną misję dzienną.',not_enough_fragments:'Masz za mało fragmentów.',not_enough_keys:'Masz za mało BrawlKeys.',daily_cap:'Osiągnięto dzienny limit BrawlCoins.',not_available:'Ta nagroda nie jest teraz dostępna.',not_configured:'Ta nagroda nie została jeszcze skonfigurowana.'} as Record<string,string>)[d.error]||'Operacja nie powiodła się.')
+   if(!r.ok)throw new Error(({already_claimed:'Ta nagroda została już odebrana.',not_ready:'Najpierw wykonaj wymagane zadania.',activity_required:'Aby otworzyć Drop, odbierz co najmniej jedną misję dzienną.',not_enough_fragments:'Masz za mało fragmentów.',not_enough_keys:'Masz za mało BrawlKeys.',no_box:'Nie masz Boxa do otwarcia.',daily_cap:'Osiągnięto dzienny limit BrawlCoins.',not_available:'Ta nagroda nie jest teraz dostępna.',not_configured:'Ta nagroda nie została jeszcze skonfigurowana.',already_owned_item:'Ten przedmiot jest już w Twoim Ekwipunku.',reward_item_unavailable:'Ten przedmiot nie jest już dostępny.'} as Record<string,string>)[d.error]||'Operacja nie powiodła się.')
    if(d.rewards)setResult(d.rewards)
    await mutate()
-  }catch(e){setError(e instanceof Error?e.message:'Błąd połączenia. Spróbuj ponownie.')}
+  }catch(e){setOpeningKind(null);setError(e instanceof Error?e.message:'Błąd połączenia. Spróbuj ponownie.')}
   finally{setBusy(false)}
  }
  if(isLoading)return <div className="bd-card rounded-3xl border p-5 text-sm text-muted-foreground">Ładowanie nagród…</div>
