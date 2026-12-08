@@ -2,6 +2,7 @@
 CREATE TABLE IF NOT EXISTS reward_wallets (
  user_id text PRIMARY KEY REFERENCES "user"(id) ON DELETE CASCADE,
  brawl_keys integer NOT NULL DEFAULT 0 CHECK (brawl_keys >= 0),
+ brawl_boxes integer NOT NULL DEFAULT 0 CHECK (brawl_boxes >= 0),
  box_fragments integer NOT NULL DEFAULT 0 CHECK (box_fragments >= 0),
  updated_at timestamptz NOT NULL DEFAULT now()
 );
