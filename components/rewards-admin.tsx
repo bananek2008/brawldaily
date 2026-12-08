@@ -4,6 +4,8 @@ import useSWR from 'swr'
 import {Card} from './ui-bits'
 import {fetcher,send} from './use-api'
 
+const exclusiveCosmetics=[{id:'pin-bd-starlight',name:'Pin: Blask Starr',emoji:'🌟'},{id:'spray-bd-nebula',name:'Spray: Mgławica',emoji:'🌌'},{id:'icon-bd-guardian',name:'Ikona: Strażnik',emoji:'🛡️'},{id:'title-bd-dropmaster',name:'Tytuł: Mistrz Dropów',emoji:'🏅'},{id:'theme-bd-cosmic',name:'Tło: Kosmiczny Błysk',emoji:'✨'}]
+
 export function RewardsAdmin(){
  const {data,mutate}=useSWR<any>('/api/admin/rewards',fetcher)
  const {data:art,mutate:mutateArt}=useSWR<any>('/api/admin/reward-assets',fetcher)
