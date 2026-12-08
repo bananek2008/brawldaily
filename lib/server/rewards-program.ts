@@ -25,6 +25,7 @@ const DEFAULT_CONFIG:RewardsProgramConfig={
   calendar:Array.from({length:30},(_,i)=>i===6||i===20?{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'}:i===13||i===27?{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'}:i===29?{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}:{type:'bc',amount:1,label:'BrawlCoins',emoji:'🪙'}),
   luckyDays:{'5':{title:'Piątkowy Lucky Day',description:'Dodatkowy fragment BrawlDaily Box za aktywność.',reward:{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'}}},
   streakMilestones:{
+    '1':{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'},
     '3':{type:'fragments',amount:1,label:'Fragmenty BrawlDaily Box',emoji:'🧩'},
     '7':{type:'keys',amount:1,label:'BrawlKeys',emoji:'🔑'},
     '14':{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'},
@@ -62,7 +63,7 @@ export async function ensureRewardsProgramSchema(){
 export async function getRewardsProgramConfig():Promise<RewardsProgramConfig>{
   await ensureRewardsProgramSchema()
   const r=await pool.query("SELECT config FROM reward_program_config WHERE config_key='main'")
-  return {...DEFAULT_CONFIG,...(r.rows[0]?.config??{})}
+  const stored=r.rows[0]?.config??{}\n  return {...DEFAULT_CONFIG,...stored,streakMilestones:{...DEFAULT_CONFIG.streakMilestones,...(stored.streakMilestones??{})}}
 }
 function validReward(v:any):v is Reward{
   if(!v||typeof v!=='object'||!['bc','keys','fragments','box','item'].includes(v.type))return false
