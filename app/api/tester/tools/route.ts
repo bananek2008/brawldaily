@@ -5,7 +5,6 @@ import {getUser,isTesterUser,audit} from '@/lib/server/session'
 import {credit} from '@/lib/server/engine'
 import {ensureRewardsSchema,grantReward,type Reward} from '@/lib/server/rewards'
 import {getRewardsProgramConfig,ensureRewardsProgramSchema} from '@/lib/server/rewards-program'
-import {ensureMarketSchema} from '@/lib/server/market'
 
 async function tester(){const user=await getUser();if(!user)return null;const role=await isTesterUser(user.id);return role.tester?user:null}
 function pickWeighted<T extends {weight?:number}>(items:T[]):T|null{if(!items.length)return null;const total=items.reduce((n,x)=>n+(x.weight??1),0);let r=randomInt(Math.max(1,total));for(const x of items){r-=x.weight??1;if(r<0)return x}return items[items.length-1]}
