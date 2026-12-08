@@ -1,7 +1,7 @@
 import 'server-only'
 import { randomInt, randomUUID } from 'node:crypto'
 import { pool } from '@/lib/db'
-import { creditInTransaction, EconomyError } from '@/lib/server/engine'
+import { creditInTransaction, EconomyError, DAILY_BC_CAP } from '@/lib/server/engine'
 import { ensureMarketSchema } from '@/lib/server/market'
 
 let ready: Promise<void> | null = null
@@ -96,7 +96,13 @@ export async function openReward(userId:string,kind:'drop'|'box'|'crafted_box',c
     }
     const old=await c.query('SELECT 1 FROM reward_claims WHERE user_id=$1 AND claim_key=$2',[userId,key])
     if(old.rowCount){await c.query('ROLLBACK');return {error:'already_claimed'} as const}
-    const rewards=kind==='drop'?[pick(dropPool)]:configuredBoxPool?.length?pickWeighted(configuredBoxPool).rewards:pick(boxPool)
+    const earned=await c.query(`SELECT COALESCE(sum(amount),0)::int AS total FROM bc_ledger WHERE user_id=$1 AND amount>0 AND source_type IN ('mission','achievement','reward') AND (created_at AT TIME ZONE 'Europe/Warsaw')::date=(now() AT TIME ZONE 'Europe/Warsaw')::date`,[userId])
+    const remaining=Math.max(0,DAILY_BC_CAP-Number(earned.rows[0].total))
+    const poolForBox=configuredBoxPool?.length?configuredBoxPool:boxPool.map(rewards=>({weight:1,rewards}))
+    const eligibleDrop=dropPool.filter(r=>r.type!=='bc'||r.amount<=remaining)
+    const eligibleBoxes=poolForBox.filter(x=>x.rewards.filter(r=>r.type==='bc').reduce((n,r)=>n+r.amount,0)<=remaining)
+    const rewards=kind==='drop'?(eligibleDrop.length?[pickWeighted(eligibleDrop)]:[]):eligibleBoxes.length?pickWeighted(eligibleBoxes).rewards:[]
+    if(!rewards.length){await c.query('ROLLBACK');return {error:'daily_cap'} as const}
     for(let i=0;i<rewards.length;i++) await grantReward(c,userId,rewards[i],'reward:'+userId+':'+key+':'+i)
     await c.query('INSERT INTO reward_claims(user_id,claim_key,source,rewards) VALUES($1,$2,$3,$4)',[userId,key,kind,JSON.stringify(rewards)])
     await c.query('COMMIT')
