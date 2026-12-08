@@ -3,10 +3,7 @@ import { openReward, exchangeFragments } from '@/lib/server/rewards'
 import { claimProgramReward, getRewardsProgramConfig, rewardsProgramState } from '@/lib/server/rewards-program'
 import { rateLimit } from '@/lib/server/session'
 
-export const GET=withUser(async user=>{
-  await ensureRewardsSchema()
-  return json(await rewardsProgramState(user.id))
-})
+export const GET=withUser(async user=>json(await rewardsProgramState(user.id)))
 export const POST=withUser(async(user,req)=>{
   if(!rateLimit('rewards:'+user.id,20,60_000))return json({error:'rate_limited'},429)
   const input=await body<{action?:string;kind?:string;id?:string}>(req)
