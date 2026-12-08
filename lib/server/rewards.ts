@@ -28,8 +28,9 @@ export async function ensureRewardsSchema() {
     );
     CREATE TABLE IF NOT EXISTS reward_item_art (
       item_id text PRIMARY KEY, emoji text NOT NULL DEFAULT '🎁', image_data_url text,
-      updated_at timestamptz NOT NULL DEFAULT now()
+      display_name text, updated_at timestamptz NOT NULL DEFAULT now()
     );
+    ALTER TABLE reward_item_art ADD COLUMN IF NOT EXISTS display_name text;
   `).then(() => undefined).catch(e => { ready = null; throw e })
   return ready
 }
