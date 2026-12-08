@@ -92,7 +92,7 @@ export async function claimProgramReward(userId:string,action:string,id?:string)
       await client.query('BEGIN');await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',['rewards:'+userId]);await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',['bc:'+userId])
       const prior=await client.query('SELECT 1 FROM reward_claims WHERE user_id=$1 AND claim_key=$2',[userId,'daily-drop:'+day])
       if(prior.rowCount){await client.query('ROLLBACK');return {error:'already_claimed'} as const}
-      const activity=await client.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND claimed_at >= date_trunc('day',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
+      const activity=await client.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND mission_id LIKE 'd-%' AND claimed_at >= date_trunc('day',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
       if(Number(activity.rows[0].n)<1){await client.query('ROLLBACK');return {error:'activity_required'} as const}
       const state=await client.query('SELECT streak,last_drop_day FROM reward_program_state WHERE user_id=$1 FOR UPDATE',[userId])
       const previous=state.rows[0]?.last_drop_day?String(state.rows[0].last_drop_day).slice(0,10):null
@@ -185,7 +185,7 @@ export async function rewardsProgramState(userId:string){
   const claimed=new Set(base.claims.map((x:any)=>x.claim_key))
   const week=(await pool.query("SELECT to_char(date_trunc('week',now() AT TIME ZONE 'Europe/Warsaw'),'IYYY-IW') AS w")).rows[0].w
   const lucky=config.luckyDays[String(d.dow)]??null
-  return {...base,streak:s.streak,canDailyDrop:!claimed.has('daily-drop:'+d.day)&&Number(dailyClaims.rows[0].n)>0,canDailyBox:Number(base.wallet.brawl_boxes)>0,
+  return {...base,streak:s.streak,dropClaimed:claimed.has('daily-drop:'+d.day),canDailyDrop:!claimed.has('daily-drop:'+d.day)&&Number(dailyClaims.rows[0].n)>0,canDailyBox:Number(base.wallet.brawl_boxes)>0,
     calendarIndex,calendarReward:config.calendar[calendarIndex]??null,calendarClaimed:claimed.has('calendar:'+d.day),
     firstLoginAvailable:config.firstLogin.enabled&&!!config.firstLogin.reward&&!claimed.has('first-login:'+d.day),
     luckyDay:lucky,luckyDayAvailable:!!lucky?.reward&&!claimed.has('lucky-day:'+d.day),
