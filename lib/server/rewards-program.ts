@@ -203,7 +203,7 @@ export async function rewardsProgramState(userId:string){
     pool.query("SELECT COALESCE(sum(amount),0)::bigint AS n FROM bc_ledger WHERE user_id=$1 AND amount>0 AND source_type IN ('mission','achievement') AND source_id NOT LIKE 'reward:%'",[userId])
   ])
   const d=day.rows[0],s=state.rows[0]??{streak:0,last_drop_day:null,calendar_started_on:null}
-  const weekClaims=await pool.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND claimed_at >= date_trunc('week',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
+  const weekClaims=await pool.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND mission_id LIKE 'w-%' AND claimed_at >= date_trunc('week',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
   const dailyClaims=await pool.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND mission_id LIKE 'd-%' AND claimed_at >= date_trunc('day',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
   const chainReady=config.chain.missionIds.length>0&&config.chain.missionIds.every(mid=>['ready','claimed'].includes(progress.items[mid]?.state))
   const calendarIndex=s.calendar_started_on?Number((await pool.query('SELECT ($1::date-$2::date)::int AS n',[d.day,s.calendar_started_on])).rows[0].n):0
