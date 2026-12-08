@@ -203,14 +203,18 @@ export async function claimProgramReward(userId:string,action:string,id?:string)
 }
 export async function rewardsProgramState(userId:string){
   await ensureRewardsProgramSchema()
-  const [base,config,state,day,progress,earned]=await Promise.all([
+  const [base,config,state,day,progress,earned,dailyEarned]=await Promise.all([
     rewardsState(userId),getRewardsProgramConfig(),
     pool.query('SELECT streak,last_drop_day,calendar_started_on FROM reward_program_state WHERE user_id=$1',[userId]),
     pool.query("SELECT (now() AT TIME ZONE 'Europe/Warsaw')::date::text AS day,extract(dow from now() AT TIME ZONE 'Europe/Warsaw')::int AS dow"),
     computeProgress(userId),
-    pool.query("SELECT COALESCE(sum(amount),0)::bigint AS n FROM bc_ledger WHERE user_id=$1 AND amount>0 AND source_type IN ('mission','achievement','reward') AND source_id NOT LIKE 'reward:%:milestone:%'",[userId])
+    pool.query("SELECT COALESCE(sum(amount),0)::bigint AS n FROM bc_ledger WHERE user_id=$1 AND amount>0 AND source_type IN ('mission','achievement','reward') AND source_id NOT LIKE 'reward:%:milestone:%'",[userId]),
+    pool.query("SELECT COALESCE(sum(amount),0)::int AS total FROM bc_ledger WHERE user_id=$1 AND amount>0 AND source_type IN ('mission','achievement','reward') AND (created_at AT TIME ZONE 'Europe/Warsaw')::date=(now() AT TIME ZONE 'Europe/Warsaw')::date",[userId])
   ])
   const d=day.rows[0],st=state.rows[0]??{streak:0,last_drop_day:null,calendar_started_on:null}
+  const dailyBcRemaining=Math.max(0,DAILY_BC_CAP-Number(dailyEarned.rows[0].total))
+  const eligibleDropPool=config.dropPool.filter(r=>r.type!=='bc'||r.amount<=dailyBcRemaining)
+  const eligibleBoxPool=config.boxPool.filter(x=>x.rewards.filter(r=>r.type==='bc').reduce((n,r)=>n+r.amount,0)<=dailyBcRemaining)
   const [weekClaims,dailyClaims]=await Promise.all([
     pool.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND mission_id LIKE 'w-%' AND claimed_at >= date_trunc('week',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId]),
     pool.query(`SELECT count(*)::int AS n FROM mission_claims WHERE user_id=$1 AND mission_id LIKE 'd-%' AND claimed_at >= date_trunc('day',now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw'`,[userId])
@@ -257,18 +261,18 @@ export async function rewardsProgramState(userId:string){
     ...base,fragmentGoal:config.fragmentGoal,streak:Number(st.streak),
     dropClaimed:claimed.has('daily-drop:'+d.day),
     canDailyDrop:!claimed.has('daily-drop:'+d.day)&&Number(dailyClaims.rows[0].n)>0,
-    canDailyBox:Number(base.wallet.brawl_boxes)>0,
+    canDailyBox:Number(base.wallet.brawl_boxes)>0&&eligibleBoxPool.length>0,
     calendarIndex,calendarReward:config.calendar[calendarIndex]??null,calendarClaimed:claimed.has('calendar:'+d.day),calendarDays,
     firstLoginAvailable:config.firstLogin.enabled&&!!config.firstLogin.reward&&!claimed.has('first-login:'+d.day),firstLoginReward:config.firstLogin.reward,
     luckyDay:lucky,luckyDayAvailable:!!lucky?.reward&&!claimed.has('lucky-day:'+d.day),nextLuckyDay,
     chainReady,chainClaimed:claimed.has('daily-chain:'+d.day),chainMissions,chainReward:config.chain.reward,
     weekendAvailable:config.weekend.enabled&&config.weekend.rewards.length>0&&(d.dow===0||d.dow===6)&&Number(weekClaims.rows[0].n)>=config.weekend.minimumWeeklyClaims&&!claimed.has('weekend:'+week),
-    weekendClaimed:claimed.has('weekend:'+week),weeklyClaims:Number(weekClaims.rows[0].n),weekendRequired:config.weekend.minimumWeeklyClaims,weekendRewards:config.weekend.rewards,
+    weekendClaimed:claimed.has('weekend:'+week),weeklyClaims:Number(weekClaims.rows[0].n),weekendRequired:config.weekend.minimumWeeklyClaims,weekendRewards:config.weekend.rewards,dailyBcRemaining,
     coinEarned:Number(earned.rows[0].n),
     streakMilestones,nextStreakMilestone,
     milestones:config.milestones.map(m=>({...m,unlocked:Number(earned.rows[0].n)>=m.threshold,claimed:claimed.has('milestone:'+m.id)})),
     vault:config.vault.filter(v=>v.active).map(v=>({...v,owned:claimed.has('vault:'+v.id)||(v.reward.type==='item'&&!!v.reward.itemId&&ownedVaultItems.has(v.reward.itemId))})),
-    dropOdds:config.dropPool.map(r=>({...r,percent:100*(r.weight??1)/config.dropPool.reduce((n,x)=>n+(x.weight??1),0)})),
-    boxOdds:config.boxPool.map((x,i)=>({id:i,percent:100*x.weight/config.boxPool.reduce((n,y)=>n+y.weight,0),rewards:x.rewards}))
+    dropOdds:eligibleDropPool.map(r=>({...r,percent:100*(r.weight??1)/eligibleDropPool.reduce((n,x)=>n+(x.weight??1),0)})),
+    boxOdds:eligibleBoxPool.map((x,i)=>({id:i,percent:100*x.weight/eligibleBoxPool.reduce((n,y)=>n+y.weight,0),rewards:x.rewards}))
   }
 }
