@@ -7,9 +7,11 @@ export async function ensureRewardsSchema() {
     CREATE TABLE IF NOT EXISTS reward_wallets (
       user_id text PRIMARY KEY REFERENCES "user"(id) ON DELETE CASCADE,
       brawl_keys integer NOT NULL DEFAULT 0 CHECK (brawl_keys >= 0),
+      brawl_boxes integer NOT NULL DEFAULT 0 CHECK (brawl_boxes >= 0),
       box_fragments integer NOT NULL DEFAULT 0 CHECK (box_fragments >= 0),
       updated_at timestamptz NOT NULL DEFAULT now()
     );
+    ALTER TABLE reward_wallets ADD COLUMN IF NOT EXISTS brawl_boxes integer NOT NULL DEFAULT 0 CHECK (brawl_boxes >= 0);
     CREATE TABLE IF NOT EXISTS reward_claims (
       id bigserial PRIMARY KEY, user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
       claim_key text NOT NULL, source text NOT NULL, rewards jsonb NOT NULL,
@@ -55,16 +57,23 @@ export async function rewardsState(userId:string) {
     pool.query('SELECT COALESCE(sum(amount),0)::int AS balance FROM bc_ledger WHERE user_id=$1',[userId])
   ])
   const owned=new Set(claims.rows.map((x:any)=>x.claim_key)), today=day.rows[0].day
-  return {day:today,balance:balance.rows[0].balance,wallet:wallet.rows[0]||{brawl_keys:0,box_fragments:0},canDailyDrop:!owned.has('daily-drop:'+today),canDailyBox:!owned.has('daily-box:'+today),claims:claims.rows,fragmentGoal:10}
+  return {day:today,balance:balance.rows[0].balance,wallet:wallet.rows[0]||{brawl_keys:0,brawl_boxes:0,box_fragments:0},canDailyDrop:!owned.has('daily-drop:'+today),canDailyBox:!owned.has('daily-box:'+today),claims:claims.rows,fragmentGoal:10}
 }
-export async function openReward(userId:string,kind:'drop'|'box') {
+export async function openReward(userId:string,kind:'drop'|'box'|'crafted_box') {
   await ensureRewardsSchema()
   const c=await pool.connect()
   try {
     await c.query('BEGIN')
     await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['rewards:'+userId])
+    await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['bc:'+userId])
     const day=(await c.query("SELECT (now() AT TIME ZONE 'Europe/Warsaw')::date::text AS day")).rows[0].day
-    const key=(kind==='drop'?'daily-drop:':'daily-box:')+day
+    let key=(kind==='drop'?'daily-drop:':'daily-box:')+day
+    if(kind==='crafted_box'){
+      const owned=await c.query('SELECT brawl_boxes FROM reward_wallets WHERE user_id=$1 FOR UPDATE',[userId])
+      if(!owned.rows[0]||owned.rows[0].brawl_boxes<1){await c.query('ROLLBACK');return {error:'no_box'} as const}
+      await c.query('UPDATE reward_wallets SET brawl_boxes=brawl_boxes-1,updated_at=now() WHERE user_id=$1',[userId])
+      key='crafted-box:'+Date.now()+':'+Math.random().toString(36).slice(2)
+    }
     const old=await c.query('SELECT 1 FROM reward_claims WHERE user_id=$1 AND claim_key=$2',[userId,key])
     if(old.rowCount){await c.query('ROLLBACK');return {error:'already_claimed'} as const}
     const rewards=kind==='drop'?[pick(dropPool)]:pick(boxPool)
@@ -82,7 +91,7 @@ export async function exchangeFragments(userId:string) {
     await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['rewards:'+userId])
     const w=await c.query('SELECT box_fragments FROM reward_wallets WHERE user_id=$1 FOR UPDATE',[userId])
     if(!w.rows[0]||w.rows[0].box_fragments<10){await c.query('ROLLBACK');return {error:'not_enough_fragments'} as const}
-    await c.query('UPDATE reward_wallets SET box_fragments=box_fragments-10,updated_at=now() WHERE user_id=$1',[userId])
+    await c.query('UPDATE reward_wallets SET box_fragments=box_fragments-10,brawl_boxes=brawl_boxes+1,updated_at=now() WHERE user_id=$1',[userId])
     const key='fragment-exchange:'+Date.now()+':'+Math.random().toString(36).slice(2)
     await c.query('INSERT INTO reward_claims(user_id,claim_key,source,rewards) VALUES($1,$2,$3,$4)',[userId,key,'fragment_exchange',JSON.stringify([{type:'box',amount:1,label:'BrawlDaily Box',emoji:'📦'}])])
     await c.query('COMMIT')
