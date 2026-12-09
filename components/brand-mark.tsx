@@ -4,13 +4,13 @@ import useSWR from 'swr'
 
 const fetcher = (url: string) => fetch(url, { cache: 'no-store' }).then((r) => r.json())
 
-export function BrandMark({ className }: { className?: string }) {
-  const { data, isLoading } = useSWR<{ assets?: { logo?: string | null } }>('/api/site-assets', fetcher, {
+export function BrandMark({ className, src }: { className?: string; src?: string | null }) {
+  const { data, isLoading } = useSWR<{ assets?: { logo?: string | null } }>(src === undefined ? '/api/site-assets' : null, fetcher, {
     revalidateOnMount: true,
     revalidateOnFocus: true,
     dedupingInterval: 0,
   })
-  const logo = data?.assets?.logo
+  const logo = src === undefined ? data?.assets?.logo : src
   if (isLoading && !data) {
     return <span aria-hidden className={`inline-block shrink-0 rounded-[22%] border border-white/10 bg-secondary/70 ${className ?? ''}`} />
   }

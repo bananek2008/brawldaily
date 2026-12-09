@@ -5,6 +5,7 @@ import { useDeferredValue, useMemo, useState } from 'react'
 import { CATEGORY_LABEL, DIFFICULTY, MISSIONS, type Category, type Difficulty } from '@/lib/missions'
 import { BCAmount, CapabilityBadge, DifficultyBadge, ProgressBar } from './ui-bits'
 import { STATE_LABEL, useProgress } from './use-api'
+import { MissionCycleCountdown } from './mission-cycle-countdown'
 
 const PAGE = 12
 
@@ -36,6 +37,7 @@ export function MissionsBrowser({ initialCategory = 'daily' as Category | 'all' 
 
   return (
     <div className="flex flex-col gap-5">
+      <MissionCycleCountdown category={cat} />
       <div role="tablist" aria-label="Kategoria misji" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {(['all', 'daily', 'weekly', 'monthly', 'seasonal', 'unlimited'] as const).map((c) => (
           <button key={c} role="tab" aria-selected={cat === c} className={`${chip(cat === c)} shrink-0`} onClick={() => { setCat(c); setPage(1) }}>

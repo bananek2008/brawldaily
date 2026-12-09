@@ -849,3 +849,42 @@ html[data-motion='reduce'] .bd-hero-star-pattern { animation: none !important; }
     to { translate: 224px -224px; }
   }
 }
+
+
+/* Lightweight homepage star field: one repeating image layer instead of 1,056 image nodes. */
+.bd-home-hero { min-height: min(70vh, 42rem); }
+.bd-hero-star-field {
+  position: absolute;
+  z-index: 0;
+  inset: -85%;
+  pointer-events: none;
+  opacity: .30;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 3 61 38 98 38 68 59 79 95 50 73 21 95 32 59 2 38 39 38Z' fill='%23ffe27a'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 166px 166px;
+  background-position: 0 0;
+  transform: rotate(17deg) scale(1.08);
+  transform-origin: center;
+  animation: bd-home-star-drift 38.6s linear infinite;
+  will-change: translate;
+}
+.bd-home-hero > :not(.bd-hero-star-field) { position: relative; z-index: 1; }
+@keyframes bd-home-star-drift {
+  from { translate: 0 0; }
+  to { translate: 332px -332px; }
+}
+@media (max-width: 640px) {
+  .bd-hero-star-field {
+    background-size: 148px 148px;
+    transform: rotate(17deg) scale(1.12);
+    animation-duration: 34.4s;
+  }
+  @keyframes bd-home-star-drift {
+    from { translate: 0 0; }
+    to { translate: 296px -296px; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bd-hero-star-field { animation: none !important; }
+}
+html[data-motion='reduce'] .bd-hero-star-field { animation: none !important; }

@@ -5,7 +5,7 @@ import useSWR from 'swr'
 import {fetcher,send} from '@/components/use-api'
 export function SeasonEndRewards(){
  const pathname=usePathname()
- const {data,mutate}=useSWR('/api/seasons/ended',fetcher)
+ const {data,mutate}=useSWR(pathname.startsWith('/seasons') ? '/api/seasons/ended' : null,fetcher)
  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[done,setDone]=useState(false),[note,setNote]=useState('')
  useEffect(()=>{if(data?.rewards?.length&&!done)setOpen(true)},[data,done])
  useEffect(()=>{if(data?.rewards?.length&&!done)setOpen(true)},[pathname])

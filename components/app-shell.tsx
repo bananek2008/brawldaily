@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Archive,
@@ -39,7 +39,6 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useSettings } from './settings-provider'
-import { BrandMark } from './brand-mark'
 import { SeasonThemeSync } from './season-theme-sync'
 import { SeasonEndRewards } from './season-end-rewards'
 import useSWR from 'swr'
@@ -122,33 +121,12 @@ function NavContent({ onNavigate, overrides }: { onNavigate?: () => void; overri
   )
 }
 
-function LogoButton({ isAdmin }: { isAdmin: boolean }) {
-  const router = useRouter()
-  const clicks = useRef<number[]>([])
-  const onClick = (e: React.MouseEvent) => {
-    if (!isAdmin) return
-    const now = Date.now()
-    clicks.current = [...clicks.current.filter((t) => now - t < 2500), now]
-    if (clicks.current.length >= 5) {
-      clicks.current = []
-      e.preventDefault()
-      router.push('/admin')
-    }
-  }
-  return (
-    <Link href="/" onClick={onClick} className="flex items-center gap-2 rounded-xl py-1 pr-2" aria-label="BrawlDaily — strona główna">
-      <BrandMark className="size-9" />
-      <span className="font-heading text-xl font-semibold tracking-tight">BrawlDaily</span>
-    </Link>
-  )
-}
-
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
   const pathname = usePathname()
   const { settings } = useSettings()
   const { data: me } = useSWR<any>('/api/me', fetcher)
-  const { data: navData } = useSWR<{items:Array<{href:string;pl:string;en:string;icon:string}>}>('/api/nav-config', fetcher)
+  const { data: navData } = useSWR<{items:Array<{href:string;pl:string;en:string;icon:string}>}>(open ? '/api/nav-config' : null, fetcher)
   const overrides = Object.fromEntries((navData?.items ?? []).map(item => [item.href, {pl:item.pl,en:item.en,icon:item.icon}]))
   const closeRef = useRef<HTMLButtonElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -192,17 +170,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh">
       <SeasonThemeSync/>
       <SeasonEndRewards/>
-      <aside className="hidden">
-        <div className="mb-4 px-1">
-          <LogoButton isAdmin={Boolean(me?.isAdmin)} />
-        </div>
-        <NavContent overrides={overrides} />
-      </aside>
-
-      <header className="bd-app-header sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-border bg-background/85 px-4 backdrop-blur">
-        <LogoButton isAdmin={Boolean(me?.isAdmin)} />
+      <header className="bd-app-header sticky top-0 z-20 flex h-16 items-center justify-end gap-2 border-b border-border bg-background/85 px-4 backdrop-blur">
         <div className="flex items-center gap-2">
-        <AccountSwitcher />
+        <AccountSwitcher isAuthenticated={Boolean(me?.authenticated)} />
         <button
           ref={triggerRef}
           type="button"
@@ -239,13 +209,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {me?.mustChangePassword && pathname !== '/settings' && <section className="bd-card mx-auto mt-10 max-w-lg rounded-3xl border p-6 text-center"><h1 className="font-heading text-2xl font-black">Zmień hasło tymczasowe</h1><p className="mt-2 text-sm text-muted-foreground">Zanim zaczniesz korzystać z konta testowego, ustaw własne hasło w ustawieniach.</p><Link href="/settings" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-primary px-5 font-bold text-primary-foreground">Przejdź do ustawień</Link></section>}
           {children}
         </main>
-        <footer className="mt-12 flex flex-col gap-2 border-t border-border pt-6 text-sm leading-relaxed text-muted-foreground">
-          <p className="flex gap-4">
-            <Link className="underline underline-offset-4" href="/legal/privacy">Prywatność</Link>
-            <Link className="underline underline-offset-4" href="/legal/terms">Regulamin</Link>
-            <Link className="underline underline-offset-4" href="/faq">FAQ</Link>
-          </p>
-        </footer>
+        
       </div>
     </div>
   )
