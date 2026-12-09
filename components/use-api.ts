@@ -3,7 +3,7 @@
 import useSWR, { mutate as globalMutate } from 'swr'
 
 export const fetcher = async (url: string) => {
-  const res = await fetch(url, { credentials: 'same-origin' })
+  const res = await fetch(url, { credentials: 'include', cache: 'no-store' })
   if (res.status === 401) return { authenticated: false, error: 'auth' }
   if (!res.ok) throw new Error(String(res.status))
   return res.json()
@@ -14,6 +14,8 @@ export async function send<T = any>(url: string, method: string, data?: unknown)
     method,
     headers: { 'Content-Type': 'application/json' },
     body: data === undefined ? undefined : JSON.stringify(data),
+    credentials: 'include',
+    cache: 'no-store',
   })
   return { ok: res.ok, status: res.status, data: (await res.json().catch(() => ({}))) as T }
 }
@@ -31,7 +33,7 @@ export type Me = {
 }
 
 export function useMe() {
-  return useSWR<Me>('/api/me', fetcher, { revalidateOnFocus: true })
+  return useSWR<Me>('/api/me', fetcher, { revalidateOnMount: true, revalidateOnFocus: true, revalidateOnReconnect: true, refreshInterval: 15000, focusThrottleInterval: 3000, dedupingInterval: 2000 })
 }
 
 export type ProgressItem = { id: string; value: number; target: number; state: string; periodKey: string; bc: number; unlockAt?: string }
@@ -43,7 +45,7 @@ export type ProgressData = {
 }
 
 export function useProgress(enabled = true) {
-  return useSWR<ProgressData>(enabled ? '/api/missions/progress' : null, fetcher, { revalidateOnFocus: false })
+  return useSWR<ProgressData>(enabled ? '/api/missions/progress' : null, fetcher, { revalidateOnMount: true, revalidateOnFocus: true, revalidateOnReconnect: true, refreshInterval: 15000, focusThrottleInterval: 3000, dedupingInterval: 2000, keepPreviousData: false })
 }
 
 export const STATE_LABEL: Record<string, string> = {
