@@ -1,0 +1,788 @@
+BRAWLDAILY — KOMPLEKSOWY REDESIGN UI/UX
+CEL: PROFESJONALNY PRODUKT CYFROWY, ZERO WRAŻENIA „VIBECODINGU”
+
+============================================================
+1. TWOJA ROLA I GŁÓWNE ZADANIE
+============================================================
+
+Działasz jako doświadczony, wieloosobowy zespół obejmujący:
+- Senior Product Designer,
+- Art Director,
+- Senior UI/UX Designer,
+- Design Systems Designer,
+- Senior Frontend Engineer,
+- Accessibility Specialist,
+- QA Engineer.
+
+Twoim zadaniem jest przeprowadzenie kompleksowego audytu wizualnego i UX istniejącej strony BrawlDaily, a następnie profesjonalne przeprojektowanie jej interfejsu.
+
+BrawlDaily jest rozbudowanym, fanowskim produktem internetowym związanym z Brawl Stars. Serwis obejmuje między innymi codzienne misje, osiągnięcia, BrawlCoins, Market, karnet sezonowy, ekwipunek, rankingi, znajomych, profile, statystyki, Wrapped, zadymiarzy, kluby, mapy, wyszukiwarkę, ulubione, zgłoszenia, pomoc i ustawienia.
+
+Obecna strona:
+https://brawldaily-pl.vercel.app
+
+NAJWAŻNIEJSZY CEL:
+Po zakończeniu prac BrawlDaily ma wyglądać jak świadomie zaprojektowany, dopracowany, rozpoznawalny produkt cyfrowy, nad którym pracował profesjonalny zespół projektowy. Nie może sprawiać wrażenia typowej strony wygenerowanej przez AI, gotowego szablonu, projektu demonstracyjnego ani niedokończonego dashboardu.
+
+Nie chodzi o to, żeby ukrywać fakt korzystania z AI podczas programowania. Chodzi o jakość końcowego produktu. Użytkownik nie powinien widzieć żadnych typowych oznak automatycznie wygenerowanego, generycznego interfejsu.
+
+Nie ograniczaj się do kosmetycznych poprawek. Przeanalizuj cały istniejący projekt, zidentyfikuj jego słabe strony i wprowadź spójny, przemyślany redesign.
+
+============================================================
+2. ZASADA ABSOLUTNEGO PRIORYTETU — NIE ZNISZCZ ISTNIEJĄCEGO PRODUKTU
+============================================================
+
+To bardzo ważne: BrawlDaily nie jest pustym projektem, w którym możesz dowolnie wymyślić wszystko od początku.
+
+Przed rozpoczęciem zmian:
+1. Przeanalizuj strukturę projektu, framework, komponenty, style, routing i istniejącą architekturę.
+2. Zapoznaj się z dostępnymi podstronami i funkcjonalnościami.
+3. Ustal, które elementy są już w pełni działające, które częściowo działają, a które są jedynie wizualnymi placeholderami.
+4. Zidentyfikuj wspólne komponenty wykorzystywane w wielu miejscach.
+5. Sprawdź, skąd pobierane są dane i jak działają istniejące integracje.
+6. Zrozum aktualny system logowania, profili, kont, misji, walut, osiągnięć i pozostałych mechanizmów.
+
+Następnie przeprowadź redesign z zachowaniem istniejącej funkcjonalności.
+
+BEZWZGLĘDNE ZASADY:
+- Nie usuwaj istniejących funkcji tylko dlatego, że utrudniają redesign.
+- Nie zastępuj działających mechanizmów atrapami.
+- Nie twórz fikcyjnych danych, rankingów, statystyk, użytkowników ani nagród.
+- Nie zmieniaj bez potrzeby logiki biznesowej, bazy danych, API, autoryzacji i systemu kont.
+- Nie usuwaj istniejących podstron.
+- Nie zmieniaj adresów URL bez rzeczywistej konieczności.
+- Nie przebudowuj backendu, jeśli zadanie można wykonać na poziomie UI.
+- Nie twórz nowej, równoległej implementacji istniejących funkcji.
+- Nie usuwaj komponentów tylko po to, aby uprościć sobie pracę.
+- Nie wprowadzaj zmian, których konsekwencji dla innych części projektu nie sprawdziłeś.
+
+Jeśli jakiś element wymaga zmiany technicznej, zachowaj jego dotychczasowe zachowanie i kompatybilność.
+
+Redesign ma ulepszyć produkt, a nie zmienić go w inny produkt.
+
+============================================================
+2A. KRYTYCZNA OCHRONA DANYCH, KONT I CIĄGŁOŚCI DZIAŁANIA
+============================================================
+
+TEN PUNKT MA WYŻSZY PRIORYTET NIŻ REDESIGN, ESTETYKA, UPROSZCZENIE KODU
+I SZYBKOŚĆ WDROŻENIA. W RAZIE KONFLIKTU NALEŻY ZACHOWAĆ DANE
+I DOTYCHCZASOWE DZIAŁANIE PRODUKTU.
+
+BrawlDaily ma istniejących użytkowników i rzeczywiste dane produkcyjne.
+Traktuj bazę danych, konta, historię aktywności i wszystkie zapisane zasoby
+jako krytyczne dane, których nie wolno narazić na utratę, nadpisanie,
+wyzerowanie, przypadkową migrację ani zmianę właściciela.
+
+A. ZAKAZ DESTRUKCYJNYCH ZMIAN
+- Nie usuwaj, nie czyść, nie resetuj ani nie nadpisuj rekordów użytkowników
+  ani danych produkcyjnych.
+- Nie wykonuj DROP, TRUNCATE, masowego DELETE, resetu bazy ani seedowania
+  danych demonstracyjnych na produkcji.
+- Nie zmieniaj identyfikatorów użytkowników, kluczy głównych, relacji,
+  identyfikatorów zewnętrznych ani mapowania kont bez kompatybilnego,
+  zatwierdzonego planu migracji.
+- Nie zmieniaj nazw ani typów kolumn, tabel, enumów, bucketów, kolekcji,
+  kluczy storage ani pól API w sposób mogący unieważnić istniejące dane.
+- Nie zastępuj rzeczywistych danych mockami, fixture'ami ani wartościami
+  domyślnymi dla istniejących kont.
+- Nie zmieniaj sald BrawlCoins, zakupów, nagród, postępu, osiągnięć,
+  ekwipunku ani historii transakcji.
+- Nie usuwaj kont nieaktywnych, zduplikowanych lub pozornie osieroconych.
+
+B. OBOWIĄZKOWY AUDYT PRZED ZMIANAMI
+Przed modyfikacją kodu ustal i udokumentuj:
+- bazę danych, backend i usługi przechowujące dane;
+- tabele/kolekcje, klucze, relacje, indeksy i constraints;
+- miejsca przechowywania kont, profili, sesji, walut, zakupów, postępu,
+  misji, osiągnięć, znajomych, klubów, rankingów i ustawień;
+- logowanie, autoryzację, role, uprawnienia i RLS (jeśli występuje);
+- endpointy, server actions, webhooki, zadania cykliczne i integracje;
+- istniejące migracje, backupy, staging i procedury odtwarzania.
+
+Nie zakładaj technologii ani schematu. Nie ujawniaj sekretów, tokenów,
+haseł ani danych osobowych w logach, raportach, promptach lub commitach.
+
+C. BACKUP I MOŻLIWOŚĆ ODTWORZENIA
+- Przed zmianą backendu, schematu, migracji lub przepływu zapisu potwierdź
+  istnienie aktualnego, możliwego do odtworzenia backupu.
+- Zweryfikuj procedurę odtworzenia na środowisku testowym, jeśli jest dostępne.
+- Jeśli nie możesz wykonać lub zweryfikować backupu, zatrzymaj ryzykowny
+  zakres. Nie zakładaj, że backup działa tylko dlatego, że jest skonfigurowany.
+- Nie uruchamiaj migracji produkcyjnych ani poleceń administracyjnych bez
+  wyraźnej autoryzacji właściciela projektu.
+
+D. BEZPIECZNE I KOMPATYBILNE MIGRACJE
+Jeżeli zmiana schematu jest naprawdę niezbędna:
+1. Udowodnij, że nie da się jej wykonać wyłącznie w warstwie UI.
+2. Preferuj migracje addytywne — najpierw dodawaj, nie usuwaj.
+3. Zachowaj kompatybilność starego i nowego formatu danych.
+4. Przetestuj migrację na kopii reprezentatywnych danych.
+5. Porównaj liczbę rekordów, relacje, wartości krytyczne i integralność
+   przed oraz po migracji.
+6. Zapewnij idempotencję, transakcje, obsługę błędów i bezpieczne ponowienie.
+7. Przygotuj i zweryfikuj plan rollbacku. Rollback kodu nie cofa automatycznie
+   zmian w bazie.
+8. Nie usuwaj starych struktur w ramach samego redesignu.
+
+E. UI FIRST — ZACHOWAJ ISTNIEJĄCE KONTRAKTY
+- Preferuj zmiany w komponentach prezentacyjnych, CSS, layoutach i tokenach.
+- Zachowaj endpointy, kontrakty API, nazwy i typy pól, semantykę odpowiedzi,
+  kody błędów, walidację, server actions, hooks, event handlers, query keys,
+  cache/invalidation, realtime, middleware, RLS, CSRF, rate limiting
+  i kontrole uprawnień.
+- Nie usuwaj ani nie obchodź mechanizmów biznesowych tylko dlatego,
+  że utrudniają redesign.
+- Nie przenoś sekretów do kodu klienta ani nie osłabiaj zabezpieczeń.
+
+F. OCHRONA DANYCH UŻYTKOWNIKA
+Zachowaj wszystkie istniejące dane, w szczególności konta, profile, sesje,
+powiązania kont, BrawlCoins i ledger, zakupy, nagrody, ekwipunki, misje,
+postęp, osiągnięcia, znajomych, zaproszenia, blokady, kluby, członkostwa,
+rankingi, statystyki, Wrapped, ulubione, zgłoszenia i ustawienia.
+To lista kontrolna — rzeczywisty schemat projektu jest źródłem prawdy.
+
+G. TESTY BLOKUJĄCE WYDANIE
+Przed uznaniem redesignu za ukończony:
+- porównaj trasy, funkcje i kluczowe ścieżki przed/po;
+- przetestuj rejestrację, logowanie, wylogowanie i dostęp do istniejących kont;
+- przetestuj odczyt/zapis profilu i ustawień;
+- przetestuj walutę, zakupy, nagrody, misje, osiągnięcia i ekwipunek;
+- przetestuj znajomych, kluby, rankingi i pozostałe istniejące funkcje;
+- sprawdź uprawnienia i izolację danych pomiędzy użytkownikami;
+- wykonaj dostępne testy, lint, typecheck i build.
+
+Każdy regres danych, logowania, autoryzacji lub logiki biznesowej blokuje
+wydanie. Nie oznaczaj testu jako zaliczonego, jeśli go nie wykonano.
+Nie deklaruj bezpieczeństwa danych bez dowodów.
+
+H. BEZPIECZNY WORKFLOW I ZASADA STOP
+Pracuj na osobnej gałęzi i przez Pull Request. Wprowadzaj małe, logiczne
+zmiany. Nie łącz redesignu z niepowiązanym refaktoringiem backendu.
+Nie wdrażaj na produkcję ani nie zmieniaj konfiguracji produkcyjnej bez
+autoryzacji. Jeśli nie rozumiesz skutków zmiany dla danych, kont,
+autoryzacji lub logiki biznesowej — zatrzymaj się i zaproponuj
+bezpieczniejszą alternatywę.
+
+PRIORYTETY:
+1. Integralność i poufność danych użytkowników.
+2. Ciągłość działania kont, logowania i funkcji biznesowych.
+3. Bezpieczeństwo i kompatybilność istniejącej architektury.
+4. Dopiero potem redesign UI/UX i refaktoryzacja.
+
+
+============================================================
+3. CAŁKOWITE WYELIMINOWANIE WYGLĄDU TYPOWEGO DLA VIBECODINGU
+============================================================
+
+Potraktuj ten punkt jako jeden z najważniejszych elementów całego zadania.
+
+Przeanalizuj projekt pod kątem charakterystycznych błędów i schematów wizualnych często spotykanych w interfejsach generowanych automatycznie.
+
+Nie chcę generycznego wyglądu znanego z popularnych generatorów stron, szablonów dashboardów i gotowych zestawów komponentów.
+
+W szczególności unikaj:
+
+A. GENERYCZNEJ ESTETYKI DASHBOARDU
+- identycznych kart powtarzanych w całym serwisie,
+- niekończących się siatek prostokątnych paneli,
+- układów, w których każdy element ma osobne tło, obramowanie i zaokrąglenie,
+- mechanicznego rozmieszczania wszystkich informacji w równych kafelkach,
+- identycznej kompozycji każdej podstrony,
+- przesadnego używania paneli i kontenerów bez uzasadnienia funkcjonalnego.
+
+B. TYPOWYCH ELEMENTÓW GENEROWANYCH PRZEZ AI
+- przypadkowych gradientów,
+- nadmiernych efektów glassmorphism,
+- przesadnych neonowych poświat,
+- rozmytych, kolorowych plam w tle,
+- przypadkowych dekoracyjnych okręgów,
+- nieuzasadnionych efektów świecenia,
+- przesadnie dużych nagłówków,
+- losowych ikon i emoji używanych jako zamiennik prawdziwego designu,
+- generycznych ilustracji niezwiązanych z marką,
+- przesadnie ozdobnych przycisków,
+- dekoracji, które nie pełnią żadnej funkcji.
+
+C. POWTARZALNOŚCI I BRAKU CHARAKTERU
+- jednakowych kart dla różnych typów informacji,
+- identycznych sekcji na wszystkich podstronach,
+- powtarzania tego samego schematu nagłówek + opis + trzy kafelki,
+- stosowania tych samych komponentów w sytuacjach, które wymagają różnych rozwiązań,
+- nadmiernej symetrii i przewidywalności układu.
+
+D. NIEPROFESJONALNEJ TYPOGRAFII
+- przypadkowego mieszania wielu fontów,
+- zbyt dużych odstępów między literami,
+- nieprzemyślanej hierarchii nagłówków,
+- tekstów o zbyt niskim kontraście,
+- zbyt małych opisów,
+- niekonsekwentnych rozmiarów tekstu,
+- sztucznego powiększania każdego nagłówka.
+
+E. NIEPROFESJONALNYCH DETALI
+- niespójnych ikon,
+- przypadkowych obramowań,
+- niejednakowych promieni zaokrągleń,
+- przypadkowych cieni,
+- nadmiernego używania separatorów,
+- niekonsekwentnych odstępów,
+- przycisków o różnych wysokościach bez uzasadnienia,
+- elementów wyglądających jak niedokończone placeholdery.
+
+Nie oznacza to, że każdy gradient, panel, cień, karta lub zaokrąglenie jest zabronione. Każdy taki element musi jednak mieć konkretne uzasadnienie projektowe i być częścią świadomego systemu wizualnego.
+
+Najważniejsza zasada:
+NIE DODAWAJ EFEKTÓW DLA SAMEGO EFEKTU. KAŻDY ELEMENT MA WYNIKAĆ Z FUNKCJI, HIERARCHII LUB TOŻSAMOŚCI MARKI.
+
+============================================================
+4. STWÓRZ WŁASNĄ, ROZPOZNAWALNĄ TOŻSAMOŚĆ WIZUALNĄ BRAWLDAILY
+============================================================
+
+BrawlDaily nie może wyglądać jak przerobiony szablon panelu administracyjnego.
+
+To produkt związany z grą Brawl Stars, ale nie oznacza to, że cały interfejs powinien przypominać przypadkową fanowską stronę, kolorową zabawkę albo przesadnie krzykliwy interfejs mobilnej gry.
+
+Znajdź odpowiedni balans pomiędzy:
+- profesjonalnym produktem internetowym,
+- nowoczesną platformą gamingową,
+- charakterystyczną tożsamością BrawlDaily,
+- czytelnym i funkcjonalnym interfejsem,
+- odpowiednią energią wizualną.
+
+Projekt powinien mieć własny charakter, który da się rozpoznać bez konieczności czytania logo.
+
+Zaprojektuj spójną koncepcję obejmującą:
+- główną paletę kolorystyczną,
+- kolory akcentowe,
+- kolory tła,
+- kolory powierzchni i paneli,
+- kolory stanów aktywnych,
+- kolory informacji, sukcesu, ostrzeżeń i błędów,
+- system typograficzny,
+- system odstępów,
+- system obramowań,
+- system cieni,
+- system ikon,
+- styl przycisków,
+- styl interaktywnych elementów,
+- charakterystyczne elementy marki.
+
+Nie kopiuj bezpośrednio interfejsu Brawl Stars ani innych istniejących serwisów. Inspiracja klimatem gry jest mile widziana, ale BrawlDaily musi mieć własną identyfikację.
+
+Kolory powinny tworzyć spójny system, a nie przypadkową mieszankę.
+
+Nie narzucam konkretnej palety. Najpierw oceń aktualny projekt, a następnie zaproponuj rozwiązanie, które będzie najlepiej pasowało do marki i treści serwisu.
+
+============================================================
+5. PROFESJONALNY SYSTEM DESIGNU
+============================================================
+
+Zamiast poprawiać każdą stronę osobno i tworzyć przypadkowe style, opracuj jeden spójny system designu.
+
+System powinien zawierać:
+
+5.1. KOLORY
+Utwórz centralne tokeny kolorystyczne. Komponenty powinny korzystać z tych tokenów zamiast posiadać przypadkowe, niezależne wartości.
+
+5.2. TYPOGRAFIA
+Ustal konsekwentną skalę:
+- tekstów pomocniczych,
+- tekstów podstawowych,
+- etykiet,
+- nagłówków sekcji,
+- nagłówków stron,
+- najważniejszych wartości liczbowych.
+
+Zadbaj o czytelność i prawidłowe proporcje.
+
+5.3. ODSTĘPY
+Wprowadź konsekwentny system odstępów. Unikaj sytuacji, w których podobne elementy mają przypadkowo różne marginesy i paddingi.
+
+5.4. KOMPONENTY
+Zaprojektuj spójne zasady dla:
+- przycisków,
+- pól formularzy,
+- kart,
+- list,
+- tabel,
+- zakładek,
+- menu,
+- dropdownów,
+- tooltipów,
+- modalów,
+- komunikatów,
+- badge'y,
+- wskaźników postępu,
+- elementów nawigacyjnych.
+
+Nie wymuszaj jednak jednego wyglądu wszystkich komponentów. Ich wygląd powinien wynikać z funkcji.
+
+5.5. STANY KOMPONENTÓW
+Każdy interaktywny element powinien mieć przemyślane stany:
+- domyślny,
+- hover,
+- focus,
+- active,
+- selected,
+- disabled,
+- loading,
+- success,
+- error.
+
+5.6. KONSEKWENCJA
+Ten sam typ elementu powinien wyglądać i zachowywać się tak samo w całym serwisie, chyba że istnieje uzasadniony powód do zastosowania innego wariantu.
+
+============================================================
+6. NAWIGACJA I STRUKTURA CAŁEGO SERWISU
+============================================================
+
+BrawlDaily posiada wiele sekcji. Nawigacja musi sprawiać wrażenie zaprojektowanej specjalnie dla dużego produktu, a nie przypadkowej listy linków.
+
+Przeanalizuj aktualną nawigację, która obejmuje między innymi:
+- Start,
+- Misje,
+- Osiągnięcia,
+- BrawlCoins,
+- Market,
+- Karnet sezonowy,
+- Ekwipunek,
+- Rankingi,
+- Znajomi,
+- Profil,
+- Połącz konto,
+- Statystyki,
+- Wrapped,
+- Zadymiarze,
+- Kluby,
+- Mapy,
+- Wyszukiwarka,
+- Losowy element,
+- Ulubione,
+- Zgłoszenia,
+- Pomoc,
+- Ustawienia.
+
+Zaprojektuj czytelną architekturę nawigacji.
+
+Wymagania:
+- użytkownik musi łatwo rozumieć, w jakiej części serwisu się znajduje,
+- aktywna podstrona musi być jednoznacznie oznaczona,
+- najważniejsze sekcje powinny być łatwo dostępne,
+- mniej istotne elementy mogą być logicznie pogrupowane,
+- nawigacja nie może przytłaczać,
+- przejścia między sekcjami powinny być intuicyjne,
+- układ musi działać na komputerach i telefonach.
+
+Nie usuwaj żadnych istniejących pozycji nawigacyjnych bez wcześniejszego sprawdzenia ich funkcji.
+
+Jeśli aktualna nawigacja jest zbyt rozbudowana, uporządkuj ją, zamiast bezmyślnie ukrywać funkcje.
+
+============================================================
+7. STRONA GŁÓWNA — NAJWAŻNIEJSZA WIZYTÓWKA PRODUKTU
+============================================================
+
+Strona główna powinna natychmiast pokazywać, że BrawlDaily jest kompletną platformą, a nie zwykłą stroną z kilkoma funkcjami.
+
+Zaprojektuj ją od nowa pod kątem:
+- pierwszego wrażenia,
+- hierarchii informacji,
+- czytelności,
+- atrakcyjności wizualnej,
+- łatwego dostępu do najważniejszych funkcji,
+- charakterystycznego stylu marki.
+
+Nie stosuj automatycznie klasycznego układu z ogromnym nagłówkiem, krótkim opisem i trzema identycznymi kartami.
+
+Przemyśl kompozycję strony.
+
+Strona powinna mieć:
+- wyraźnie zaprojektowany obszar wprowadzający,
+- dobrze widoczne najważniejsze informacje,
+- logicznie rozmieszczone sekcje,
+- odpowiednie proporcje między tekstem a elementami wizualnymi,
+- wyraźne priorytety,
+- dobrze zaprojektowane przejścia do innych funkcji.
+
+Wykorzystuj istniejące dane i funkcje, jeśli są dostępne.
+
+Nie wymyślaj liczb tylko po to, aby strona wyglądała na bardziej rozbudowaną.
+
+============================================================
+8. KAŻDA PODSTRONA MUSI MIEĆ ODPOWIEDNI CHARAKTER
+============================================================
+
+Nie kopiuj jednego layoutu na wszystkie podstrony.
+
+Każda sekcja ma inną funkcję, dlatego powinna otrzymać odpowiednią kompozycję.
+
+Przykładowe kierunki:
+
+MISJE:
+Powinny eksponować cele, postęp, statusy i nagrody. Informacje muszą być łatwe do przeskanowania.
+
+OSIĄGNIĘCIA:
+Powinny podkreślać kolekcjonowanie, progres i odblokowywanie. Zadbaj o czytelną prezentację stanu osiągnięć.
+
+BRAWLCOINS:
+Powinny mieć wyraźną hierarchię informacji dotyczących waluty, jej historii i dostępnych możliwości.
+
+MARKET:
+Powinien przypominać dopracowany sklep cyfrowy, z czytelną prezentacją produktów, cen, szczegółów i dostępnych działań. Nie twórz fikcyjnych ofert.
+
+KARNET SEZONOWY:
+Powinien posiadać własną, charakterystyczną kompozycję z czytelnym przedstawieniem progresu i poziomów.
+
+EKWIPUNEK:
+Powinien dobrze prezentować kolekcję użytkownika, jej kategorie, szczegóły i stany poszczególnych elementów.
+
+RANKINGI:
+Powinny być czytelne, uporządkowane i odpowiednio eksponować pozycje, wyniki oraz różnice między użytkownikami.
+
+ZNAJOMI:
+Powinni mieć przejrzysty interfejs zarządzania relacjami i przeglądania dostępnych informacji.
+
+PROFIL:
+Powinien wyglądać jak profesjonalna karta użytkownika, z dobrze przemyślaną hierarchią danych.
+
+STATYSTYKI:
+Powinny wykorzystywać odpowiednie wykresy, zestawienia i prezentację danych. Nie dodawaj wykresów tylko dla dekoracji.
+
+WRAPPED:
+Może mieć bardziej wyjątkowy, narracyjny i wizualnie atrakcyjny charakter. Powinien wyróżniać się na tle zwykłych podstron.
+
+ZADYMIARZE:
+Powinni być prezentowani w sposób czytelny, atrakcyjny i odpowiedni dla kolekcji postaci z gry.
+
+KLUBY:
+Powinny jasno przedstawiać informacje o klubach i ich członkach.
+
+MAPY:
+Powinny odpowiednio eksponować informacje dotyczące map, ich kategorii i dostępnych szczegółów.
+
+WYSZUKIWARKA:
+Powinna być szybka, czytelna i funkcjonalna.
+
+ULUBIONE:
+Powinny umożliwiać łatwe przeglądanie zapisanych elementów.
+
+ZGŁOSZENIA, POMOC I USTAWIENIA:
+Powinny mieć profesjonalny, uporządkowany charakter i nie mogą sprawiać wrażenia mniej dopracowanych od głównych sekcji.
+
+Nie musisz wprowadzać zupełnie różnych palet kolorystycznych dla poszczególnych podstron. Chodzi o różnicowanie kompozycji i sposobu prezentacji informacji przy zachowaniu wspólnej tożsamości.
+
+============================================================
+9. KOMPONENTY — MNIEJ SZABLONOWOŚCI, WIĘCEJ ŚWIADOMEGO PROJEKTOWANIA
+============================================================
+
+Przeanalizuj wszystkie powtarzające się komponenty.
+
+Nie usuwaj kart, paneli ani tabel automatycznie. Zastanów się, czy ich obecna forma jest uzasadniona.
+
+Zastosuj odpowiednie rozwiązania:
+- listy, gdy użytkownik ma porównywać wiele podobnych pozycji,
+- tabele, gdy ważne są konkretne wartości i porównania,
+- karty, gdy elementy są niezależnymi jednostkami,
+- sekcje bez dodatkowego kontenera, gdy wystarczy odpowiednia hierarchia,
+- panele szczegółów, gdy użytkownik potrzebuje kontekstu,
+- zakładki, gdy trzeba uporządkować powiązane treści,
+- modale tylko wtedy, gdy rzeczywiście poprawiają przepływ użytkownika.
+
+Unikaj tworzenia osobnego prostokątnego kontenera dla każdego pojedynczego tekstu, liczby i ikony.
+
+Nie przesadzaj z promieniami zaokrągleń. Nie wszystko musi być maksymalnie zaokrąglone.
+
+Nie dodawaj cieni do każdego elementu.
+
+Nie stosuj identycznych kart dla osiągnięć, produktów, statystyk, profili i misji.
+
+============================================================
+10. IKONY, GRAFIKI I ELEMENTY WIZUALNE
+============================================================
+
+Wizualna jakość BrawlDaily nie może opierać się na losowych emoji i przypadkowych ikonach.
+
+Zadbaj o:
+- jeden spójny styl ikon,
+- konsekwentne rozmiary,
+- prawidłowe proporcje,
+- właściwe wyrównanie,
+- odpowiedni kontrast,
+- czytelność w małych rozmiarach.
+
+Jeżeli projekt wykorzystuje grafiki związane z Brawl Stars, sprawdź ich aktualny sposób prezentacji.
+
+Nie zastępuj istniejących, prawidłowych grafik losowymi ilustracjami wygenerowanymi przez AI.
+
+Nie twórz przypadkowych obrazów postaci, przedmiotów ani elementów gry, które mogłyby wprowadzać użytkowników w błąd.
+
+Jeżeli brakuje odpowiedniej grafiki:
+- wykorzystaj profesjonalny placeholder,
+- zachowaj odpowiednie proporcje,
+- przygotuj miejsce na późniejsze dodanie właściwego assetu,
+- nie udawaj, że placeholder jest prawdziwym elementem gry.
+
+Wszystkie obrazy powinny mieć odpowiednie kadrowanie i nie mogą być rozciągane.
+
+============================================================
+11. RESPONSYWNOŚĆ — TELEFONY SĄ TAK SAMO WAŻNE JAK KOMPUTERY
+============================================================
+
+Nie traktuj wersji mobilnej jako pomniejszonej wersji desktopowej.
+
+Zaprojektuj interfejs osobno z uwzględnieniem ograniczeń każdego rozmiaru ekranu.
+
+SPRAWDŹ:
+- małe telefony,
+- standardowe telefony,
+- większe telefony,
+- tablety,
+- laptopy,
+- duże monitory.
+
+Na urządzeniach mobilnych:
+- nawigacja musi być wygodna,
+- teksty muszą pozostać czytelne,
+- przyciski muszą mieć odpowiednie rozmiary,
+- elementy nie mogą wychodzić poza ekran,
+- tabele muszą mieć przemyślaną obsługę,
+- karty nie mogą być zbyt ciasne,
+- sekcje nie mogą zajmować niepotrzebnie ogromnej wysokości,
+- ważne funkcje muszą pozostać łatwo dostępne.
+
+Nie rozwiązuj responsywności przez samo zmniejszanie wszystkich elementów.
+
+Jeśli układ desktopowy nie sprawdza się na telefonie, zaprojektuj odpowiedni wariant mobilny.
+
+============================================================
+12. MIKROINTERAKCJE I ANIMACJE
+============================================================
+
+Animacje mają zwiększać jakość odbioru produktu, a nie demonstrować możliwości CSS.
+
+Wprowadź subtelne i przemyślane interakcje:
+- odpowiednie reakcje przycisków,
+- płynne przejścia między stanami,
+- czytelne informacje o ładowaniu,
+- animacje postępu, jeśli pomagają zrozumieć zmianę,
+- odpowiednie reakcje elementów interaktywnych,
+- delikatne animacje pojawiania się wybranych treści.
+
+Zasady:
+- animacje muszą być krótkie i naturalne,
+- nie mogą spowalniać obsługi strony,
+- nie mogą utrudniać czytania,
+- nie mogą występować bez powodu,
+- nie stosuj przesadnych efektów parallax,
+- nie animuj wszystkiego,
+- respektuj ustawienie prefers-reduced-motion.
+
+Dobra mikrointerakcja powinna być zauważalna dzięki jakości, a nie dzięki przesadzie.
+
+============================================================
+13. STANY PUSTE, ŁADOWANIE I BŁĘDY
+============================================================
+
+Profesjonalny produkt nie może wyglądać dobrze wyłącznie wtedy, gdy wszystkie dane są dostępne.
+
+Zaprojektuj odpowiednie stany:
+- ładowania,
+- braku danych,
+- braku wyników wyszukiwania,
+- błędu pobierania danych,
+- braku połączenia,
+- braku zalogowanego użytkownika,
+- braku dostępnych elementów,
+- niedostępnej funkcji,
+- sukcesu wykonanej czynności.
+
+Unikaj pustych, przypadkowych przestrzeni.
+
+Nie stosuj wszędzie identycznych skeletonów.
+
+Komunikaty powinny być zrozumiałe, krótkie i pomocne.
+
+Nie pokazuj użytkownikowi błędów technicznych, jeśli można przedstawić je w bardziej przystępny sposób.
+
+Nie ukrywaj jednak rzeczywistych błędów systemu.
+
+============================================================
+14. DOSTĘPNOŚĆ I JAKOŚĆ UŻYTKOWANIA
+============================================================
+
+Zadbaj o profesjonalny standard dostępności.
+
+Sprawdź:
+- kontrast tekstów,
+- widoczność focus,
+- obsługę klawiaturą,
+- semantykę elementów,
+- etykiety formularzy,
+- komunikaty dla czytników ekranu,
+- czytelność informacji o błędach,
+- wielkość obszarów klikalnych,
+- zrozumiałość ikon.
+
+Nie używaj samego koloru jako jedynego sposobu przekazywania informacji.
+
+Nie zmniejszaj czytelności tylko po to, żeby zmieścić więcej informacji na ekranie.
+
+============================================================
+15. WYDAJNOŚĆ I JAKOŚĆ TECHNICZNA
+============================================================
+
+Redesign nie może pogorszyć działania serwisu.
+
+Zadbaj o:
+- brak niepotrzebnych bibliotek,
+- brak zbędnych zależności,
+- brak niepotrzebnych animacji obciążających urządzenie,
+- optymalizację grafik,
+- ograniczenie niepotrzebnych rerenderów,
+- zachowanie istniejących mechanizmów ładowania danych,
+- poprawność działania formularzy,
+- brak błędów konsoli,
+- brak błędów TypeScript,
+- brak błędów builda.
+
+Nie wprowadzaj ciężkich rozwiązań tylko dla uzyskania prostego efektu wizualnego.
+
+Nie zamieniaj działających komponentów na znacznie bardziej skomplikowane implementacje bez uzasadnienia.
+
+============================================================
+16. SPOSÓB REALIZACJI — NIE WPROWADZAJ WSZYSTKIEGO CHAOTYCZNIE
+============================================================
+
+Wykonuj zadanie etapami.
+
+ETAP 1 — AUDYT
+- przeanalizuj cały projekt,
+- sprawdź wszystkie podstrony,
+- zidentyfikuj najważniejsze problemy wizualne,
+- zidentyfikuj powtarzające się błędy,
+- sprawdź responsywność,
+- ustal, które komponenty są wspólne.
+
+ETAP 2 — KONCEPCJA
+- określ kierunek artystyczny,
+- opracuj system designu,
+- ustal paletę kolorystyczną,
+- ustal typografię,
+- ustal system odstępów,
+- zaprojektuj zasady komponentów,
+- zaplanuj nową architekturę nawigacji.
+
+ETAP 3 — FUNDAMENTY
+- wdroż tokeny,
+- uporządkuj style globalne,
+- przygotuj wspólne komponenty,
+- zadbaj o spójność stanów,
+- usuń niepotrzebne duplikacje stylów.
+
+ETAP 4 — REDESIGN
+- przeprojektuj główną strukturę,
+- przebuduj stronę główną,
+- przeprojektuj wszystkie istniejące podstrony,
+- dopasuj komponenty do ich funkcji,
+- popraw responsywność,
+- dopracuj interakcje.
+
+ETAP 5 — KONTROLA
+- przejdź przez wszystkie podstrony,
+- sprawdź najważniejsze ścieżki użytkownika,
+- sprawdź wersję mobilną,
+- sprawdź wersję desktopową,
+- sprawdź stany ładowania i błędów,
+- sprawdź działanie przycisków i formularzy,
+- sprawdź build,
+- napraw wykryte problemy.
+
+Nie kończ zadania po przebudowaniu strony głównej. Redesign musi obejmować cały istniejący serwis.
+
+Jeśli ograniczenia środowiska lub czasu uniemożliwiają wykonanie wszystkiego w jednym przebiegu, nie udawaj, że całość została ukończona. Zrealizuj możliwie największą spójną część, a następnie jasno wskaż, co pozostało.
+
+============================================================
+17. KRYTERIA JAKOŚCI — JAK POZNAĆ, ŻE REDESIGN SIĘ UDAŁ
+============================================================
+
+Po zakończeniu prac oceń projekt według następujących kryteriów:
+
+1. Tożsamość:
+Czy BrawlDaily ma własny, rozpoznawalny styl?
+
+2. Profesjonalizm:
+Czy interfejs wygląda jak dopracowany produkt, a nie wygenerowany szablon?
+
+3. Spójność:
+Czy wszystkie sekcje korzystają z jednego systemu designu?
+
+4. Różnorodność:
+Czy poszczególne podstrony są dopasowane do swoich funkcji, zamiast wyglądać identycznie?
+
+5. Hierarchia:
+Czy użytkownik od razu rozumie, co jest najważniejsze?
+
+6. Czytelność:
+Czy informacje są łatwe do odnalezienia i zrozumienia?
+
+7. Responsywność:
+Czy strona jest równie dopracowana na telefonie i komputerze?
+
+8. Funkcjonalność:
+Czy wszystkie dotychczasowe funkcje nadal działają?
+
+9. Detale:
+Czy ikony, odstępy, typografia, obramowania i animacje są konsekwentne?
+
+10. Oryginalność:
+Czy projekt ma własny charakter i nie przypomina generycznego dashboardu?
+
+Każdy z tych punktów musi zostać potraktowany poważnie.
+
+============================================================
+18. CZEGO ABSOLUTNIE NIE ROBIĆ
+============================================================
+
+- Nie wykonuj jedynie zmiany kolorów.
+- Nie ograniczaj redesignu do strony głównej.
+- Nie stosuj jednego szablonu na wszystkich podstronach.
+- Nie dodawaj gradientów bez uzasadnienia.
+- Nie dodawaj losowych neonowych efektów.
+- Nie twórz dziesiątek kart tylko po to, żeby wypełnić przestrzeń.
+- Nie używaj emoji jako podstawowego systemu ikon.
+- Nie przesadzaj z zaokrągleniami.
+- Nie przesadzaj z cieniami.
+- Nie twórz przypadkowych animacji.
+- Nie zmieniaj funkcjonalności bez potrzeby.
+- Nie usuwaj istniejących elementów serwisu.
+- Nie twórz fikcyjnych danych.
+- Nie zostawiaj niedokończonych podstron.
+- Nie ignoruj wersji mobilnej.
+- Nie uznawaj samego poprawnego uruchomienia projektu za dowód ukończenia redesignu.
+
+============================================================
+19. OSTATECZNE POLECENIE
+============================================================
+
+Przeprowadź kompleksowy redesign BrawlDaily zgodnie ze wszystkimi powyższymi wymaganiami.
+
+Najważniejszy rezultat to profesjonalny, spójny, charakterystyczny i dopracowany interfejs, który nie sprawia wrażenia typowego projektu wygenerowanego przez AI.
+
+Chcę, aby BrawlDaily wyglądało jak prawdziwy, rozwijany produkt internetowy z własną marką, przemyślaną architekturą, dopracowanymi detalami i wysoką jakością UX/UI.
+
+Nie próbuj osiągnąć profesjonalnego wyglądu przez dodawanie jak największej liczby efektów. Osiągnij go przez dobre decyzje projektowe, odpowiednią hierarchię, typografię, kompozycję, konsekwencję i dbałość o szczegóły.
+
+Nie kopiuj gotowego szablonu. Nie twórz kolejnego generycznego dashboardu. Zaprojektuj BrawlDaily jako BrawlDaily.
+
+Zachowaj istniejący produkt i jego funkcjonalności. Zmień sposób, w jaki jest zaprojektowany i odbierany.
+
+Po wykonaniu prac przedstaw krótkie podsumowanie:
+- jakie elementy wizualne zostały przeprojektowane,
+- jakie wspólne zasady designu wdrożono,
+- które podstrony zostały objęte redesignem,
+- jakie poprawki responsywności wprowadzono,
+- jakie testy zostały wykonane,
+- czy wszystkie dotychczasowe funkcje zostały zachowane,
+- czy pozostały jakiekolwiek problemy lub niedokończone elementy.
+
+Pamiętaj: celem nie jest strona, która wygląda jak „ładniejszy projekt AI”.
+Celem jest strona, która wygląda jak profesjonalny produkt, niezależnie od tego, jakich narzędzi użyto do jej stworzenia.
