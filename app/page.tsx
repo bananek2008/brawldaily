@@ -9,6 +9,7 @@ import { getUser } from '@/lib/server/session'
 import { pool } from '@/lib/db'
 import { ensureMarketSchema } from '@/lib/server/market'
 import { getSiteAssets } from '@/lib/server/site-assets'
+import { TesterBanner } from '@/components/tester-banner'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,6 +27,7 @@ export default async function Home() {
   }
   return (
     <div className="flex flex-col gap-6">
+      <TesterBanner />
       <section className="rise relative overflow-hidden bd-hero rounded-[2rem] border border-border bg-gradient-to-br from-secondary via-card to-secondary bg-cover bg-center p-6 text-center shadow-[0_24px_70px_-42px_rgba(124,140,255,.55)] sm:p-12" style={themeImage?{backgroundImage:`linear-gradient(180deg,rgba(8,10,20,.78),rgba(8,10,20,.58)),url("${themeImage}")`}:undefined}>
         <div className="bd-hero-stars" aria-hidden="true"><div className="bd-hero-star-pattern">{Array.from({length:24},(_,row)=><div key={row} className="bd-hero-star-row">{Array.from({length:44},(_,col)=><span key={`${row}-${col}`} className="bd-hero-star-tile">{siteAssets.hero_stars?<img src={siteAssets.hero_stars} alt="" />:'✦'}</span>)}</div>)}</div></div>
         <p className={`mb-3 inline-flex items-center rounded-full border border-primary/25 bg-primary/10 px-4 py-1.5 text-xs font-extrabold tracking-[.18em] uppercase ${themeImage?"text-white/80":"text-accent"}`}>Codzienne misje</p>
