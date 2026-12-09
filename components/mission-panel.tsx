@@ -16,7 +16,7 @@ export function MissionPanel({ mission: m }: { mission: Mission }) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer) }, [])
   const unlockLeft = p?.unlockAt ? Math.max(0, new Date(p.unlockAt).getTime() - now) : 0
-  const unlockLabel = unlockLeft >= 86400000 ? `${Math.floor(unlockLeft / 86400000)} d ${String(Math.floor(unlockLeft / 3600000) % 24).padStart(2,'0')} godz. ${String(Math.floor(unlockLeft / 60000) % 60).padStart(2,'0')} min` : `${String(Math.floor(unlockLeft / 3600000)).padStart(2,'0')}:${String(Math.floor(unlockLeft / 60000) % 60).padStart(2,'0')}:${String(Math.floor(unlockLeft / 1000) % 60).padStart(2,'0')}`
+  const unlockLabel = `${Math.floor(unlockLeft / 86400000)}:${String(Math.floor(unlockLeft / 3600000) % 24).padStart(2,'0')}:${String(Math.floor(unlockLeft / 60000) % 60).padStart(2,'0')}:${String(Math.floor(unlockLeft / 1000) % 60).padStart(2,'0')}`
 
   async function claim() {
     setBusy(true)
