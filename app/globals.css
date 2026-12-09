@@ -796,3 +796,56 @@ html[data-motion='reduce'] .bd-hero-star-pattern { animation: none !important; }
   }
   .bd-hero-star-tile img { width: 54px; height: 54px; }
 }
+
+
+/* Seamless oversized hero-star field: move by an exact repeat vector so the loop never jumps. */
+.bd-hero-star-pattern {
+  top: -82% !important;
+  left: -32% !important;
+  gap: 34px !important;
+  transform: rotate(17deg) scale(1.08) !important;
+  transform-origin: center;
+  animation: bd-star-pattern-drift 29.3s linear infinite !important;
+  will-change: translate;
+}
+.bd-hero-star-row { gap: 34px !important; }
+.bd-hero-star-row:nth-child(even) { margin-left: 46px !important; }
+.bd-hero-star-tile {
+  flex: 0 0 92px !important;
+  width: 92px !important;
+  height: 92px !important;
+  opacity: .28 !important;
+}
+.bd-hero-star-tile img {
+  display: block;
+  width: 92px !important;
+  height: 92px !important;
+  opacity: 1 !important;
+  object-fit: contain;
+}
+@keyframes bd-star-pattern-drift {
+  from { translate: 0 0; }
+  to { translate: 252px -252px; }
+}
+@media (max-width: 640px) {
+  .bd-hero-star-pattern {
+    top: -78% !important;
+    left: -115% !important;
+    gap: 30px !important;
+    transform: rotate(17deg) scale(1.12) !important;
+    animation-duration: 26s !important;
+  }
+  .bd-hero-star-row { gap: 30px !important; }
+  .bd-hero-star-row:nth-child(even) { margin-left: 41px !important; }
+  .bd-hero-star-tile {
+    flex-basis: 82px !important;
+    width: 82px !important;
+    height: 82px !important;
+    opacity: .28 !important;
+  }
+  .bd-hero-star-tile img { width: 82px !important; height: 82px !important; }
+  @keyframes bd-star-pattern-drift {
+    from { translate: 0 0; }
+    to { translate: 224px -224px; }
+  }
+}
