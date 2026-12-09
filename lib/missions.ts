@@ -459,7 +459,7 @@ const seasonal = fromGroups('seasonal', 'S', [
     howEn: 'Claim rewards for missions and achievements. Administrator adjustments do not count.',
     unit: 'BC',
     capability: 'platform',
-    thresholds: [100, 500, 1200, 2600, 5000],
+    thresholds: [100, 250, 500, 800, 1200, 1800, 2600, 3600, 5000],
   },
   {
     title: (n) => `Misje w sezonie: ${n}`,
@@ -470,7 +470,7 @@ const seasonal = fromGroups('seasonal', 'S', [
     howEn: 'Complete missions and claim their rewards.',
     unit: 'misji',
     capability: 'platform',
-    thresholds: [10, 50, 120, 230, 400],
+    thresholds: [10, 25, 50, 80, 120, 170, 230, 300, 400],
   },
   {
     title: (n) => `Regularność: ${n} dni`,
@@ -481,7 +481,7 @@ const seasonal = fromGroups('seasonal', 'S', [
     howEn: 'Sign in to BrawlDaily on different days; they do not have to be consecutive.',
     unit: 'dni',
     capability: 'platform',
-    thresholds: [5, 15, 30, 50, 75],
+    thresholds: [5, 10, 15, 20, 30, 40, 50, 60, 75],
   },
   {
     title: (n) => `Trofea w sezonie: ${n}`,
@@ -492,7 +492,7 @@ const seasonal = fromGroups('seasonal', 'S', [
     howEn: SYNC_EN,
     unit: 'trofeów',
     capability: 'api',
-    thresholds: [200, 900, 2000, 3800, 7000],
+    thresholds: [200, 500, 900, 1400, 2000, 2800, 3800, 5000, 7000],
   },
   {
     title: (n) => `Osiągnięcia w sezonie: ${n}`,
@@ -503,9 +503,9 @@ const seasonal = fromGroups('seasonal', 'S', [
     howEn: 'Keep an eye on the Achievements tab and meet new conditions.',
     unit: 'osiągnięć',
     capability: 'platform',
-    thresholds: [3, 10, 20, 35, 60],
+    thresholds: [3, 6, 10, 15, 20, 27, 35, 45, 60],
   },
-])
+]).filter((_, index) => index % 9 % 2 === 0)
 
 const unlimited = fromGroups('unlimited', 'U', [
   {
