@@ -57,17 +57,17 @@ export function MissionCycleCountdown({ category }: { category: Category | 'all'
 
   const label = category === 'all' ? 'Wybierz kategorię misji' : CATEGORY_LABEL[category]
   if (category === 'all') {
-    return <section className="bd-mission-cycle rounded-2xl border p-4"><p className="font-heading text-lg font-black">Cykle misji</p><p className="mt-1 text-sm text-muted-foreground">Każda kategoria ma własny termin odnowienia. Wybierz zakładkę, aby zobaczyć dokładne odliczanie.</p></section>
+    return <section className="bd-tester-banner rounded-2xl border p-4"><p className="font-heading text-lg font-black">Cykle misji</p><p className="mt-1 text-sm text-muted-foreground">Każda kategoria ma własny termin odnowienia. Wybierz zakładkę, aby zobaczyć dokładne odliczanie.</p></section>
   }
   if (category === 'unlimited') {
-    return <section className="bd-mission-cycle rounded-2xl border p-4"><p className="font-heading text-lg font-black">Misje bezterminowe</p><p className="mt-1 text-sm text-muted-foreground">Te misje nie wygasają i nie mają cyklicznego resetu.</p></section>
+    return <section className="bd-tester-banner rounded-2xl border p-4"><p className="font-heading text-lg font-black">Misje bezterminowe</p><p className="mt-1 text-sm text-muted-foreground">Te misje nie wygasają i nie mają cyklicznego resetu.</p></section>
   }
   const days = left === null ? '--' : String(Math.floor(left / 86400000))
   const hours = left === null ? '--' : String(Math.floor(left / 3600000) % 24).padStart(2, '0')
   const minutes = left === null ? '--' : String(Math.floor(left / 60000) % 60).padStart(2, '0')
   const seconds = left === null ? '--' : String(Math.floor(left / 1000) % 60).padStart(2, '0')
   return (
-    <section className="bd-mission-cycle rounded-2xl border p-4 sm:p-5" aria-live="off">
+    <section className="bd-tester-banner rounded-2xl border p-4 sm:p-5" aria-live="off">
       <p className="text-xs font-black uppercase tracking-wider text-muted-foreground">Koniec aktualnego cyklu · {label}</p>
       <p className="mt-2 font-heading text-2xl font-black tabular-nums sm:text-3xl">{days} dni · {hours} godz · {minutes} min · {seconds} sek</p>
       <p className="mt-1 text-xs text-muted-foreground">Odliczanie do odnowienia misji, godz. 00:00 czasu polskiego.</p>
