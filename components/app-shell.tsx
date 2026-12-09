@@ -194,7 +194,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <SeasonThemeSync/>
       <SeasonEndRewards/>
       <header className="bd-app-header sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-border bg-background/85 px-4 backdrop-blur">
-        <LogoButton isAdmin={Boolean(me?.isAdmin)} />
+        <div className="lg:hidden"><LogoButton isAdmin={Boolean(me?.isAdmin)} /></div>
         <div className="flex items-center gap-2">
         <AccountSwitcher />
         <button
