@@ -260,7 +260,7 @@ export async function computeProgress(userId: string): Promise<{ items: Record<s
     items[m.id] = { id: m.id, value: Math.min(value, m.target), target: m.target, state, periodKey: key, bc }
   }
   // One objective at a time, with a category-specific recovery window between claims.
-  const cooldowns: Record<Category, number> = { daily: 10*60_000, weekly: 30*60_000, monthly: 2*60*60_000, seasonal: 2*60*60_000, unlimited: 4*60*60_000 }
+  const cooldowns: Record<Category, number> = { daily: 10*60_000, weekly: 30*60_000, monthly: 2*60*60_000, seasonal: 6*60*60_000, unlimited: 4*60*60_000 }
   for (const category of CATEGORIES) {
     const ordered = MISSIONS.filter((mission) => mission.category === category)
     const lastClaim = claimsRes.rows.filter((claim) => claim.period_key === periods[category].key && ordered.some((mission) => mission.id === claim.mission_id)).sort((a,b) => new Date(b.claimed_at).getTime()-new Date(a.claimed_at).getTime())[0]
@@ -269,8 +269,8 @@ export async function computeProgress(userId: string): Promise<{ items: Record<s
     for (const mission of ordered) {
       const item = items[mission.id]
       if (!item || item.state === 'inactive') continue
-      if (!previousClaimed && item.state !== 'claimed') item.state = 'locked'
-      else if (previousClaimed && item.state !== 'claimed' && unlockAt && Date.now() < new Date(unlockAt).getTime()) { item.state = 'locked'; item.unlockAt = unlockAt }
+      if (!previousClaimed && item.state !== 'claimed') { item.state = 'locked'; item.value = 0 }
+      else if (previousClaimed && item.state !== 'claimed' && unlockAt && Date.now() < new Date(unlockAt).getTime()) { item.state = 'locked'; item.value = 0; item.unlockAt = unlockAt }
       previousClaimed = item.state === 'claimed'
     }
   }
@@ -347,7 +347,7 @@ export async function claimMission(userId: string, missionId: string) {
   try {
     await client.query('BEGIN')
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`bc:${userId}`])
-    const cooldowns: Record<Category, number> = { daily: 10*60_000, weekly: 30*60_000, monthly: 2*60*60_000, seasonal: 2*60*60_000, unlimited: 4*60*60_000 }
+    const cooldowns: Record<Category, number> = { daily: 10*60_000, weekly: 30*60_000, monthly: 2*60*60_000, seasonal: 6*60*60_000, unlimited: 4*60*60_000 }
     const prefix: Record<Category,string> = { daily:'d-', weekly:'w-', monthly:'m-', seasonal:'s-', unlimited:'u-' }
     const latest = await client.query('SELECT claimed_at FROM mission_claims WHERE user_id=$1 AND period_key=$2 AND mission_id LIKE $3 ORDER BY claimed_at DESC LIMIT 1',[userId,p.periodKey,prefix[m.category]+'%'])
     if (latest.rowCount && Date.now()-new Date(latest.rows[0].claimed_at).getTime()<cooldowns[m.category]) { const unlockAt=new Date(new Date(latest.rows[0].claimed_at).getTime()+cooldowns[m.category]).toISOString(); await client.query('ROLLBACK'); return { error:'cooldown' as const, unlockAt } }
@@ -364,7 +364,7 @@ export async function claimMission(userId: string, missionId: string) {
       return { error: 'already_claimed' as const }
     }
     const result = await creditInTransaction(client, {
-      userId,amount:rewardBc,reason:`Misja ${m.code}: ${m.title}`,sourceType:'mission',sourceId:m.id,
+      userId,amount:rewardBc,reason:`Misja: ${m.title}`,sourceType:'mission',sourceId:m.id,
       idempotencyKey:`mission:${userId}:${m.id}:${p.periodKey}`,capDaily:true,
     })
     const seasonXp = await awardSeasonXpInTransaction(client,userId,m.category,m.id,p.periodKey)
