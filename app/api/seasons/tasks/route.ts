@@ -4,7 +4,7 @@ import { ensureSeasonFeaturesSchema, getTaskProgress, taskPeriod } from '@/lib/s
 import { rateLimit } from '@/lib/server/session'
 
 const CAPS:Record<string,number>={daily:120,weekly:450,seasonal:600,special:250}
-const TASK_COOLDOWNS:Record<string,number>={daily:10*60_000,weekly:30*60_000,seasonal:2*60*60_000,special:60*60_000}
+const TASK_COOLDOWNS:Record<string,number>={daily:10*60_000,weekly:30*60_000,seasonal:6*60*60_000,special:60*60_000}
 async function activeSeason(client:any){const r=await client.query("SELECT id,ends_at FROM season_definitions WHERE published=true AND paused=false AND starts_at<=now() AND ends_at>now() ORDER BY starts_at DESC LIMIT 1");return r.rows[0]??null}
 export const GET=withUser(async user=>{
  await ensureSeasonFeaturesSchema()

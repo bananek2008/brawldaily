@@ -47,7 +47,7 @@ export function SeasonsView(){
      <div className="mt-3 h-4 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-cyan-300 via-sky-400 to-fuchsia-400 shadow-[0_0_18px_rgba(103,232,249,.4)] transition-[width] duration-700" style={{width:progress+'%'}}/></div>
      <div className="mt-2 flex justify-between gap-2 text-xs text-violet-100/65"><span className="inline-flex items-center gap-1"><CurrencyMark type="xp" className="size-4"/>{claimedXp.toLocaleString('pl-PL')} XP</span><span className="inline-flex items-center gap-1">{nextXp===null?'Ukończono karnet':<><CurrencyMark type="xp" className="size-4"/>{nextXp.toLocaleString('pl-PL')} XP do poziomu {level+1}</>}</span></div>
     </div>
-    {!premium&&<button disabled={busy} onClick={()=>void action('/api/seasons/premium')} className="mt-5 min-h-12 rounded-2xl bg-amber-300 px-5 font-extrabold text-slate-950 disabled:opacity-50">Kup Premium · {Number(s.season.premium_price).toLocaleString('pl-PL')} <CurrencyMark type="brawlcoins" className="inline-block size-4 align-text-bottom"/> BC</button>}
+    {!premium&&<button disabled={busy} onClick={()=>void action('/api/seasons/premium')} className="bd-pass-purchase mt-5 min-h-12 rounded-2xl bg-amber-300 px-5 font-extrabold disabled:opacity-50">Kup Premium · {Number(s.season.premium_price).toLocaleString('pl-PL')} <CurrencyMark type="brawlcoins" className="inline-block size-4 align-text-bottom"/> BC</button>}
     {premium&&<p className="mt-4 inline-flex rounded-xl bg-emerald-400/15 px-3 py-2 text-sm font-bold text-emerald-200">✓ Premium odblokowane na ten sezon</p>}
     <p role="status" className="mt-2 text-sm text-violet-100">{note}</p>
    </div>

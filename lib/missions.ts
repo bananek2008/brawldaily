@@ -24,8 +24,8 @@ export const CAPABILITY_LABEL: Record<Capability, { label: string; hint: string 
     hint: 'Postęp liczony z aktywności w BrawlDaily po stronie serwera.',
   },
   api: {
-    label: 'Wymaga konta gry',
-    hint: 'Wymaga połączonego konta Brawl Stars. Bez niego nagroda nie jest wypłacana.',
+    label: 'Dane z Brawl Stars',
+    hint: 'Postęp jest synchronizowany z połączonego konta Brawl Stars. Jeśli konto nie jest połączone, misja wyświetli osobny komunikat i przycisk połączenia.',
   },
   manual: {
     label: 'Ręczna weryfikacja',
@@ -449,7 +449,7 @@ const monthly = fromGroups('monthly', 'M', [
   },
 ])
 
-const seasonal = fromGroups('seasonal', 'S', [
+const seasonalLadder = fromGroups('seasonal', 'S', [
   {
     title: (n) => `BC w sezonie: ${n}`,
     titleEn: (n) => `BC this season: ${n}`,
@@ -459,7 +459,7 @@ const seasonal = fromGroups('seasonal', 'S', [
     howEn: 'Claim rewards for missions and achievements. Administrator adjustments do not count.',
     unit: 'BC',
     capability: 'platform',
-    thresholds: [100, 250, 500, 800, 1200, 1800, 2600, 3600, 5000],
+    thresholds: [100, 150, 250, 350, 500, 700, 1000, 1500, 2000],
   },
   {
     title: (n) => `Misje w sezonie: ${n}`,
@@ -470,7 +470,7 @@ const seasonal = fromGroups('seasonal', 'S', [
     howEn: 'Complete missions and claim their rewards.',
     unit: 'misji',
     capability: 'platform',
-    thresholds: [10, 25, 50, 80, 120, 170, 230, 300, 400],
+    thresholds: [5, 8, 15, 25, 40, 60, 90, 130, 200],
   },
   {
     title: (n) => `Regularność: ${n} dni`,
@@ -481,7 +481,7 @@ const seasonal = fromGroups('seasonal', 'S', [
     howEn: 'Sign in to BrawlDaily on different days; they do not have to be consecutive.',
     unit: 'dni',
     capability: 'platform',
-    thresholds: [5, 10, 15, 20, 30, 40, 50, 60, 75],
+    thresholds: [3, 5, 7, 12, 15, 22, 30, 40, 50],
   },
   {
     title: (n) => `Trofea w sezonie: ${n}`,
@@ -492,7 +492,7 @@ const seasonal = fromGroups('seasonal', 'S', [
     howEn: SYNC_EN,
     unit: 'trofeów',
     capability: 'api',
-    thresholds: [200, 500, 900, 1400, 2000, 2800, 3800, 5000, 7000],
+    thresholds: [100, 150, 300, 500, 700, 1000, 1500, 2200, 3000],
   },
   {
     title: (n) => `Osiągnięcia w sezonie: ${n}`,
@@ -503,9 +503,13 @@ const seasonal = fromGroups('seasonal', 'S', [
     howEn: 'Keep an eye on the Achievements tab and meet new conditions.',
     unit: 'osiągnięć',
     capability: 'platform',
-    thresholds: [3, 6, 10, 15, 20, 27, 35, 45, 60],
+    thresholds: [1, 2, 3, 4, 6, 8, 10, 12, 15],
   },
-]).filter((_, index) => index % 9 % 2 === 0)
+]).filter((_, index) => [0, 2, 4, 6, 8].includes(index % 9))
+// Keep stable mission IDs, but interleave difficulty tiers across the five objectives.
+const seasonal = Array.from({ length: 5 }, (_, step) =>
+  Array.from({ length: 5 }, (_, group) => seasonalLadder[group * 5 + step]),
+).flat()
 
 const unlimited = fromGroups('unlimited', 'U', [
   {
