@@ -276,7 +276,7 @@ export async function computeProgress(userId: string): Promise<{ items: Record<s
         const item = items[mission.id]
         if (!item || item.state === 'inactive') continue
         if (item.state === 'claimed') { previousClaimed = true; continue }
-        const scheduledAt = start + (end - start) * index / ordered.length
+        const scheduledAt = start + (end - start) * Math.floor(index / 2) / Math.ceil(ordered.length / 2)
         if (Date.now() < scheduledAt) {
           item.state = 'locked'; item.value = 0; item.unlockAt = new Date(scheduledAt).toISOString()
         } else if (!previousClaimed) {
