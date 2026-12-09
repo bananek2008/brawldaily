@@ -5,6 +5,8 @@ import { Card, PageHeader } from '@/components/ui-bits'
 import { BrandMark } from '@/components/brand-mark'
 import { getSiteAssets } from '@/lib/server/site-assets'
 
+export const dynamic = 'force-dynamic'
+
 export const metadata: Metadata = { title: 'Logowanie' }
 
 export default async function Page() {
