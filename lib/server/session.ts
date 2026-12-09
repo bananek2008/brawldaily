@@ -36,7 +36,7 @@ export function isAdminEmail(email: string) {
 }
 
 export async function getUser(): Promise<SessionUser | null> {
-  const session = await auth.api.getSession({ headers: await headers() })
+  const session = await auth.api.getSession({ headers: await headers(), query: { disableCookieCache: true } })
   const user = (session?.user as SessionUser | undefined) ?? null
   if (!user || !isPrelaunch() || isAdminEmail(user.email)) return user
   const tester = await isTesterUser(user.id)
