@@ -505,7 +505,7 @@ const seasonalLadder = fromGroups('seasonal', 'S', [
     capability: 'platform',
     thresholds: [1, 2, 3, 4, 6, 8, 10, 12, 15],
   },
-]).filter((_, index) => index % 9 % 2 === 0)
+]).filter((_, index) => [0, 2, 5, 7, 8].includes(index % 9))
 // Keep stable mission IDs, but interleave difficulty tiers across the five objectives.
 const seasonal = Array.from({ length: 5 }, (_, step) =>
   Array.from({ length: 5 }, (_, group) => seasonalLadder[group * 5 + step]),
