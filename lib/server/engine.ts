@@ -203,7 +203,7 @@ export function ruleFor(m: Mission): Source {
     case 'monthly':
       return inR(1, 5) ? 'trophyDelta' : inR(6, 10) ? 'battles' : inR(11, 15) ? 'activeDays' : inR(16, 20) ? 'missionsClaimed' : 'expDelta'
     case 'seasonal':
-      return inR(1, 9) ? 'bcEarned' : inR(10, 18) ? 'missionsClaimed' : inR(19, 27) ? 'activeDays' : inR(28, 36) ? 'trophyDelta' : 'achUnlocked'
+      return inR(1, 5) ? 'bcEarned' : inR(6, 10) ? 'missionsClaimed' : inR(11, 15) ? 'activeDays' : inR(16, 20) ? 'trophyDelta' : 'achUnlocked'
     case 'unlimited':
       return inR(1, 9) ? 'trophiesNow' : inR(10, 18) ? 'victoriesNow' : inR(19, 27) ? 'streak' : inR(28, 36) ? 'friends' : 'totalClaims'
   }
