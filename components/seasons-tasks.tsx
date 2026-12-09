@@ -7,8 +7,8 @@ import {CurrencyMark} from '@/components/currency-mark'
 const groups=[['daily','Dzienne'],['weekly','Tygodniowe'],['seasonal','Sezonowe'],['special','Specjalne']] as const
 function left(value:string,now:number){
  const ms=Math.max(0,new Date(value).getTime()-now)
- const d=Math.floor(ms/86400000),h=String(Math.floor(ms/3600000)%24).padStart(2,'0'),m=String(Math.floor(ms/60000)%60).padStart(2,'0'),s=String(Math.floor(ms/1000)%60).padStart(2,'0')
- return d?`${d} d ${h} godz. ${m} min`:`${h}:${m}:${s}`
+ const d=String(Math.floor(ms/86400000)),h=String(Math.floor(ms/3600000)%24).padStart(2,'0'),m=String(Math.floor(ms/60000)%60).padStart(2,'0'),s=String(Math.floor(ms/1000)%60).padStart(2,'0')
+ return `${d}:${h}:${m}:${s}`
 }
 export function SeasonsTasks(){
  const {data,mutate,isLoading}=useSWR('/api/seasons/tasks',fetcher,{refreshInterval:15000,revalidateOnFocus:true,revalidateOnReconnect:true})
