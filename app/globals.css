@@ -957,3 +957,27 @@ main select, main textarea {
 @media (prefers-reduced-motion: reduce) {
   .bd-button-primary, .bd-button-secondary, .bd-card { transition: none !important; }
 }
+
+.bd-home-hero { background-size: cover; background-position: center; }
+.bd-home-stats {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  border-block: 1px solid var(--border);
+}
+.bd-home-stats a {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: .15rem;
+  padding: 1rem 1.25rem;
+  transition: background-color .16s ease;
+}
+.bd-home-stats a + a { border-left: 1px solid var(--border); }
+.bd-home-stats a:hover { background: color-mix(in srgb,var(--primary) 5%,transparent); }
+.bd-home-stats strong { color: var(--foreground); font-size: 1.65rem; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.bd-home-stats span { color: var(--muted-foreground); font-size: .82rem; }
+@media (max-width: 560px) {
+  .bd-home-stats a { padding: .8rem .65rem; }
+  .bd-home-stats strong { font-size: 1.35rem; }
+  .bd-home-stats span { font-size: .7rem; line-height: 1.3; }
+}
