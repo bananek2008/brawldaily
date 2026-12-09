@@ -7,10 +7,10 @@ import { authClient } from '@/lib/auth-client'
 
 type DeviceSession = { session: { token: string }; user: { id: string; name: string; email: string } }
 
-export function AccountSwitcher() {
+export function AccountSwitcher({ isAuthenticated }: { isAuthenticated: boolean }) {
   const [sessions, setSessions] = useState<DeviceSession[]>([])
   const [activeId, setActiveId] = useState('')
-  const [authenticated, setAuthenticated] = useState(false)
+  const [loaded, setLoaded] = useState(false)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -26,13 +26,17 @@ export function AccountSwitcher() {
     if (currentUser && currentToken && !list.some((item) => item.session.token === currentToken)) {
       list.unshift({ session: { token: currentToken }, user: { id: currentUser.id, name: currentUser.name, email: currentUser.email } })
     }
-    setAuthenticated(Boolean(currentUser))
     setSessions(list.slice(0, 2))
     setActiveId(currentUser?.id ?? '')
     if (result.error) setError('Nie udało się odczytać listy kont. Spróbuj odświeżyć.')
   }
 
-  useEffect(() => { void load() }, [])
+  useEffect(() => {
+    if (open && !loaded) {
+      setLoaded(true)
+      void load()
+    }
+  }, [open, loaded])
 
   async function switchTo(token: string) {
     setBusy(true)
@@ -62,7 +66,7 @@ export function AccountSwitcher() {
     if (removedActive) window.location.reload()
   }
 
-  if (!authenticated) return null
+  if (!isAuthenticated) return null
   const active = sessions.find((item) => item.user.id === activeId)
 
   return (
