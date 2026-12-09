@@ -265,8 +265,8 @@ export async function computeProgress(userId: string): Promise<{ items: Record<s
     let previousClaimed = true
     for (const mission of ordered) {
       const item = items[mission.id]
-      if (!item) continue
-      if (!previousClaimed && item.state !== 'claimed' && item.state !== 'inactive') item.state = 'locked'
+      if (!item || item.state === 'inactive') continue
+      if (!previousClaimed && item.state !== 'claimed') item.state = 'locked'
       previousClaimed = item.state === 'claimed'
     }
   }
