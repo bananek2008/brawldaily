@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Archive,
@@ -39,7 +39,6 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useSettings } from './settings-provider'
-import { BrandMark } from './brand-mark'
 import { SeasonThemeSync } from './season-theme-sync'
 import { SeasonEndRewards } from './season-end-rewards'
 import useSWR from 'swr'
@@ -122,27 +121,6 @@ function NavContent({ onNavigate, overrides }: { onNavigate?: () => void; overri
   )
 }
 
-function LogoButton({ isAdmin }: { isAdmin: boolean }) {
-  const router = useRouter()
-  const clicks = useRef<number[]>([])
-  const onClick = (e: React.MouseEvent) => {
-    if (!isAdmin) return
-    const now = Date.now()
-    clicks.current = [...clicks.current.filter((t) => now - t < 2500), now]
-    if (clicks.current.length >= 5) {
-      clicks.current = []
-      e.preventDefault()
-      router.push('/admin')
-    }
-  }
-  return (
-    <Link href="/" onClick={onClick} className="flex items-center gap-2 rounded-xl py-1 pr-2" aria-label="BrawlDaily — strona główna">
-      <BrandMark className="size-9" />
-      <span className="font-heading text-xl font-semibold tracking-tight">BrawlDaily</span>
-    </Link>
-  )
-}
-
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
   const pathname = usePathname()
@@ -194,7 +172,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <SeasonEndRewards/>
       <header className="bd-app-header sticky top-0 z-20 flex h-16 items-center justify-end gap-2 border-b border-border bg-background/85 px-4 backdrop-blur">
         <div className="flex items-center gap-2">
-        <AccountSwitcher />
+        <AccountSwitcher isAuthenticated={Boolean(me?.authenticated)} />
         <button
           ref={triggerRef}
           type="button"
