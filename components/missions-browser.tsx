@@ -16,11 +16,11 @@ function MissionUnlockTimer({ unlockAt }: { unlockAt: string }) {
     return () => window.clearInterval(timer)
   }, [])
   const ms = Math.max(0, new Date(unlockAt).getTime() - now)
-  const days = Math.floor(ms / 86400000)
+  const days = String(Math.floor(ms / 86400000))
   const hours = String(Math.floor(ms / 3600000) % 24).padStart(2, '0')
   const minutes = String(Math.floor(ms / 60000) % 60).padStart(2, '0')
   const seconds = String(Math.floor(ms / 1000) % 60).padStart(2, '0')
-  return <span className="bd-season-countdown inline-flex min-h-8 items-center rounded-lg px-3 font-black tabular-nums">{days ? `${days} d ${hours}:${minutes}:${seconds}` : `${hours}:${minutes}:${seconds}`}</span>
+  return <span className="bd-season-countdown inline-flex min-h-8 items-center rounded-lg px-3 font-black tabular-nums">{days}:{hours}:{minutes}:{seconds}</span>
 }
 
 export function MissionsBrowser({ initialCategory = 'daily' as Category | 'all' }) {
