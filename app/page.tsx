@@ -58,17 +58,10 @@ export default async function Home() {
 
       <Dashboard />
 
-      <section className="rise grid gap-3 sm:grid-cols-3">
-        {[
-          { v: MISSIONS.length, l: 'misji', h: '/missions' },
-          { v: ACHIEVEMENTS.length, l: 'osiągnięć', h: '/achievements' },
-          { v: 5, l: 'kategorii cykli', h: '/missions' },
-        ].map((s) => (
-          <Link key={s.l} href={s.h} className="rounded-3xl border border-border bg-card p-5 hover:bg-secondary">
-            <p className="font-heading text-3xl font-semibold">{s.v}</p>
-            <p className="text-sm text-muted-foreground">{s.l}</p>
-          </Link>
-        ))}
+      <section className="bd-home-stats rise" aria-label="Zawartość BrawlDaily">
+        <Link href="/missions"><strong>{MISSIONS.length}</strong><span>misji do wykonania</span></Link>
+        <Link href="/achievements"><strong>{ACHIEVEMENTS.length}</strong><span>osiągnięć do zdobycia</span></Link>
+        <Link href="/missions"><strong>5</strong><span>cykli misji</span></Link>
       </section>
     </div>
   )
