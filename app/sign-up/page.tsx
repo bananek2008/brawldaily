@@ -2,12 +2,14 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { AuthForm } from '@/components/auth-form'
 import { Card, PageHeader } from '@/components/ui-bits'
+import { BrandMark } from '@/components/brand-mark'
 
 export const metadata: Metadata = { title: 'Rejestracja' }
 
 export default function Page() {
   return (
     <div className="mx-auto max-w-md">
+      <div className="mb-4 flex justify-center"><BrandMark className="size-20 rounded-[25%] border-[3px] border-black object-cover shadow-[0_12px_30px_rgba(0,0,0,.3)]" /></div>
       <PageHeader title="Załóż konto" lead="E-mail i hasło wystarczą. Nigdy nie prosimy o dane logowania do gry." />
       <Card>
         <Suspense>
