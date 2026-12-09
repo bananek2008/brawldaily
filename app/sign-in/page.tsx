@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
+import { redirect } from 'next/navigation'
+import { getUser } from '@/lib/server/session'
 import { AuthForm } from '@/components/auth-form'
 import { Card, PageHeader } from '@/components/ui-bits'
 import { BrandMark } from '@/components/brand-mark'
@@ -9,7 +11,9 @@ export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = { title: 'Logowanie' }
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const [user, params] = await Promise.all([getUser(), searchParams])
+  if (user) redirect(params.next && params.next.startsWith('/') && !params.next.startsWith('//') ? params.next : '/connect')
   const siteAssets = await getSiteAssets()
   return (
     <div className="mx-auto max-w-md">
