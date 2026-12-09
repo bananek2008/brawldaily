@@ -288,13 +288,13 @@ export async function computeProgress(userId: string): Promise<{ items: Record<s
     }
     const lastClaim = categoryClaims.sort((a,b) => new Date(b.claimed_at).getTime()-new Date(a.claimed_at).getTime())[0]
     const unlockAt = lastClaim ? new Date(new Date(lastClaim.claimed_at).getTime()+cooldowns[category]).toISOString() : null
-    let previousClaimed = true
     for (const mission of ordered) {
       const item = items[mission.id]
-      if (!item || item.state === 'inactive') continue
-      if (!previousClaimed && item.state !== 'claimed') { item.state = 'locked'; item.value = 0 }
-      else if (previousClaimed && item.state !== 'claimed' && unlockAt && Date.now() < new Date(unlockAt).getTime()) { item.state = 'locked'; item.value = 0; item.unlockAt = unlockAt }
-      previousClaimed = item.state === 'claimed'
+      if (!item || item.state === 'inactive' || item.state === 'claimed') continue
+      // Only seasonal missions are sequential. Other categories remain independently claimable.
+      if (unlockAt && Date.now() < new Date(unlockAt).getTime()) {
+        item.state = 'locked'; item.value = 0; item.unlockAt = unlockAt
+      }
     }
   }
   return { items, globals, periods }

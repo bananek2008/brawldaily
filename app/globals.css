@@ -945,35 +945,38 @@ html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field { animation: none !
 .bd-tester-panel .bd-select-menu { z-index: 110 !important; max-height: min(60vh, 26rem); overflow-y: auto; }
 .bd-tester-panel nav { overflow-y: visible; }
 
-/* Repeat the administrator image as a small tile; animate an exact repeat vector. */
+/* Administrator star artwork: keep its natural proportions and drift continuously. */
 .bd-home-hero .bd-hero-star-field {
-  inset: -42% !important;
+  inset: -85% !important;
   background-repeat: repeat !important;
-  background-size: 48px 48px !important;
-  background-position: 0 0;
-  transform: rotate(17deg) scale(1.08) !important;
-  transform-origin: center !important;
-  opacity: .3 !important;
-  animation: bd-home-stars-loop 26s linear infinite !important;
+  background-size: 120px auto !important;
+  background-position: 0 0 !important;
+  transform: none !important;
+  opacity: .18 !important;
+  animation: bd-home-stars-loop 34s linear infinite !important;
   will-change: background-position;
 }
 .bd-home-hero .bd-hero-star-field.has-custom {
   background-repeat: repeat !important;
-  background-size: 48px 48px !important;
-  opacity: .3 !important;
+  background-size: 120px auto !important;
+  opacity: .18 !important;
 }
 @keyframes bd-home-stars-loop {
   from { background-position: 0 0; }
-  to { background-position: 192px -192px; }
+  to { background-position: 480px -480px; }
 }
 @media (max-width: 640px) {
   .bd-home-hero .bd-hero-star-field,
-  .bd-home-hero .bd-hero-star-field.has-custom { background-size: 42px 42px !important; }
+  .bd-home-hero .bd-hero-star-field.has-custom { background-size: 104px auto !important; }
   @keyframes bd-home-stars-loop {
     from { background-position: 0 0; }
-    to { background-position: 168px -168px; }
+    to { background-position: 416px -416px; }
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  .bd-home-hero .bd-hero-star-field { animation: none !important; }
+}
+html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field { animation: none !important; }
 
 /* Inline economy icons share the text baseline instead of dropping below it. */
 .bd-currency-mark { vertical-align: middle !important; line-height: 1 !important; transform: translateY(-.045em); }
