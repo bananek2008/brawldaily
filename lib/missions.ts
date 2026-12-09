@@ -505,7 +505,7 @@ const seasonal = fromGroups('seasonal', 'S', [
     capability: 'platform',
     thresholds: [3, 6, 10, 15, 20, 27, 35, 45, 60],
   },
-])
+]).filter((_, index) => index % 9 % 2 === 0)
 
 const unlimited = fromGroups('unlimited', 'U', [
   {
