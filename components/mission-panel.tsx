@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BCAmount, CapabilityBadge, Card, ProgressBar } from './ui-bits'
 import { CLAIM_ERRORS, STATE_LABEL, refreshAll, send, useMe, useProgress } from './use-api'
 import { CAPABILITY_LABEL, type Mission } from '@/lib/missions'
@@ -13,6 +13,10 @@ export function MissionPanel({ mission: m }: { mission: Mission }) {
   const p = progress?.items?.[m.id]
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer) }, [])
+  const unlockLeft = p?.unlockAt ? Math.max(0, new Date(p.unlockAt).getTime() - now) : 0
+  const unlockLabel = unlockLeft >= 86400000 ? `${Math.floor(unlockLeft / 86400000)} d ${String(Math.floor(unlockLeft / 3600000) % 24).padStart(2,'0')} godz. ${String(Math.floor(unlockLeft / 60000) % 60).padStart(2,'0')} min` : `${String(Math.floor(unlockLeft / 3600000)).padStart(2,'0')}:${String(Math.floor(unlockLeft / 60000) % 60).padStart(2,'0')}:${String(Math.floor(unlockLeft / 1000) % 60).padStart(2,'0')}`
 
   async function claim() {
     setBusy(true)
@@ -34,13 +38,12 @@ export function MissionPanel({ mission: m }: { mission: Mission }) {
       </Card>
       <Card>
         <h2 className="mb-3 font-heading text-lg font-semibold">Postęp</h2>
-        <ProgressBar value={p?.value ?? 0} max={m.target} label={`Postęp misji ${m.title}`} />
+        {state === 'locked' ? <div className="rounded-2xl border border-dashed border-amber-400/40 bg-amber-400/5 p-4"><p className="font-bold text-amber-200">Postęp wstrzymany do odblokowania</p>{p?.unlockAt ? <p className="mt-2 text-sm font-black tabular-nums text-amber-100">Następny etap za: {unlockLabel}</p> : <p className="mt-1 text-sm text-muted-foreground">Najpierw ukończ i odbierz poprzedni etap.</p>}</div> : <ProgressBar value={p?.value ?? 0} max={m.target} label={`Postęp misji ${m.title}`} />}
         <p className="mt-3 text-sm text-muted-foreground" aria-live="polite">
           {!authed && 'Zaloguj się, aby śledzić postęp. Postęp jest liczony wyłącznie po stronie serwera.'}
           {authed && isLoading && 'Wczytywanie postępu z serwera…'}
           {authed && state && `Stan: ${STATE_LABEL[state]}.`}
           {authed && state && p && ` Okres: ${p.periodKey}.`}
-          {authed && progress?.globals && !progress.globals.linked && ' Wymaga połączonego konta Brawl Stars.'}
         </p>
         {state === 'needs_link' && (
           <Link href="/connect" className="mt-3 inline-flex min-h-11 items-center rounded-2xl bg-secondary px-4 text-sm font-bold">Połącz konto</Link>
