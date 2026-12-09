@@ -18,13 +18,13 @@ export const GET=withUser(async user=>{
   const lastByCategory=new Map<string,any>()
   for(const claim of claims.rows){const k=claim.category+':'+claim.period_key;if(!lastByCategory.has(k))lastByCategory.set(k,claim)}
   const rows=[]
-  const seasonalCount=tasks.rows.filter((x:any)=>x.category==='seasonal'&&/-seasonal-\\d{2}$/.test(x.id)).length||25
+  const seasonalCount=tasks.rows.filter((x:any)=>x.category==='seasonal'&&/-seasonal-\d{2}$/.test(x.id)).length||25
   const seasonStart=new Date(season.starts_at).getTime(),seasonEnd=new Date(season.ends_at).getTime()
   let seasonalUnlocked=true
   for(const t of tasks.rows){
    const key=taskPeriod(t.category,t.id),claimed=set.has(t.id+':'+key),sequential=t.category==='seasonal'&&/-seasonal-\d{2}$/.test(t.id)
    const priorLocked=sequential&&!seasonalUnlocked,last=lastByCategory.get(t.category+':'+key),cooldownMs=TASK_COOLDOWNS[t.category]??0
-   const seq=sequential?Number(String(t.id).match(/-seasonal-(\\d{2})$/)?.[1]??1):0
+   const seq=sequential?Number(String(t.id).match(/-seasonal-(\d{2})$/)?.[1]??1):0
    const scheduledAt=sequential?new Date(seasonStart+(seasonEnd-seasonStart)*(seq-1)/seasonalCount):null
    const scheduleLocked=!!scheduledAt&&!claimed&&Date.now()<scheduledAt.getTime()
    const unlockAt=scheduleLocked?scheduledAt!.toISOString():last?new Date(new Date(last.claimed_at).getTime()+cooldownMs).toISOString():null
