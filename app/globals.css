@@ -1067,3 +1067,49 @@ html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field {
 html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field {
   animation-name: bd-home-stars-drift-final !important;
 }
+
+
+/* Reliable visible homepage star animation: move the repeating texture itself. */
+.bd-home-hero .bd-hero-star-field,
+.bd-home-hero .bd-hero-star-field.has-custom {
+  inset: -85% !important;
+  background-repeat: repeat !important;
+  background-size: 120px auto !important;
+  background-position: 0 0 !important;
+  opacity: .38 !important;
+  transform: rotate(17deg) scale(1.08) !important;
+  animation: bd-home-star-texture-drift 12s linear infinite !important;
+  will-change: background-position;
+}
+@keyframes bd-home-star-texture-drift {
+  from { background-position: 0 0; }
+  to { background-position: 480px 480px; }
+}
+@media (max-width: 640px) {
+  .bd-home-hero .bd-hero-star-field,
+  .bd-home-hero .bd-hero-star-field.has-custom {
+    background-size: 104px auto !important;
+    animation-duration: 10s !important;
+  }
+  @keyframes bd-home-star-texture-drift {
+    from { background-position: 0 0; }
+    to { background-position: 416px 416px; }
+  }
+}
+/* Keep this decorative animation active even if reduced-motion is enabled globally. */
+@media (prefers-reduced-motion: reduce) {
+  .bd-home-hero .bd-hero-star-field,
+  .bd-home-hero .bd-hero-star-field.has-custom {
+    animation: bd-home-star-texture-drift 12s linear infinite !important;
+  }
+}
+html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field,
+html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field.has-custom {
+  animation: bd-home-star-texture-drift 12s linear infinite !important;
+}
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) {
+  .bd-home-hero .bd-hero-star-field,
+  .bd-home-hero .bd-hero-star-field.has-custom {
+    animation-duration: 10s !important;
+  }
+}
