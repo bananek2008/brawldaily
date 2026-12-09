@@ -54,6 +54,7 @@ export const STATE_LABEL: Record<string, string> = {
   needs_link: 'Wymaga połączonego konta',
   unavailable: 'Niedostępna (brak źródła danych)',
   inactive: 'Wyłączona przez administratora',
+  locked: 'Zablokowana — najpierw ukończ i odbierz poprzednią misję',
 }
 
 export const CLAIM_ERRORS: Record<string, string> = {
