@@ -911,7 +911,6 @@ html[data-motion='reduce'] .bd-hero-star-field { animation: none !important; }
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 88 88'%3E%3Cpath d='M22 4 26.5 17.5 40 22 26.5 26.5 22 40 17.5 26.5 4 22 17.5 17.5Z' fill='%23ffe27a'/%3E%3Cpath d='M67 43 71 55 83 59 71 63 67 75 63 63 51 59 63 55Z' fill='%23fff1b2'/%3E%3Ccircle cx='48' cy='12' r='2' fill='%23ffffff'/%3E%3Ccircle cx='12' cy='69' r='1.8' fill='%23ffe27a'/%3E%3C/svg%3E");
   background-repeat: repeat !important;
   background-size: 88px 88px !important;
-  background-position: 0 0 !important;
   transform: rotate(17deg) scale(1.08) !important;
   transform-origin: center !important;
   animation: bd-home-stars-loop 22s linear infinite !important;
@@ -950,7 +949,6 @@ html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field { animation: none !
   inset: -85% !important;
   background-repeat: repeat !important;
   background-size: 120px auto !important;
-  background-position: 0 0 !important;
   transform: none !important;
   opacity: .18 !important;
   animation: bd-home-stars-loop 34s linear infinite !important;
@@ -1075,7 +1073,6 @@ html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field {
   inset: -85% !important;
   background-repeat: repeat !important;
   background-size: 120px auto !important;
-  background-position: 0 0 !important;
   opacity: .38 !important;
   transform: rotate(17deg) scale(1.08) !important;
   animation: bd-home-star-texture-drift 12s linear infinite !important;
@@ -1135,7 +1132,6 @@ html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field.has-custom {
 .bd-home-hero .bd-hero-star-field,
 .bd-home-hero .bd-hero-star-field.has-custom {
   background-size: 120px 120px !important;
-  background-position: 0 0 !important;
   transform: rotate(17deg) scale(1.08) !important;
   animation: bd-home-star-texture-drift 6s linear infinite !important;
   will-change: background-position;
@@ -1168,7 +1164,6 @@ html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field.has-custom { animat
 .bd-home-hero .bd-hero-star-field,
 .bd-home-hero .bd-hero-star-field.has-custom {
   background-size: 144px 120px !important;
-  background-position: 0 0 !important;
   animation: bd-home-star-texture-drift 16s linear infinite !important;
   will-change: background-position;
 }
