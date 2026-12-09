@@ -24,8 +24,8 @@ export const CAPABILITY_LABEL: Record<Capability, { label: string; hint: string 
     hint: 'Postęp liczony z aktywności w BrawlDaily po stronie serwera.',
   },
   api: {
-    label: 'Wymaga konta gry',
-    hint: 'Wymaga połączonego konta Brawl Stars. Bez niego nagroda nie jest wypłacana.',
+    label: 'Dane z Brawl Stars',
+    hint: 'Postęp jest synchronizowany z połączonego konta Brawl Stars. Jeśli konto nie jest połączone, misja wyświetli osobny komunikat i przycisk połączenia.',
   },
   manual: {
     label: 'Ręczna weryfikacja',
