@@ -754,3 +754,45 @@ select option { color: var(--foreground); background: var(--popover); }
   .bd-hero-star-pattern { animation: none !important; }
 }
 html[data-motion='reduce'] .bd-hero-star-pattern { animation: none !important; }
+
+
+/* Hero star pattern refinement: larger, denser, full-frame coverage and mirrored drift. */
+.bd-hero > .bd-hero-stars { inset: 0; }
+.bd-hero-star-pattern {
+  top: -82%;
+  left: -32%;
+  gap: 34px;
+  transform: rotate(17deg) scale(1.08);
+  transform-origin: center;
+  animation: bd-star-pattern-drift 13s linear infinite;
+}
+.bd-hero-star-row { gap: 36px; }
+.bd-hero-star-row:nth-child(even) { margin-left: 46px; }
+.bd-hero-star-tile {
+  flex-basis: 46px;
+  width: 46px;
+  height: 46px;
+  opacity: .48;
+}
+.bd-hero-star-tile img { width: 46px; height: 46px; }
+@keyframes bd-star-pattern-drift {
+  from { translate: 0 0; }
+  to { translate: -112px 112px; }
+}
+@media (max-width: 640px) {
+  .bd-hero-star-pattern {
+    top: -78%;
+    left: -115%;
+    gap: 30px;
+    transform: rotate(17deg) scale(1.12);
+  }
+  .bd-hero-star-row { gap: 30px; }
+  .bd-hero-star-row:nth-child(even) { margin-left: 38px; }
+  .bd-hero-star-tile {
+    flex-basis: 40px;
+    width: 40px;
+    height: 40px;
+    opacity: .48;
+  }
+  .bd-hero-star-tile img { width: 40px; height: 40px; }
+}
