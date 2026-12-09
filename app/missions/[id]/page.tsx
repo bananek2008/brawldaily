@@ -21,7 +21,7 @@ export default async function MissionPage({ params }: { params: Promise<{ id: st
       <PageHeader title={m.title} lead={m.description}>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <DifficultyBadge difficulty={m.difficulty} />
-          <span className="text-sm text-muted-foreground">{CATEGORY_LABEL[m.category]} · {m.code}</span>
+          <span className="text-sm text-muted-foreground">{CATEGORY_LABEL[m.category]}</span>
         </div>
       </PageHeader>
       <MissionPanel mission={m} />
