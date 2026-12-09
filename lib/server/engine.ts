@@ -211,7 +211,7 @@ export function ruleFor(m: Mission): Source {
 
 const NEEDS_LINK: Source[] = ['trophyDelta', 'highestDelta', 'expDelta', 'victoryDelta', 'battles', 'maxBrawlerBattles', 'maxModeBattles', 'distinctBrawlers', 'trophiesNow', 'victoriesNow']
 
-export type MissionState = 'idle' | 'in_progress' | 'ready' | 'claimed' | 'needs_link' | 'unavailable' | 'inactive'
+export type MissionState = 'idle' | 'in_progress' | 'ready' | 'claimed' | 'needs_link' | 'unavailable' | 'inactive' | 'locked'
 
 export type MissionProgress = {
   id: string
@@ -257,6 +257,18 @@ export async function computeProgress(userId: string): Promise<{ items: Record<s
     else if (value >= m.target) state = 'ready'
     else state = value > 0 ? 'in_progress' : 'idle'
     items[m.id] = { id: m.id, value: Math.min(value, m.target), target: m.target, state, periodKey: key, bc }
+  }
+  // Unlock one mission at a time in each category. A player must claim the previous
+  // step before the next objective becomes available; progress can accumulate meanwhile.
+  for (const category of CATEGORIES) {
+    const ordered = MISSIONS.filter((mission) => mission.category === category)
+    let previousClaimed = true
+    for (const mission of ordered) {
+      const item = items[mission.id]
+      if (!item) continue
+      if (!previousClaimed && item.state !== 'claimed' && item.state !== 'inactive') item.state = 'locked'
+      previousClaimed = item.state === 'claimed'
+    }
   }
   return { items, globals, periods }
 }
