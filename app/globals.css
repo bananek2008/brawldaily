@@ -1161,3 +1161,45 @@ html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field.has-custom {
 }
 html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field,
 html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field.has-custom { animation: bd-home-star-texture-drift 6s linear infinite !important; }
+
+
+/* User-requested star-field refinement: widen the artwork only, preserve its height,
+   angle, scale and opacity, and move the complete repeating field bottom-left to top-right. */
+.bd-home-hero .bd-hero-star-field,
+.bd-home-hero .bd-hero-star-field.has-custom {
+  background-size: 144px 120px !important;
+  background-position: 0 0 !important;
+  animation: bd-home-star-texture-drift 16s linear infinite !important;
+  will-change: background-position;
+}
+@keyframes bd-home-star-texture-drift {
+  from { background-position: 0 0; }
+  to { background-position: 288px -240px; }
+}
+@media (max-width: 640px) {
+  .bd-home-hero .bd-hero-star-field,
+  .bd-home-hero .bd-hero-star-field.has-custom {
+    background-size: 125px 104px !important;
+    animation-duration: 14s !important;
+  }
+  @keyframes bd-home-star-texture-drift {
+    from { background-position: 0 0; }
+    to { background-position: 250px -208px; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bd-home-hero .bd-hero-star-field,
+  .bd-home-hero .bd-hero-star-field.has-custom {
+    animation: bd-home-star-texture-drift 16s linear infinite !important;
+  }
+}
+html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field,
+html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field.has-custom {
+  animation: bd-home-star-texture-drift 16s linear infinite !important;
+}
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) {
+  .bd-home-hero .bd-hero-star-field,
+  .bd-home-hero .bd-hero-star-field.has-custom {
+    animation-duration: 14s !important;
+  }
+}
