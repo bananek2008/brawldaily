@@ -953,3 +953,6 @@ html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field { animation: none !
 /* Inline economy icons share the text baseline instead of dropping below it. */
 .bd-currency-mark { vertical-align: middle !important; line-height: 1 !important; transform: translateY(-.045em); }
 .bd-currency-mark img { display: inline-block; vertical-align: middle; }
+
+.bd-season-countdown { background: linear-gradient(180deg,#ffe16b 0%,#ffc52f 100%) !important; color:#fff !important; -webkit-text-stroke:1px #111827 !important; paint-order:stroke fill; text-shadow:1px 1px 0 #111827,-1px 1px 0 #111827,1px -1px 0 #111827,-1px -1px 0 #111827; border:1px solid rgb(255 255 255 / 45%); box-shadow:0 3px 0 #a96d13,0 8px 18px -13px #ffc52f; font-variant-numeric:tabular-nums; }
+.bd-season-countdown:disabled { opacity:1 !important; cursor:default; }
