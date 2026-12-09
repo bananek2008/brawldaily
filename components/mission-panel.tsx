@@ -38,7 +38,7 @@ export function MissionPanel({ mission: m }: { mission: Mission }) {
       </Card>
       <Card>
         <h2 className="mb-3 font-heading text-lg font-semibold">Postęp</h2>
-        {state === 'locked' ? <div className="rounded-2xl border border-dashed border-amber-400/40 bg-amber-400/5 p-4"><p className="font-bold text-amber-200">Postęp wstrzymany do odblokowania</p>{p?.unlockAt ? <p className="mt-2 text-sm font-black tabular-nums text-amber-100">Następny etap za: {unlockLabel}</p> : <p className="mt-1 text-sm text-muted-foreground">Najpierw ukończ i odbierz poprzedni etap.</p>}</div> : <ProgressBar value={p?.value ?? 0} max={m.target} label={`Postęp misji ${m.title}`} />}
+        {state === 'locked' ? <div className="rounded-2xl border border-dashed border-amber-400/40 bg-amber-400/5 p-4"><p className="font-bold text-amber-200">Postęp wstrzymany do odblokowania</p>{p?.unlockAt ? <p className="mt-2 flex flex-wrap items-center gap-2 text-sm font-black">Następny etap za: <span className="bd-season-countdown inline-flex min-h-9 items-center rounded-lg px-3 tabular-nums">{unlockLabel}</span></p> : <p className="mt-1 text-sm text-muted-foreground">Najpierw ukończ i odbierz poprzedni etap.</p>}</div> : <ProgressBar value={p?.value ?? 0} max={m.target} label={`Postęp misji ${m.title}`} />}
         <p className="mt-3 text-sm text-muted-foreground" aria-live="polite">
           {!authed && 'Zaloguj się, aby śledzić postęp. Postęp jest liczony wyłącznie po stronie serwera.'}
           {authed && isLoading && 'Wczytywanie postępu z serwera…'}

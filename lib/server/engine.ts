@@ -17,6 +17,7 @@ const SYNC_COOLDOWN_MS = 5 * 60 * 1000
 export type Period = { start: string; end: string | null; key: string }
 
 export async function getPeriods(): Promise<Record<Category, Period>> {
+  await ensureSeasonsSchema()
   const r = await pool.query(`
     WITH w AS (SELECT now() AT TIME ZONE '${TZ}' AS n)
     SELECT
@@ -25,6 +26,8 @@ export async function getPeriods(): Promise<Record<Category, Period>> {
       date_trunc('month', n) + interval '1 month' AS mo_end, date_trunc('quarter', n) + interval '3 months' AS q_end
     FROM w`)
   const x = r.rows[0]
+  const activeSeason = await pool.query("SELECT id,starts_at,ends_at FROM season_definitions WHERE published=true AND paused=false AND starts_at<=now() AND ends_at>now() ORDER BY starts_at DESC LIMIT 1")
+  const season = activeSeason.rows[0] as { id:string; starts_at:Date; ends_at:Date } | undefined
   const iso = (v: Date) => {
     // value is a "wall clock" in Warsaw returned as a naive timestamp; convert via SQL-free formatting
     const p = (n: number) => String(n).padStart(2, '0')
@@ -35,7 +38,7 @@ export async function getPeriods(): Promise<Record<Category, Period>> {
     daily: { start: iso(x.d), end: iso(x.d_end), key: k(x.d, 10) },
     weekly: { start: iso(x.wk), end: iso(x.wk_end), key: k(x.wk, 10) },
     monthly: { start: iso(x.mo), end: iso(x.mo_end), key: k(x.mo, 7) },
-    seasonal: { start: iso(x.q), end: iso(x.q_end), key: `${k(x.q, 4)}-Q${Math.floor(x.q.getMonth() / 3) + 1}` },
+    seasonal: season ? { start: iso(season.starts_at), end: iso(season.ends_at), key: season.id } : { start: iso(x.q), end: iso(x.q_end), key: `${k(x.q, 4)}-Q${Math.floor(x.q.getMonth() / 3) + 1}` },
     unlimited: { start: '1970-01-01 00:00:00', end: null, key: 'all' },
   }
 }
@@ -259,11 +262,31 @@ export async function computeProgress(userId: string): Promise<{ items: Record<s
     else state = value > 0 ? 'in_progress' : 'idle'
     items[m.id] = { id: m.id, value: Math.min(value, m.target), target: m.target, state, periodKey: key, bc }
   }
-  // One objective at a time, with a category-specific recovery window between claims.
-  const cooldowns: Record<Category, number> = { daily: 10*60_000, weekly: 30*60_000, monthly: 2*60*60_000, seasonal: 6*60*60_000, unlimited: 4*60*60_000 }
+  // Sequential missions unlock on a season-wide calendar, not after each claim.
+  const cooldowns: Record<Category, number> = { daily: 10*60_000, weekly: 30*60_000, monthly: 2*60*60_000, seasonal: 0, unlimited: 4*60*60_000 }
   for (const category of CATEGORIES) {
     const ordered = MISSIONS.filter((mission) => mission.category === category)
-    const lastClaim = claimsRes.rows.filter((claim) => claim.period_key === periods[category].key && ordered.some((mission) => mission.id === claim.mission_id)).sort((a,b) => new Date(b.claimed_at).getTime()-new Date(a.claimed_at).getTime())[0]
+    const categoryClaims = claimsRes.rows.filter((claim) => claim.period_key === periods[category].key && ordered.some((mission) => mission.id === claim.mission_id))
+    if (category === 'seasonal') {
+      const start = new Date(periods.seasonal.start.replace(' ', 'T') + 'Z').getTime()
+      const end = periods.seasonal.end ? new Date(periods.seasonal.end.replace(' ', 'T') + 'Z').getTime() : start
+      let previousClaimed = true
+      for (let index = 0; index < ordered.length; index++) {
+        const mission = ordered[index]
+        const item = items[mission.id]
+        if (!item || item.state === 'inactive') continue
+        if (item.state === 'claimed') { previousClaimed = true; continue }
+        const scheduledAt = start + (end - start) * Math.floor(index / 2) / Math.ceil(ordered.length / 2)
+        if (Date.now() < scheduledAt) {
+          item.state = 'locked'; item.value = 0; item.unlockAt = new Date(scheduledAt).toISOString()
+        } else if (!previousClaimed) {
+          item.state = 'locked'; item.value = 0; delete item.unlockAt
+        }
+        previousClaimed = false
+      }
+      continue
+    }
+    const lastClaim = categoryClaims.sort((a,b) => new Date(b.claimed_at).getTime()-new Date(a.claimed_at).getTime())[0]
     const unlockAt = lastClaim ? new Date(new Date(lastClaim.claimed_at).getTime()+cooldowns[category]).toISOString() : null
     let previousClaimed = true
     for (const mission of ordered) {
@@ -347,10 +370,10 @@ export async function claimMission(userId: string, missionId: string) {
   try {
     await client.query('BEGIN')
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`bc:${userId}`])
-    const cooldowns: Record<Category, number> = { daily: 10*60_000, weekly: 30*60_000, monthly: 2*60*60_000, seasonal: 6*60*60_000, unlimited: 4*60*60_000 }
+    const cooldowns: Record<Category, number> = { daily: 10*60_000, weekly: 30*60_000, monthly: 2*60*60_000, seasonal: 0, unlimited: 4*60*60_000 }
     const prefix: Record<Category,string> = { daily:'d-', weekly:'w-', monthly:'m-', seasonal:'s-', unlimited:'u-' }
     const latest = await client.query('SELECT claimed_at FROM mission_claims WHERE user_id=$1 AND period_key=$2 AND mission_id LIKE $3 ORDER BY claimed_at DESC LIMIT 1',[userId,p.periodKey,prefix[m.category]+'%'])
-    if (latest.rowCount && Date.now()-new Date(latest.rows[0].claimed_at).getTime()<cooldowns[m.category]) { const unlockAt=new Date(new Date(latest.rows[0].claimed_at).getTime()+cooldowns[m.category]).toISOString(); await client.query('ROLLBACK'); return { error:'cooldown' as const, unlockAt } }
+    if (m.category !== 'seasonal' && latest.rowCount && Date.now()-new Date(latest.rows[0].claimed_at).getTime()<cooldowns[m.category]) { const unlockAt=new Date(new Date(latest.rows[0].claimed_at).getTime()+cooldowns[m.category]).toISOString(); await client.query('ROLLBACK'); return { error:'cooldown' as const, unlockAt } }
     const bonusType = m.category === 'daily' ? 'daily' : m.category === 'weekly' ? 'weekly' : m.category === 'monthly' ? 'monthly' : m.category === 'seasonal' ? 'event' : null
     const bonusPercent = bonusType ? await getEquippedBonus(userId, bonusType) : 0
     const rewardBc = p.bc + Math.floor((p.bc * bonusPercent) / 100)

@@ -29,6 +29,11 @@ export async function POST(req:Request){
   if(input.action==='currency'){
    const currency=String(input.currency??'');const amount=Number(input.amount);const direction=input.direction==='remove'?-1:1
    if(!Number.isSafeInteger(amount)||amount<1||amount>100000)return json({error:'invalid_amount'},400)
+   if(currency==='xp'){
+    const c=await pool.connect();let value:number|undefined
+    try{await c.query('BEGIN');const r=await c.query(`UPDATE snapshots SET exp_points=GREATEST(0,exp_points+$2),created_at=now() WHERE ctid=(SELECT ctid FROM snapshots WHERE user_id=$1 ORDER BY created_at DESC LIMIT 1) RETURNING exp_points`,[user.id,amount*direction]);if(!r.rowCount){await c.query('ROLLBACK');return json({error:'snapshot_required'},409)}value=Number(r.rows[0].exp_points);await c.query('COMMIT')}catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
+    await audit(user.email,'tester_xp_adjust',{amount:amount*direction,value});return json({ok:true,value})
+   }
    if(currency==='bc'){
     const result=await credit({userId:user.id,amount:amount*direction,reason:'Korekta trybu testera',sourceType:'admin',sourceId:user.email,idempotencyKey:'tester:'+user.id+':'+randomUUID(),actor:user.email})
     await audit(user.email,'tester_currency_adjust',{currency,amount:amount*direction});return json({ok:true,balance:result.balance})
@@ -37,6 +42,15 @@ export async function POST(req:Request){
    const col=currency==='keys'?'brawl_keys':currency==='box'?'brawl_boxes':'box_fragments'
    const c=await pool.connect();try{await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',['rewards:'+user.id]);if(direction<0){const r=await c.query('UPDATE reward_wallets SET '+col+'='+col+'-$2,updated_at=now() WHERE user_id=$1 AND '+col+'>=$2 RETURNING '+col,[user.id,amount]);if(!r.rowCount){await c.query('ROLLBACK');return json({error:'insufficient'},409)}}else await c.query('INSERT INTO reward_wallets(user_id,'+col+') VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET '+col+'=reward_wallets.'+col+'+$2,updated_at=now()',[user.id,amount]);await c.query('COMMIT')}catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
    await audit(user.email,'tester_currency_adjust',{currency,amount:amount*direction});return json({ok:true})
+  }
+  if(input.action==='stat'){
+   const stat=String(input.stat??'');const amount=Number(input.amount);const direction=input.direction==='remove'?-1:1
+   const columns:Record<string,string>={trophies:'trophies',highest_trophies:'highest_trophies',victories:'victories'}
+   const column=columns[stat]
+   if(!column||!Number.isSafeInteger(amount)||amount<1||amount>100000)return json({error:'invalid_stat'},400)
+   const c=await pool.connect();let value:number|undefined
+   try{await c.query('BEGIN');const valueExpr=stat==='highest_trophies'?'GREATEST(trophies,0,highest_trophies+$2)':'GREATEST(0,'+column+'+$2)';const sql='UPDATE snapshots SET '+column+'='+valueExpr+',created_at=now() WHERE ctid=(SELECT ctid FROM snapshots WHERE user_id=$1 ORDER BY created_at DESC LIMIT 1) RETURNING '+column;const r=await c.query(sql,[user.id,amount*direction]);if(!r.rowCount){await c.query('ROLLBACK');return json({error:'snapshot_required'},409)}value=Number(r.rows[0][column]);if(stat==='trophies')await c.query('UPDATE snapshots SET highest_trophies=GREATEST(highest_trophies,trophies) WHERE ctid=(SELECT ctid FROM snapshots WHERE user_id=$1 ORDER BY created_at DESC LIMIT 1)',[user.id]);await c.query('COMMIT')}catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
+   await audit(user.email,'tester_stat_adjust',{stat,amount:amount*direction,value});return json({ok:true,value})
   }
   if(input.action==='open'){
    const kind=input.kind==='box'?'box':input.kind==='drop'?'drop':null;if(!kind)return json({error:'invalid_kind'},400)
