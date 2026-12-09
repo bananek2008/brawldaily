@@ -30,7 +30,7 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
       setError(isSignUp ? 'Nie udało się utworzyć konta. Sprawdź dane i spróbuj ponownie.' : 'Nieprawidłowy e-mail lub hasło.')
       return
     }
-    router.push(next && next.startsWith('/') ? next : '/connect')
+    router.replace(next && next.startsWith('/') && !next.startsWith('//') ? next : '/connect')
     router.refresh()
   }
 
