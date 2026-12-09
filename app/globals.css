@@ -888,3 +888,12 @@ html[data-motion='reduce'] .bd-hero-star-pattern { animation: none !important; }
   .bd-hero-star-field { animation: none !important; }
 }
 html[data-motion='reduce'] .bd-hero-star-field { animation: none !important; }
+
+
+/* Homepage polish: compact star stage, larger star texture and a smooth seamless drift. */
+.bd-home-hero { min-height: min(58vh, 35rem); }
+.bd-hero-star-field { background-size: 138px 138px; opacity: .36; animation-duration: 32.2s; }
+@keyframes bd-home-star-drift { from { translate: 0 0; } to { translate: 276px -276px; } }
+@media (max-width: 640px) { .bd-hero-star-field { background-size: 124px 124px; animation-duration: 29s; } @keyframes bd-home-star-drift { from { translate: 0 0; } to { translate: 248px -248px; } } }
+/* Prevent custom dropdowns from being clipped by cards and scroll containers. */
+[data-slot="popover-content"], .bd-select-menu, .bd-filter-menu { max-height: min(70vh, 28rem); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
