@@ -16,7 +16,7 @@ export default async function Home() {
           aria-hidden="true"
           style={siteAssets.hero_stars ? { backgroundImage: `url("${siteAssets.hero_stars}")` } : undefined}
         />
-        <BrandMark className="bd-home-logo relative z-10 size-40 rounded-[25%] border-[3px] border-black object-cover shadow-[0_16px_44px_rgba(0,0,0,.4)] sm:size-48" />
+        <BrandMark src={siteAssets.logo} className="bd-home-logo relative z-10 size-40 rounded-[25%] border-[3px] border-black object-cover shadow-[0_16px_44px_rgba(0,0,0,.4)] sm:size-48" />
         <p className="relative z-10 mx-auto mt-7 max-w-lg text-base font-semibold leading-relaxed text-white/90 sm:text-lg">
           Wykonuj wyzwania Brawl Stars, zdobywaj BrawlCoins i rozwijaj swój profil.
         </p>
