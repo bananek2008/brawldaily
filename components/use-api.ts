@@ -34,7 +34,7 @@ export function useMe() {
   return useSWR<Me>('/api/me', fetcher, { revalidateOnFocus: true })
 }
 
-export type ProgressItem = { id: string; value: number; target: number; state: string; periodKey: string; bc: number }
+export type ProgressItem = { id: string; value: number; target: number; state: string; periodKey: string; bc: number; unlockAt?: string }
 export type ProgressData = {
   authenticated?: boolean
   items: Record<string, ProgressItem>
@@ -54,12 +54,14 @@ export const STATE_LABEL: Record<string, string> = {
   needs_link: 'Wymaga połączonego konta',
   unavailable: 'Niedostępna (brak źródła danych)',
   inactive: 'Wyłączona przez administratora',
-  locked: 'Zablokowana — najpierw ukończ i odbierz poprzednią misję',
+  locked: 'Zablokowana — ukończ poprzednią misję lub poczekaj na odblokowanie',
 }
 
 export const CLAIM_ERRORS: Record<string, string> = {
   already_claimed: 'Ta nagroda została już odebrana.',
   not_ready: 'Misja nie jest jeszcze ukończona według danych serwera.',
+  mission_locked: 'Najpierw ukończ i odbierz poprzednią misję w tej kategorii.',
+  cooldown: 'Kolejna misja będzie dostępna po zakończeniu odliczania.',
   daily_cap: 'Osiągnięto dzienny limit BC z misji. Spróbuj jutro.',
   rate_limited: 'Za dużo prób. Poczekaj chwilę.',
   not_found: 'Nie znaleziono misji.',
