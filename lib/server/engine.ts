@@ -220,6 +220,7 @@ export type MissionProgress = {
   state: MissionState
   periodKey: string
   bc: number
+  unlockAt?: string
 }
 
 export async function getMissionConfig() {
@@ -232,7 +233,7 @@ export async function computeProgress(userId: string): Promise<{ items: Record<s
   const [globals, config, claimsRes, ...ms] = await Promise.all([
     getGlobals(userId),
     getMissionConfig(),
-    pool.query(`SELECT mission_id, period_key FROM mission_claims WHERE user_id=$1`, [userId]),
+    pool.query(`SELECT mission_id, period_key, claimed_at FROM mission_claims WHERE user_id=$1`, [userId]),
     ...CATEGORIES.map((c) => metricsFor(userId, periods[c])),
   ])
   const metrics = Object.fromEntries(CATEGORIES.map((c, i) => [c, ms[i]])) as Record<Category, Metrics>
@@ -258,15 +259,18 @@ export async function computeProgress(userId: string): Promise<{ items: Record<s
     else state = value > 0 ? 'in_progress' : 'idle'
     items[m.id] = { id: m.id, value: Math.min(value, m.target), target: m.target, state, periodKey: key, bc }
   }
-  // Unlock one mission at a time in each category. A player must claim the previous
-  // step before the next objective becomes available; progress can accumulate meanwhile.
+  // One objective at a time, with a category-specific recovery window between claims.
+  const cooldowns: Record<Category, number> = { daily: 10*60_000, weekly: 30*60_000, monthly: 2*60*60_000, seasonal: 2*60*60_000, unlimited: 4*60*60_000 }
   for (const category of CATEGORIES) {
     const ordered = MISSIONS.filter((mission) => mission.category === category)
+    const lastClaim = claimsRes.rows.filter((claim) => claim.period_key === periods[category].key && ordered.some((mission) => mission.id === claim.mission_id)).sort((a,b) => new Date(b.claimed_at).getTime()-new Date(a.claimed_at).getTime())[0]
+    const unlockAt = lastClaim ? new Date(new Date(lastClaim.claimed_at).getTime()+cooldowns[category]).toISOString() : null
     let previousClaimed = true
     for (const mission of ordered) {
       const item = items[mission.id]
       if (!item || item.state === 'inactive') continue
       if (!previousClaimed && item.state !== 'claimed') item.state = 'locked'
+      else if (previousClaimed && item.state !== 'claimed' && unlockAt && Date.now() < new Date(unlockAt).getTime()) { item.state = 'locked'; item.unlockAt = unlockAt }
       previousClaimed = item.state === 'claimed'
     }
   }
@@ -337,11 +341,16 @@ export async function claimMission(userId: string, missionId: string) {
   const { items } = await computeProgress(userId)
   const p = items[m.id]
   if (!p || p.state === 'claimed') return { error: 'already_claimed' as const }
+  if (p.state === 'locked') return p.unlockAt ? { error: 'cooldown' as const, unlockAt: p.unlockAt } : { error: 'mission_locked' as const }
   if (p.state !== 'ready') return { error: 'not_ready' as const }
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`bc:${userId}`])
+    const cooldowns: Record<Category, number> = { daily: 10*60_000, weekly: 30*60_000, monthly: 2*60*60_000, seasonal: 2*60*60_000, unlimited: 4*60*60_000 }
+    const prefix: Record<Category,string> = { daily:'d-', weekly:'w-', monthly:'m-', seasonal:'s-', unlimited:'u-' }
+    const latest = await client.query('SELECT claimed_at FROM mission_claims WHERE user_id=$1 AND period_key=$2 AND mission_id LIKE $3 ORDER BY claimed_at DESC LIMIT 1',[userId,p.periodKey,prefix[m.category]+'%'])
+    if (latest.rowCount && Date.now()-new Date(latest.rows[0].claimed_at).getTime()<cooldowns[m.category]) { const unlockAt=new Date(new Date(latest.rows[0].claimed_at).getTime()+cooldowns[m.category]).toISOString(); await client.query('ROLLBACK'); return { error:'cooldown' as const, unlockAt } }
     const bonusType = m.category === 'daily' ? 'daily' : m.category === 'weekly' ? 'weekly' : m.category === 'monthly' ? 'monthly' : m.category === 'seasonal' ? 'event' : null
     const bonusPercent = bonusType ? await getEquippedBonus(userId, bonusType) : 0
     const rewardBc = p.bc + Math.floor((p.bc * bonusPercent) / 100)
