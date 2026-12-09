@@ -897,3 +897,41 @@ html[data-motion='reduce'] .bd-hero-star-field { animation: none !important; }
 @media (max-width: 640px) { .bd-hero-star-field { background-size: 124px 124px; animation-duration: 29s; } @keyframes bd-home-star-drift { from { translate: 0 0; } to { translate: 248px -248px; } } }
 /* Prevent custom dropdowns from being clipped by cards and scroll containers. */
 [data-slot="popover-content"], .bd-select-menu, .bd-filter-menu { max-height: min(70vh, 28rem); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+
+
+/* Reliable, visible homepage stars: use a local repeating vector layer, never a DB image override. */
+.bd-home-hero { position: relative; isolation: isolate; overflow: hidden; }
+.bd-home-hero .bd-hero-star-field {
+  position: absolute !important;
+  inset: -42% !important;
+  z-index: 0 !important;
+  display: block !important;
+  pointer-events: none !important;
+  opacity: .78 !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 88 88'%3E%3Cpath d='M22 4 26.5 17.5 40 22 26.5 26.5 22 40 17.5 26.5 4 22 17.5 17.5Z' fill='%23ffe27a'/%3E%3Cpath d='M67 43 71 55 83 59 71 63 67 75 63 63 51 59 63 55Z' fill='%23fff1b2'/%3E%3Ccircle cx='48' cy='12' r='2' fill='%23ffffff'/%3E%3Ccircle cx='12' cy='69' r='1.8' fill='%23ffe27a'/%3E%3C/svg%3E") !important;
+  background-repeat: repeat !important;
+  background-size: 88px 88px !important;
+  background-position: 0 0 !important;
+  transform: rotate(17deg) scale(1.08) !important;
+  transform-origin: center !important;
+  animation: bd-home-stars-loop 22s linear infinite !important;
+  will-change: translate;
+}
+.bd-home-hero > :not(.bd-hero-star-field) { position: relative; z-index: 2; }
+@keyframes bd-home-stars-loop {
+  from { translate: 0 0; }
+  to { translate: 176px -176px; }
+}
+@media (max-width: 640px) {
+  .bd-home-hero .bd-hero-star-field { background-size: 76px 76px !important; animation-duration: 19s !important; }
+  @keyframes bd-home-stars-loop { from { translate: 0 0; } to { translate: 152px -152px; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bd-home-hero .bd-hero-star-field { animation: none !important; }
+}
+html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field { animation: none !important; }
+.bd-pass-purchase {
+  color: #fff !important;
+  -webkit-text-stroke: .75px #101522;
+  text-shadow: 1px 1px 0 #101522, -1px 1px 0 #101522, 1px -1px 0 #101522, -1px -1px 0 #101522;
+}
