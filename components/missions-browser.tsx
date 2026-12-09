@@ -91,7 +91,7 @@ export function MissionsBrowser({ initialCategory = 'daily' as Category | 'all' 
                 <p className="text-sm leading-relaxed text-muted-foreground">{m.description}</p>
                 <ProgressBar value={progress?.items?.[m.id]?.value ?? 0} max={m.target} label={`Postęp misji ${m.title}`} />
                 {progress?.items?.[m.id] && (
-                  <p className={`text-xs font-semibold ${progress.items[m.id].state === 'ready' ? 'text-accent' : 'text-muted-foreground'}`}>{STATE_LABEL[progress.items[m.id].state]}</p>
+                  <p className={`text-xs font-semibold ${progress.items[m.id].state === 'ready' ? 'text-accent' : 'text-muted-foreground'}`}>{STATE_LABEL[progress.items[m.id].state]}{progress.items[m.id].unlockAt ? ` · Odblokowanie: ${new Date(progress.items[m.id].unlockAt).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}` : ''}</p>
                 )}
                 <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
                   <BCAmount amount={m.bc} />
