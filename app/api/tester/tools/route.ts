@@ -18,7 +18,7 @@ export async function GET(){const user=await tester();if(!user)return json({erro
  pool.query('SELECT name,tag,trophies,last_sync_at,sync_count FROM linked_accounts WHERE "userId"=$1',[user.id]),
  pool.query('SELECT trophies,highest_trophies,exp_points,victories,created_at FROM snapshots WHERE user_id=$1 ORDER BY created_at DESC LIMIT 1',[user.id]),
  pool.query('SELECT amount,reason,source_type,created_at FROM bc_ledger WHERE user_id=$1 ORDER BY created_at DESC LIMIT 12',[user.id]),
- pool.query('SELECT source,rewards,claimed_at FROM reward_claims WHERE user_id=$1 ORDER BY claimed_at DESC LIMIT 12',[user.id]),
+ pool.query('SELECT source,rewards,created_at FROM reward_claims WHERE user_id=$1 ORDER BY created_at DESC LIMIT 12',[user.id]),
  pool.query('SELECT count(*)::int AS claims FROM mission_claims WHERE user_id=$1',[user.id])
 ]);return json({balance:balance.rows[0].balance,wallet:wallet.rows[0]??{brawl_keys:0,brawl_boxes:0,box_fragments:0},claims:claims.rows[0].claims,purchases:items.rows[0].items,linkedAccount:linked.rows[0]??null,latestSnapshot:snapshot.rows[0]??null,ledger:ledger.rows,rewardHistory:rewardHistory.rows,missionClaims:missionClaims.rows[0].claims})}
 export async function POST(req:Request){
