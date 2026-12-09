@@ -20,7 +20,7 @@ export const GET=withUser(async user=>{
   const rows=[]
   let seasonalUnlocked=true
   for(const t of tasks.rows){
-   const key=taskPeriod(t.category,t.id),claimed=set.has(t.id+':'+key),sequential=t.category==='seasonal'&&/-seasonal-\\d{2}$/.test(t.id)
+   const key=taskPeriod(t.category,t.id),claimed=set.has(t.id+':'+key),sequential=t.category==='seasonal'&&/-seasonal-\d{2}$/.test(t.id)
    const priorLocked=sequential&&!seasonalUnlocked,last=lastByCategory.get(t.category+':'+key),cooldownMs=TASK_COOLDOWNS[t.category]??0
    const unlockAt=last?new Date(new Date(last.claimed_at).getTime()+cooldownMs).toISOString():null
    const cooldownLocked=!claimed&&!!unlockAt&&Date.now()<new Date(unlockAt).getTime(),locked=priorLocked||cooldownLocked
