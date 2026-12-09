@@ -282,7 +282,7 @@ export async function computeProgress(userId: string): Promise<{ items: Record<s
         } else if (!previousClaimed) {
           item.state = 'locked'; item.value = 0; delete item.unlockAt
         }
-        previousClaimed = item.state === 'claimed'
+        previousClaimed = false
       }
       continue
     }
