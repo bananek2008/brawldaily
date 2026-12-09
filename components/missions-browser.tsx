@@ -20,7 +20,7 @@ function MissionUnlockTimer({ unlockAt }: { unlockAt: string }) {
   const hours = String(Math.floor(ms / 3600000) % 24).padStart(2, '0')
   const minutes = String(Math.floor(ms / 60000) % 60).padStart(2, '0')
   const seconds = String(Math.floor(ms / 1000) % 60).padStart(2, '0')
-  return <span className="font-black tabular-nums text-amber-200">{days ? `${days} d ${hours}:${minutes}:${seconds}` : `${hours}:${minutes}:${seconds}`}</span>
+  return <span className="bd-season-countdown inline-flex min-h-8 items-center rounded-lg px-3 font-black tabular-nums">{days ? `${days} d ${hours}:${minutes}:${seconds}` : `${hours}:${minutes}:${seconds}`}</span>
 }
 
 export function MissionsBrowser({ initialCategory = 'daily' as Category | 'all' }) {
