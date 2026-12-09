@@ -25,7 +25,7 @@ export const GET=withUser(async user=>{
    const key=taskPeriod(t.category,t.id),claimed=set.has(t.id+':'+key),sequential=t.category==='seasonal'&&/-seasonal-\d{2}$/.test(t.id)
    const priorLocked=sequential&&!seasonalUnlocked,last=lastByCategory.get(t.category+':'+key),cooldownMs=TASK_COOLDOWNS[t.category]??0
    const seq=sequential?Number(String(t.id).match(/-seasonal-(\d{2})$/)?.[1]??1):0
-   const scheduledAt=sequential?new Date(seasonStart+(seasonEnd-seasonStart)*(seq-1)/seasonalCount):null
+   const scheduledAt=sequential?new Date(seasonStart+(seasonEnd-seasonStart)*Math.floor((seq-1)/2)/Math.ceil(seasonalCount/2)):null
    const scheduleLocked=!!scheduledAt&&!claimed&&Date.now()<scheduledAt.getTime()
    const unlockAt=scheduleLocked?scheduledAt!.toISOString():last?new Date(new Date(last.claimed_at).getTime()+cooldownMs).toISOString():null
    const cooldownLocked=!sequential&&!claimed&&!!unlockAt&&Date.now()<new Date(unlockAt).getTime(),locked=priorLocked||scheduleLocked||cooldownLocked
@@ -50,7 +50,7 @@ export const POST=withUser(async(user,req)=>{
   const sequential=String(t.id).match(/-seasonal-(\d{2})$/)
   if(t.category==='seasonal'&&sequential&&Number(sequential[1])>1){const previous=s.id+'-seasonal-'+String(Number(sequential[1])-1).padStart(2,'0');const priorClaim=await c.query("SELECT 1 FROM season_task_claims WHERE user_id=$1 AND season_id=$2 AND task_id=$3 AND period_key='season'",[user.id,s.id,previous]);if(!priorClaim.rowCount){await c.query('ROLLBACK');return json({error:'mission_locked'},409)}}
   const period=taskPeriod(t.category,t.id)
-  if(t.category==='seasonal'&&sequential){const seq=Number(sequential[1]);const total=await c.query("SELECT count(*)::int AS total FROM season_tasks WHERE season_id=$1 AND category='seasonal' AND active=true",[s.id]);const start=new Date(s.starts_at).getTime(),end=new Date(s.ends_at).getTime(),unlockAt=start+(end-start)*(seq-1)/Math.max(1,Number(total.rows[0].total));if(Date.now()<unlockAt){await c.query('ROLLBACK');return json({error:'cooldown',unlockAt:new Date(unlockAt).toISOString()},409)}}
+  if(t.category==='seasonal'&&sequential){const seq=Number(sequential[1]);const total=await c.query("SELECT count(*)::int AS total FROM season_tasks WHERE season_id=$1 AND category='seasonal' AND active=true",[s.id]);const start=new Date(s.starts_at).getTime(),end=new Date(s.ends_at).getTime(),unlockAt=start+(end-start)*Math.floor((seq-1)/2)/Math.max(1,Math.ceil(Number(total.rows[0].total)/2));if(Date.now()<unlockAt){await c.query('ROLLBACK');return json({error:'cooldown',unlockAt:new Date(unlockAt).toISOString()},409)}}
   const cooldownMs=TASK_COOLDOWNS[t.category]??0
   const lastClaim=t.category==='seasonal'?{rowCount:0,rows:[]}:await c.query("SELECT claimed_at FROM season_task_claims WHERE user_id=$1 AND season_id=$2 AND period_key=$3 AND task_id<>$4 AND task_id IN (SELECT id FROM season_tasks WHERE season_id=$2 AND category=$5) ORDER BY claimed_at DESC LIMIT 1",[user.id,s.id,period,id,t.category])
   if(lastClaim.rowCount&&Date.now()-new Date(lastClaim.rows[0].claimed_at).getTime()<cooldownMs){const unlockAt=new Date(new Date(lastClaim.rows[0].claimed_at).getTime()+cooldownMs).toISOString();await c.query('ROLLBACK');return json({error:'cooldown',unlockAt},409)}
