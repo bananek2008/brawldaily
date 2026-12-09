@@ -1,9 +1,11 @@
 'use client'
 import useSWR from 'swr'
-import {useEffect} from 'react'
+import {useEffect,useState} from 'react'
 import {fetcher} from '@/components/use-api'
 export function SeasonThemeSync(){
- const {data}=useSWR('/api/seasons/cosmetics',fetcher,{revalidateOnFocus:true})
+ const [enabled,setEnabled]=useState(false)
+ useEffect(()=>{const id=window.setTimeout(()=>setEnabled(true),1200);return ()=>window.clearTimeout(id)},[])
+ const {data}=useSWR(enabled ? '/api/seasons/cosmetics' : null,fetcher,{revalidateOnFocus:true})
  useEffect(()=>{
   const root=document.documentElement
   const theme=data?.items?.find((x:any)=>x.category==='ui_theme'&&x.equipped_slot==='ui_theme'&&x.owned)
