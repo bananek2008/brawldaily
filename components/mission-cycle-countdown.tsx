@@ -56,6 +56,7 @@ export function MissionCycleCountdown({ category }: { category: Category | 'all'
   }, [category])
 
   const label = category === 'all' ? 'Wybierz kategorię misji' : CATEGORY_LABEL[category]
+  if (category === 'seasonal') return null
   if (category === 'all') {
     return <section className="bd-tester-banner rounded-2xl border p-4"><p className="font-heading text-lg font-black">Cykle misji</p><p className="mt-1 text-sm text-muted-foreground">Każda kategoria ma własny termin odnowienia. Wybierz zakładkę, aby zobaczyć dokładne odliczanie.</p></section>
   }
