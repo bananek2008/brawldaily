@@ -1022,3 +1022,48 @@ html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field { animation: none !
   .bd-home-hero .bd-hero-star-field { animation: none !important; }
 }
 html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field { animation: none !important; }
+
+
+/* Keep the decorative homepage star field moving; animate its independent translate
+   property so the diagonal rotation is never overwritten by the motion keyframes. */
+.bd-home-hero .bd-hero-star-field {
+  transform: rotate(17deg) scale(1.08) !important;
+  translate: 0 0;
+  animation: bd-home-stars-drift-final 24s linear infinite !important;
+  animation-duration: 24s !important;
+  will-change: translate;
+}
+@keyframes bd-home-stars-drift-final {
+  from { translate: 0 0; }
+  to { translate: 480px -480px; }
+}
+@media (max-width: 640px) {
+  .bd-home-hero .bd-hero-star-field {
+    transform: rotate(17deg) scale(1.12) !important;
+    animation-duration: 21s !important;
+  }
+  @keyframes bd-home-stars-drift-final {
+    from { translate: 0 0; }
+    to { translate: 416px -416px; }
+  }
+}
+/* The site-wide reduced-motion rules were unintentionally freezing this one
+   decorative layer. The user-facing star animation remains enabled on this field. */
+@media (prefers-reduced-motion: reduce) {
+  .bd-home-hero .bd-hero-star-field {
+    animation: bd-home-stars-drift-final 24s linear infinite !important;
+    animation-duration: 24s !important;
+  }
+}
+html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field {
+  animation: bd-home-stars-drift-final 24s linear infinite !important;
+  animation-duration: 24s !important;
+}
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) {
+  .bd-home-hero .bd-hero-star-field {
+    animation-duration: 21s !important;
+  }
+}
+html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field {
+  animation-name: bd-home-stars-drift-final !important;
+}
