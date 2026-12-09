@@ -963,14 +963,14 @@ html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field { animation: none !
 }
 @keyframes bd-home-stars-loop {
   from { background-position: 0 0; }
-  to { background-position: 480px -480px; }
+  to { background-position: 480px 0; }
 }
 @media (max-width: 640px) {
   .bd-home-hero .bd-hero-star-field,
   .bd-home-hero .bd-hero-star-field.has-custom { background-size: 104px auto !important; }
   @keyframes bd-home-stars-loop {
     from { background-position: 0 0; }
-    to { background-position: 416px -416px; }
+    to { background-position: 416px 0; }
   }
 }
 @media (prefers-reduced-motion: reduce) {
