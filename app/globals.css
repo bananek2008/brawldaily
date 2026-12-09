@@ -984,3 +984,41 @@ html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field { animation: none !
 
 .bd-season-countdown { background: linear-gradient(180deg,#ffe16b 0%,#ffc52f 100%) !important; color:#fff !important; -webkit-text-stroke:1px #111827 !important; paint-order:stroke fill; text-shadow:1px 1px 0 #111827,-1px 1px 0 #111827,1px -1px 0 #111827,-1px -1px 0 #111827; border:1px solid rgb(255 255 255 / 45%); box-shadow:0 3px 0 #a96d13,0 8px 18px -13px #ffc52f; font-variant-numeric:tabular-nums; }
 .bd-season-countdown:disabled { opacity:1 !important; cursor:default; }
+
+
+/* Final homepage star-field correction: diagonal layout and continuous diagonal travel. */
+.bd-home-hero .bd-hero-star-field {
+  inset: -85% !important;
+  background-repeat: repeat !important;
+  background-size: 120px auto !important;
+  opacity: .32 !important;
+  transform-origin: center center !important;
+  transform: rotate(17deg) scale(1.08) translate3d(0, 0, 0) !important;
+  animation: bd-home-stars-diagonal 24s linear infinite !important;
+  will-change: transform;
+}
+.bd-home-hero .bd-hero-star-field.has-custom {
+  background-repeat: repeat !important;
+  background-size: 120px auto !important;
+}
+@keyframes bd-home-stars-diagonal {
+  from { transform: rotate(17deg) scale(1.08) translate3d(0, 0, 0); }
+  to { transform: rotate(17deg) scale(1.08) translate3d(480px, 0, 0); }
+}
+@media (max-width: 640px) {
+  .bd-home-hero .bd-hero-star-field,
+  .bd-home-hero .bd-hero-star-field.has-custom {
+    background-size: 104px auto !important;
+    transform: rotate(17deg) scale(1.12) translate3d(0, 0, 0) !important;
+    animation-name: bd-home-stars-diagonal-mobile !important;
+    animation-duration: 21s !important;
+  }
+  @keyframes bd-home-stars-diagonal-mobile {
+    from { transform: rotate(17deg) scale(1.12) translate3d(0, 0, 0); }
+    to { transform: rotate(17deg) scale(1.12) translate3d(416px, 0, 0); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bd-home-hero .bd-hero-star-field { animation: none !important; }
+}
+html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field { animation: none !important; }
