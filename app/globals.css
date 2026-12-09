@@ -756,7 +756,7 @@ select option { color: var(--foreground); background: var(--popover); }
 html[data-motion='reduce'] .bd-hero-star-pattern { animation: none !important; }
 
 
-/* Hero star pattern refinement: larger, denser, full-frame coverage and mirrored drift. */
+/* Hero star pattern refinement: larger translucent stars and upward diagonal drift. */
 .bd-hero > .bd-hero-stars { inset: 0; }
 .bd-hero-star-pattern {
   top: -82%;
@@ -769,15 +769,15 @@ html[data-motion='reduce'] .bd-hero-star-pattern { animation: none !important; }
 .bd-hero-star-row { gap: 36px; }
 .bd-hero-star-row:nth-child(even) { margin-left: 46px; }
 .bd-hero-star-tile {
-  flex-basis: 46px;
-  width: 46px;
-  height: 46px;
-  opacity: .48;
+  flex-basis: 60px;
+  width: 60px;
+  height: 60px;
+  opacity: .5;
 }
-.bd-hero-star-tile img { width: 46px; height: 46px; }
+.bd-hero-star-tile img { width: 60px; height: 60px; }
 @keyframes bd-star-pattern-drift {
   from { translate: 0 0; }
-  to { translate: -112px 112px; }
+  to { translate: 112px -112px; }
 }
 @media (max-width: 640px) {
   .bd-hero-star-pattern {
@@ -789,10 +789,10 @@ html[data-motion='reduce'] .bd-hero-star-pattern { animation: none !important; }
   .bd-hero-star-row { gap: 30px; }
   .bd-hero-star-row:nth-child(even) { margin-left: 38px; }
   .bd-hero-star-tile {
-    flex-basis: 40px;
-    width: 40px;
-    height: 40px;
-    opacity: .48;
+    flex-basis: 54px;
+    width: 54px;
+    height: 54px;
+    opacity: .5;
   }
-  .bd-hero-star-tile img { width: 40px; height: 40px; }
+  .bd-hero-star-tile img { width: 54px; height: 54px; }
 }
