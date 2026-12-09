@@ -10,12 +10,17 @@ import {getRewardsProgramConfig,ensureRewardsProgramSchema} from '@/lib/server/r
 async function tester(){const user=await getUser();if(!user)return null;const role=await isTesterUser(user.id);return role.tester?user:null}
 function pickWeighted<T extends {weight?:number}>(items:T[]):T|null{if(!items.length)return null;const total=items.reduce((n,x)=>n+(x.weight??1),0);let r=randomInt(Math.max(1,total));for(const x of items){r-=x.weight??1;if(r<0)return x}return items[items.length-1]}
 const validTypes=['bc','keys','fragments','box'] as const
-export async function GET(){const user=await tester();if(!user)return json({error:'forbidden'},403);await ensureRewardsSchema();await ensureMarketSchema();const [balance,wallet,claims,items]=await Promise.all([
+export async function GET(){const user=await tester();if(!user)return json({error:'forbidden'},403);await ensureRewardsSchema();await ensureMarketSchema();const [balance,wallet,claims,items,linked,snapshot,ledger,rewardHistory,missionClaims]=await Promise.all([
  pool.query('SELECT COALESCE(sum(amount),0)::int AS balance FROM bc_ledger WHERE user_id=$1',[user.id]),
  pool.query('SELECT brawl_keys,brawl_boxes,box_fragments FROM reward_wallets WHERE user_id=$1',[user.id]),
  pool.query('SELECT count(*)::int AS claims FROM reward_claims WHERE user_id=$1',[user.id]),
- pool.query("SELECT count(*)::int AS items FROM market_purchases WHERE user_id=$1",[user.id])
-]);return json({balance:balance.rows[0].balance,wallet:wallet.rows[0]??{brawl_keys:0,brawl_boxes:0,box_fragments:0},claims:claims.rows[0].claims,purchases:items.rows[0].items})}
+ pool.query("SELECT count(*)::int AS items FROM market_purchases WHERE user_id=$1",[user.id]),
+ pool.query('SELECT name,tag,trophies,last_sync_at,sync_count FROM linked_accounts WHERE "userId"=$1',[user.id]),
+ pool.query('SELECT trophies,highest_trophies,exp_points,victories,created_at FROM snapshots WHERE user_id=$1 ORDER BY created_at DESC LIMIT 1',[user.id]),
+ pool.query('SELECT amount,reason,source_type,created_at FROM bc_ledger WHERE user_id=$1 ORDER BY created_at DESC LIMIT 12',[user.id]),
+ pool.query('SELECT source,rewards,claimed_at FROM reward_claims WHERE user_id=$1 ORDER BY claimed_at DESC LIMIT 12',[user.id]),
+ pool.query('SELECT count(*)::int AS claims FROM mission_claims WHERE user_id=$1',[user.id])
+]);return json({balance:balance.rows[0].balance,wallet:wallet.rows[0]??{brawl_keys:0,brawl_boxes:0,box_fragments:0},claims:claims.rows[0].claims,purchases:items.rows[0].items,linkedAccount:linked.rows[0]??null,latestSnapshot:snapshot.rows[0]??null,ledger:ledger.rows,rewardHistory:rewardHistory.rows,missionClaims:missionClaims.rows[0].claims})}
 export async function POST(req:Request){
  const user=await tester();if(!user)return json({error:'forbidden'},403)
  if(!rateLimit('tester-tools:'+user.id,40,60_000))return json({error:'rate_limited'},429)
