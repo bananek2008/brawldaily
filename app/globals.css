@@ -1222,3 +1222,45 @@ html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field.has-custom {
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
 }
+
+
+/* Final homepage star refinement: wider artwork and a mathematically seamless repeat.
+   The travel distance is exactly two background tiles on each axis, so the loop's
+   final frame is visually identical to its first frame. */
+.bd-home-hero .bd-hero-star-field,
+.bd-home-hero .bd-hero-star-field.has-custom {
+  background-size: 156px 108px !important;
+  animation: bd-home-star-seamless-drift 16s linear infinite !important;
+  will-change: background-position;
+}
+@keyframes bd-home-star-seamless-drift {
+  from { background-position: 0 0; }
+  to { background-position: 312px -216px; }
+}
+@media (max-width: 640px) {
+  .bd-home-hero .bd-hero-star-field,
+  .bd-home-hero .bd-hero-star-field.has-custom {
+    background-size: 136px 95px !important;
+    animation-duration: 14s !important;
+  }
+  @keyframes bd-home-star-seamless-drift {
+    from { background-position: 0 0; }
+    to { background-position: 272px -190px; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bd-home-hero .bd-hero-star-field,
+  .bd-home-hero .bd-hero-star-field.has-custom {
+    animation: bd-home-star-seamless-drift 16s linear infinite !important;
+  }
+}
+html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field,
+html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field.has-custom {
+  animation: bd-home-star-seamless-drift 16s linear infinite !important;
+}
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) {
+  .bd-home-hero .bd-hero-star-field,
+  .bd-home-hero .bd-hero-star-field.has-custom {
+    animation-duration: 14s !important;
+  }
+}
