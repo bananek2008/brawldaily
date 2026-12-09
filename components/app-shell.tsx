@@ -193,8 +193,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh">
       <SeasonThemeSync/>
       <SeasonEndRewards/>
+      <aside className="hidden">
+        <div className="mb-4 px-1">
+          <LogoButton isAdmin={Boolean(me?.isAdmin)} />
+        </div>
+        <NavContent overrides={overrides} />
+      </aside>
+
       <header className="bd-app-header sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-border bg-background/85 px-4 backdrop-blur">
-        <div className="lg:hidden"><LogoButton isAdmin={Boolean(me?.isAdmin)} /></div>
+        <LogoButton isAdmin={Boolean(me?.isAdmin)} />
         <div className="flex items-center gap-2">
         <AccountSwitcher />
         <button
@@ -203,7 +210,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           onClick={() => setOpen(true)}
           aria-label={pl ? 'Otwórz menu' : 'Open menu'}
           aria-expanded={open}
-          className="flex size-11 items-center justify-center rounded-xl border border-border bg-secondary text-foreground transition-colors hover:border-primary/50 hover:bg-secondary/80 lg:hidden"
+          className="flex size-12 items-center justify-center rounded-2xl bg-secondary"
         >
           <Menu className="size-6" aria-hidden />
         </button>
@@ -227,15 +234,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <div className="bd-app-layout mx-auto flex w-full max-w-[96rem]">
-        <aside className="bd-sidebar sticky top-16 hidden h-[calc(100dvh-4rem)] w-64 shrink-0 flex-col overflow-y-auto border-r border-border px-4 py-6 lg:flex">
-          <div className="mb-6 px-2">
-            <LogoButton isAdmin={Boolean(me?.isAdmin)} />
-          </div>
-          <NavContent overrides={overrides} />
-        </aside>
-        <div className="bd-main-column flex min-w-0 flex-1 flex-col">
-          <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full flex-col px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
+      <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-2xl flex-col px-4 py-4 sm:px-5">
         <main id="content" className="flex-1">
           {me?.isTester && pathname === '/' && <div className="mb-5"><TesterBanner /></div>}
           {me?.isTester && Date.now() >= new Date('2027-01-01T00:00:00+01:00').getTime() && <div className="mb-5 rounded-2xl border border-accent/50 bg-accent/10 p-3 text-sm font-bold">Konto testowe — tryb archiwalny. Możesz przeglądać zapisane dane, ale funkcje rozgrywki są wyłączone.</div>}
@@ -257,8 +256,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link className="underline underline-offset-4" href="/faq">FAQ</Link>
           </p>
         </footer>
-          </div>
-        </div>
       </div>
     </div>
   )
