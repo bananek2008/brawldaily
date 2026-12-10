@@ -87,7 +87,7 @@ export function SiteBuilder() {
   useEffect(()=>{
     const onMessage=(event:MessageEvent)=>{
       if(event.origin!==location.origin)return
-      if(event.data?.type==='bd-editor-select')setSelected(event.data as Selected)
+      if(event.data?.type==='bd-editor-select'){setSelected(event.data as Selected);setTab('content');setShowAdd(false)}
       if(event.data?.type==='bd-editor-transform'&&selected&&event.data.id===selected.id){
         setDoc(old=>({...old,elements:{...old.elements,[selected.id]:{...(old.elements[selected.id]||{}),style:{...(old.elements[selected.id]?.style||{}),...event.data.style}}}}))
       }
