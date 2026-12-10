@@ -9,6 +9,7 @@ type BuilderElement = {
   image?: string | null
   href?: string
   hidden?: boolean
+  deleted?: boolean
   style?: Record<string,string>
   created?: { type: 'text'|'image'|'button'|'panel'|'shape'; text: string; image: string|null; href: string; x:number; y:number; width:number; height:number }
 }
@@ -58,14 +59,15 @@ export function SiteBuilder() {
         if(c.type==='panel'){node.textContent=c.text||'Nowy panel';node.style.cssText+='border:1px solid #ffffff35;border-radius:18px;background:#171421;padding:16px;color:white'}
         if(c.type==='shape'){node.style.cssText+='border-radius:16px;background:#7c3aed'}
         if(c.type==='image'){node.setAttribute('src',c.image||'');node.setAttribute('alt',c.text||'Nowa grafika');node.style.objectFit='contain'}
-        ;(d.querySelector('main')||d.body).appendChild(node)
+        const root=d.querySelector('main')||d.body;if(root instanceof HTMLElement&&getComputedStyle(root).position==='static')root.style.position='relative';root.appendChild(node)
       }
       const node=d.querySelector<HTMLElement>('[data-editor-id="'+CSS.escape(id)+'"]')
       if(!node) continue
+      if(item.deleted){node.remove();continue}
       if(item.hidden!=null) node.hidden=item.hidden
       if(item.text!=null && node.children.length===0 && !(node instanceof HTMLImageElement)) node.textContent=item.text
       if(item.style) for(const [key,value] of Object.entries(item.style)) (node.style as any)[key]=value
-      if(item.image && node instanceof HTMLImageElement) node.src=item.image
+      if(item.image){if(node instanceof HTMLImageElement) node.src=item.image;else {const image=node.querySelector('img');if(image)image.src=item.image}}
       if(item.href && node instanceof HTMLAnchorElement) node.href=item.href
     }
   },[])
@@ -109,6 +111,7 @@ export function SiteBuilder() {
     const d=frame.current?.contentDocument
     if(d){
       const main=d.querySelector('main')||d.body
+      if(main instanceof HTMLElement&&getComputedStyle(main).position==='static')main.style.position='relative'
       const node=d.createElement(type==='button'?'a':type==='image'?'img':'div')
       node.setAttribute('data-editor-id',id);node.setAttribute('data-builder-created','true')
       node.style.cssText='position:absolute;left:'+c.x+'px;top:'+c.y+'px;width:'+c.width+'px;height:'+c.height+'px;box-sizing:border-box;z-index:10;'
@@ -142,7 +145,7 @@ export function SiteBuilder() {
     if(!selected)return
     const current=doc.elements[selected.id]
     if(current?.created){const next={...doc,elements:{...doc.elements}};delete next.elements[selected.id];remember(next);frame.current?.contentDocument?.querySelector('[data-editor-id="'+CSS.escape(selected.id)+'"]')?.remove()}
-    else patch(selected.id,{hidden:true})
+    else patch(selected.id,{deleted:true})
     setSelected(null);setNote('Element usunięty lub ukryty. Zapisz projekt, aby zachować zmianę.')
   }
   const range=(label:string,key:string,min:number,max:number,suffix='')=><label className="block text-xs font-bold text-muted-foreground">{label}<input className="mt-2 w-full accent-[var(--primary)]" type="range" min={min} max={max} value={Math.max(min,Math.min(max,parseFloat(selectedConfig?.style?.[key]||'0')||0))} onChange={e=>updateStyle(key,e.target.value+suffix)}/></label>
@@ -167,7 +170,7 @@ export function SiteBuilder() {
         {tab==='content'&&selected&&<Card className="flex flex-col gap-3"><h3 className="font-bold">Treść i grafika</h3>{selected.canEditText||selectedConfig?.created?<label className="text-xs font-bold text-muted-foreground">Tekst<textarea className="mt-1 min-h-24 w-full rounded-xl border border-input bg-background p-3 text-sm" value={selectedConfig?.created?.text??selectedConfig?.text??selected.text} onChange={e=>{const value=e.target.value;if(selectedConfig?.created){const created={...selectedConfig.created,text:value};remember({...doc,elements:{...doc.elements,[selected.id]:{...selectedConfig,created}}});const node=frame.current?.contentDocument?.querySelector('[data-editor-id="'+CSS.escape(selected.id)+'"]');if(node)node.textContent=value}else patch(selected.id,{text:value})}}/></label>:<p className="text-xs text-muted-foreground">Wybierz dokładny element tekstowy w podglądzie.</p>}<label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-primary/50 text-sm font-bold"><ImageIcon size={16}/>Wczytaj / podmień grafikę<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" onChange={e=>{upload(e.target.files?.[0]);e.currentTarget.value=''}}/></label>{selected.image&&<img src={selected.image} alt="" className="max-h-28 rounded-lg object-contain"/>}</Card>}
         {tab==='appearance'&&selected&&<Card className="flex flex-col gap-3"><h3 className="font-bold">Wygląd</h3><label className="text-xs font-bold text-muted-foreground">Kolor tekstu<input className={field} type="color" value={selectedConfig?.style?.color||'#ffffff'} onChange={e=>updateStyle('color',e.target.value)}/></label><label className="text-xs font-bold text-muted-foreground">Kolor tła<input className={field} type="color" value={selectedConfig?.style?.backgroundColor||'#171421'} onChange={e=>updateStyle('backgroundColor',e.target.value)}/></label>{range('Zaokrąglenie','borderRadius',0,100,'px')}{range('Przezroczystość','opacity',0,100,'%')}<label className="text-xs font-bold text-muted-foreground">Dopasowanie / kadrowanie<select className={field} value={selectedConfig?.style?.objectFit||crop} onChange={e=>{setCrop(e.target.value);updateStyle('objectFit',e.target.value)}}><option value="contain">Cała grafika</option><option value="cover">Wypełnij i przytnij bez deformacji</option><option value="fill">Rozciągnij</option></select></label><label className="text-xs font-bold text-muted-foreground">Pozycja kadru<select className={field} value={selectedConfig?.style?.objectPosition||'center'} onChange={e=>updateStyle('objectPosition',e.target.value)}><option>center</option><option>top</option><option>bottom</option><option>left</option><option>right</option></select></label><label className="text-xs font-bold text-muted-foreground">Cień<input className={field} value={selectedConfig?.style?.boxShadow||''} placeholder="0 8px 24px #0006" onChange={e=>updateStyle('boxShadow',e.target.value)}/></label></Card>}
         {tab==='actions'&&selected&&<Card className="flex flex-col gap-3"><h3 className="font-bold">Działanie elementu</h3><label className="text-xs font-bold text-muted-foreground">Adres / podstrona docelowa<input className={field} value={selectedConfig?.created?.href??selectedConfig?.href??selected.href} placeholder="/missions lub https://" onChange={e=>{if(selectedConfig?.created){const created={...selectedConfig.created,href:e.target.value};remember({...doc,elements:{...doc.elements,[selected.id]:{...selectedConfig,created}}})}else patch(selected.id,{href:e.target.value})}}/></label><p className="text-xs text-muted-foreground">Przycisk może otwierać dowolną podstronę witryny lub zewnętrzny adres HTTPS.</p></Card>}
-        {tab==='layers'&&<Card className="flex flex-col gap-2"><h3 className="font-bold">Warstwy na tej podstronie</h3>{Object.entries(doc.elements).map(([id,item])=><button key={id} className={button+' justify-start'} onClick={()=>{send({type:'bd-editor-select-id',id});setSelected({id,tag:item.created?.type||'element',text:item.created?.text||item.text||'',href:item.created?.href||item.href||'',image:item.image||'',hidden:!!item.hidden,width:item.created?.width||100,height:item.created?.height||40,style:item.style||{},canEditText:true})}}><Layers size={13}/><span className="truncate">{item.created?.text||item.text||id}</span></button>)}</Card>}
+        {tab==='layers'&&<Card className="flex flex-col gap-2"><h3 className="font-bold">Warstwy na tej podstronie</h3>{Object.entries(doc.elements).filter(([,item])=>!item.deleted).map(([id,item])=><button key={id} className={button+' justify-start'} onClick={()=>{send({type:'bd-editor-select-id',id});setSelected({id,tag:item.created?.type||'element',text:item.created?.text||item.text||'',href:item.created?.href||item.href||'',image:item.image||'',hidden:!!item.hidden,width:item.created?.width||100,height:item.created?.height||40,style:item.style||{},canEditText:true})}}><Layers size={13}/><span className="truncate">{item.created?.text||item.text||id}</span></button>)}</Card>}
       </div>
     </div>
   </div>
