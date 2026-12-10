@@ -164,6 +164,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       for (const [id, config] of Object.entries(pageEditorData?.elements ?? {})) {
         const node = Array.from(document.querySelectorAll<HTMLElement>('[data-editor-id]')).find(el => el.dataset.editorId === id)
         if (!node) continue
+        if (typeof config.countdownEnd === 'string') node.dataset.editorCountdownEnd = config.countdownEnd
         if (typeof config.hidden === 'boolean') node.hidden = config.hidden
         if (config.text != null && node.children.length === 0) node.textContent = String(config.text)
         if (config.style && typeof config.style === 'object') for (const [key,value] of Object.entries(config.style)) {
@@ -257,7 +258,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       while(p&&p!==body&&ancestors.length<8){if(p.dataset.editorId)ancestors.unshift({id:p.dataset.editorId,tag:p.tagName.toLowerCase()});p=p.parentElement}
       const directText=Array.from(node.childNodes).filter(n=>n.nodeType===Node.TEXT_NODE&&(n.textContent||'').trim())
       const canEditText=directText.length>0&&!(node instanceof HTMLImageElement)
-      const bounds=node.getBoundingClientRect();const computed=getComputedStyle(node);const styleValues=Object.fromEntries(keys.map(k=>[k,(computed as any)[k]||'']));for(const key of ['color','backgroundColor']){const match=String((computed as any)[key]||'').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);if(match)styleValues[key]='#'+[match[1],match[2],match[3]].map(v=>Number(v).toString(16).padStart(2,'0')).join('')}window.parent.postMessage({type:'bd-editor-select',id:node.dataset.editorId,tag:node.tagName.toLowerCase(),width:Math.round(bounds.width),height:Math.round(bounds.height),text:canEditText?directText.map(n=>n.textContent||'').join(''):'',canEditText,href:anchor?.getAttribute('href')||'',image:image instanceof HTMLImageElement?image.getAttribute('src')||'':backgroundImage,hidden:node.hidden,style:styleValues,ancestors},'*')
+      const bounds=node.getBoundingClientRect();const computed=getComputedStyle(node);const styleValues=Object.fromEntries(keys.map(k=>[k,(computed as any)[k]||'']));for(const key of ['color','backgroundColor']){const match=String((computed as any)[key]||'').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);if(match)styleValues[key]='#'+[match[1],match[2],match[3]].map(v=>Number(v).toString(16).padStart(2,'0')).join('')}window.parent.postMessage({type:'bd-editor-select',id:node.dataset.editorId,tag:node.tagName.toLowerCase(),width:Math.round(bounds.width),height:Math.round(bounds.height),text:canEditText?directText.map(n=>n.textContent||'').join(''):'',canEditText,countdown:node.dataset.editorCountdown==='true',href:anchor?.getAttribute('href')||'',image:image instanceof HTMLImageElement?image.getAttribute('src')||'':backgroundImage,hidden:node.hidden,style:styleValues,ancestors},'*')
       updateBox()
     }
     const ensureBox=()=>{
@@ -321,7 +322,9 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       const target=event.target as HTMLElement|null;if(!target)return
       if(allowNextAction){allowNextAction=false;return}
       if(suppressClick){event.preventDefault();event.stopPropagation();suppressClick=false;return}
-      const node=target.closest<HTMLElement>('[data-editor-id]')
+      let node=target.closest<HTMLElement>('[data-editor-id]')
+      const countdownNode=target.closest<HTMLElement>('[data-editor-countdown="true"]')
+      if(countdownNode)node=countdownNode
       if(!node||node.dataset.bdEditorUi==='true'||node===body)return
       // Double tap toggles element selection; normal actions require the editor's unlock control.
       const now=Date.now()
@@ -350,6 +353,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
         const n=Array.from(document.querySelectorAll<HTMLElement>('[data-editor-id]')).find(x=>x.dataset.editorId===event.data.id);if(!n)return
         const cfg=event.data.config||{}
         if(cfg.text!=null){const nodes=Array.from(n.childNodes).filter(x=>x.nodeType===Node.TEXT_NODE&&(x.textContent||'').trim());if(nodes.length){nodes[0].textContent=String(cfg.text);nodes.slice(1).forEach(x=>x.textContent='')}else if(n.children.length===0)n.textContent=String(cfg.text)}
+        if(typeof cfg.countdownEnd==='string')n.dataset.editorCountdownEnd=cfg.countdownEnd
         if(typeof cfg.hidden==='boolean')n.hidden=cfg.hidden
         if(cfg.style)for(const [k,v]of Object.entries(cfg.style))if(keys.includes(k)&&typeof v==='string'){if(k==='color'){n.style.setProperty('color',v,'important')}else(n.style as any)[k]=v};if((cfg.style?.width||cfg.style?.height)&&n.children.length===1&&n.firstElementChild instanceof HTMLImageElement){const image=n.firstElementChild;image.style.setProperty('width','100%','important');image.style.setProperty('height','100%','important');image.style.setProperty('max-width','none','important');image.style.setProperty('max-height','none','important');image.style.setProperty('object-fit',cfg.style?.objectFit||'contain','important')}
         const img=n instanceof HTMLImageElement?n:n.querySelector('img');if(typeof cfg.image==='string'&&cfg.image.startsWith('data:image/')){if(img instanceof HTMLImageElement){img.src=cfg.image;img.style.display='block';img.style.width='100%';img.style.height='100%';img.style.maxWidth='none';img.style.objectFit=cfg.style?.objectFit||'contain';img.style.objectPosition=cfg.style?.objectPosition||'center';img.style.borderRadius=cfg.style?.borderRadius||n.style.borderRadius||''}else{n.style.backgroundImage='url("'+cfg.image+'")';n.style.backgroundSize=cfg.style?.backgroundSize||(cfg.style?.objectFit==='contain'?'contain':cfg.style?.objectFit==='fill'?'100% 100%':'cover');n.style.backgroundPosition=cfg.style?.objectPosition||'center';n.style.backgroundRepeat=cfg.style?.backgroundRepeat||'no-repeat';if(cfg.style?.borderRadius)n.style.overflow='hidden'}}
