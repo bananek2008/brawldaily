@@ -204,8 +204,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       const ancestors:{id:string;tag:string}[]=[]
       let p=node.parentElement
       while(p&&p!==body&&ancestors.length<8){if(p.dataset.editorId)ancestors.unshift({id:p.dataset.editorId,tag:p.tagName.toLowerCase()});p=p.parentElement}
-      const canEditText=node.children.length===0&&!!(node.textContent||'').trim()&&!(node instanceof HTMLImageElement)
-      window.parent.postMessage({type:'bd-editor-select',id:node.dataset.editorId,tag:node.tagName.toLowerCase(),text:canEditText?node.textContent:'',canEditText,href:anchor?.getAttribute('href')||'',image:image instanceof HTMLImageElement?image.getAttribute('src')||'':'',hidden:node.hidden,style:Object.fromEntries(keys.map(k=>[k,(node.style as any)[k]||''])),ancestors},'*')
+      const directText=Array.from(node.childNodes).filter(n=>n.nodeType===Node.TEXT_NODE&&(n.textContent||'').trim())
+      const canEditText=directText.length>0&&!(node instanceof HTMLImageElement)
+      window.parent.postMessage({type:'bd-editor-select',id:node.dataset.editorId,tag:node.tagName.toLowerCase(),text:canEditText?directText.map(n=>n.textContent||'').join(''):'',canEditText,href:anchor?.getAttribute('href')||'',image:image instanceof HTMLImageElement?image.getAttribute('src')||'':'',hidden:node.hidden,style:Object.fromEntries(keys.map(k=>[k,(node.style as any)[k]||''])),ancestors},'*')
       updateBox()
     }
     const ensureBox=()=>{
@@ -278,10 +279,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if(event.data.type==='bd-editor-preview'&&typeof event.data.id==='string'){
         const n=Array.from(document.querySelectorAll<HTMLElement>('[data-editor-id]')).find(x=>x.dataset.editorId===event.data.id);if(!n)return
         const cfg=event.data.config||{}
-        if(cfg.text!=null&&n.children.length===0)n.textContent=String(cfg.text)
+        if(cfg.text!=null){const nodes=Array.from(n.childNodes).filter(x=>x.nodeType===Node.TEXT_NODE&&(x.textContent||'').trim());if(nodes.length){nodes[0].textContent=String(cfg.text);nodes.slice(1).forEach(x=>x.textContent='')}else if(n.children.length===0)n.textContent=String(cfg.text)}
         if(typeof cfg.hidden==='boolean')n.hidden=cfg.hidden
         if(cfg.style)for(const [k,v]of Object.entries(cfg.style))if(keys.includes(k)&&typeof v==='string')(n.style as any)[k]=v
-        const img=n instanceof HTMLImageElement?n:n.querySelector('img');if(cfg.image&&img instanceof HTMLImageElement)img.src=cfg.image
+        const img=n instanceof HTMLImageElement?n:n.querySelector('img');if(cfg.image&&img instanceof HTMLImageElement)img.src=cfg.image;else if(cfg.image)n.style.backgroundImage='url("'+cfg.image+'")'
         if(typeof cfg.href==='string'){const link=n instanceof HTMLAnchorElement?n:n.closest('a');if(link)link.href=cfg.href}
         if(n===selectedNode)updateBox()
       }
