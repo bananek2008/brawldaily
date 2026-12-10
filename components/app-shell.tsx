@@ -126,7 +126,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
   const pathname = usePathname()
   const { settings } = useSettings()
   const { data: me, mutate: refreshMe } = useSWR<any>('/api/me', fetcher, { revalidateOnFocus: true, revalidateOnReconnect: true, dedupingInterval: 1000 })
-  const { data: pageEditorData } = useSWR<{ elements: Record<string, any> }>('/api/page-editor/home', fetcher)
+  const { data: pageEditorData } = useSWR<{ elements: Record<string, any> }>(pathname === '/' ? '/api/page-editor/home' : null, fetcher)
   const { data: navData } = useSWR<{ items: Array<{ href: string; pl: string; en: string; icon: string; imageDataUrl: string | null; visible: boolean }> }>(open ? '/api/nav-config' : null, fetcher)
   const closeRef = useRef<HTMLButtonElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
