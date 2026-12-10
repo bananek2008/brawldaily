@@ -167,7 +167,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
         if (typeof config.hidden === 'boolean') node.hidden = config.hidden
         if (config.text != null && node.children.length === 0) node.textContent = String(config.text)
         if (config.style && typeof config.style === 'object') for (const [key,value] of Object.entries(config.style)) {
-          if (typeof value === 'string' && ['color','backgroundColor','backgroundImage','fontSize','fontStyle','textAlign','textDecoration','textTransform','position','top','right','bottom','left','zIndex','flex','alignSelf','justifyContent','gap','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','borderColor','borderWidth','borderStyle','padding','margin','opacity','objectFit','objectPosition','backgroundSize','backgroundRepeat','letterSpacing','lineHeight','boxShadow','transform','translate','rotate','scale','overflow','display','minWidth','minHeight','cursor','boxSizing'].includes(key)) (node.style as any)[key] = value
+          if (typeof value === 'string' && ['color','backgroundColor','backgroundImage','fontSize','fontStyle','textAlign','textDecoration','textTransform','position','top','right','bottom','left','zIndex','flex','alignSelf','justifyContent','gap','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','borderColor','borderWidth','borderStyle','padding','margin','opacity','objectFit','objectPosition','backgroundSize','backgroundRepeat','letterSpacing','lineHeight','boxShadow','transform','translate','rotate','scale','overflow','display','minWidth','minHeight','cursor','boxSizing'].includes(key)) { if(key==='color'){node.style.setProperty('color',value,'important');node.querySelectorAll<HTMLElement>('*').forEach(child=>child.style.setProperty('color',value,'important'))}else (node.style as any)[key] = value }
         }
         const image = node instanceof HTMLImageElement ? node : node.querySelector('img')
         if (typeof config.image === 'string' && config.image.startsWith('data:image/')) { if (image instanceof HTMLImageElement) { image.src = config.image; image.style.objectFit = config.style?.objectFit || 'contain'; image.style.objectPosition = config.style?.objectPosition || 'center'; } else { node.style.backgroundImage = 'url("' + config.image + '")'; node.style.backgroundSize = config.style?.backgroundSize || (config.style?.objectFit === 'contain' ? 'contain' : config.style?.objectFit === 'fill' ? '100% 100%' : 'cover'); node.style.backgroundPosition = config.style?.objectPosition || 'center'; node.style.backgroundRepeat = config.style?.backgroundRepeat || 'no-repeat'; node.style.overflow = config.style?.borderRadius ? 'hidden' : node.style.overflow; } }
@@ -204,7 +204,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
           } else if (node.children.length === 0 && node.textContent !== value) node.textContent = value
         }
         if (config.style && typeof config.style === 'object') for (const [key,value] of Object.entries(config.style)) {
-          if (typeof value === 'string' && ['color','backgroundColor','fontSize','fontStyle','textAlign','textDecoration','textTransform','position','top','right','bottom','left','zIndex','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','borderColor','borderWidth','borderStyle','padding','margin','opacity','objectFit','objectPosition','backgroundSize','backgroundRepeat','letterSpacing','lineHeight','boxShadow','transform','translate','rotate','scale','overflow','display','minWidth','minHeight','cursor','boxSizing'].includes(key)) (node.style as any)[key] = value
+          if (typeof value === 'string' && ['color','backgroundColor','fontSize','fontStyle','textAlign','textDecoration','textTransform','position','top','right','bottom','left','zIndex','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','borderColor','borderWidth','borderStyle','padding','margin','opacity','objectFit','objectPosition','backgroundSize','backgroundRepeat','letterSpacing','lineHeight','boxShadow','transform','translate','rotate','scale','overflow','display','minWidth','minHeight','cursor','boxSizing'].includes(key)) { if(key==='color'){node.style.setProperty('color',value,'important');node.querySelectorAll<HTMLElement>('*').forEach(child=>child.style.setProperty('color',value,'important'))}else (node.style as any)[key] = value }
         }
         if (typeof config.image === 'string' && config.image.startsWith('data:image/')) {
           if (node.tagName === 'IMG') (node as HTMLImageElement).src = config.image
@@ -227,6 +227,9 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
     let selectionBox:HTMLDivElement|null=null
     let activeDrag:{mode:string;startX:number;startY:number;left:number;top:number;width:number;height:number;angle:number;centerX:number;centerY:number;startAngle:number;id:string}|null=null
     let suppressClick=false
+    let lastTapAt=0
+    let lastTapNode:HTMLElement|null=null
+    let tapCount=0
     let previousTouchAction=document.documentElement.style.touchAction
     const keys=['color','backgroundColor','backgroundImage','fontSize','fontStyle','textAlign','textDecoration','textTransform','position','top','right','bottom','left','zIndex','flex','alignSelf','justifyContent','gap','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','borderColor','borderWidth','borderStyle','padding','margin','opacity','objectFit','objectPosition','backgroundSize','backgroundRepeat','letterSpacing','lineHeight','boxShadow','transform','translate','rotate','scale','overflow','display','minWidth','minHeight','cursor','boxSizing']
     const assignIds=()=>{
@@ -307,7 +310,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       if(Math.hypot(dx,dy)>3)suppressClick=true
       if(d.mode==='move')selectedNode.style.translate=(d.left+dx)+'px '+(d.top+dy)+'px'
       else if(d.mode==='rotate'){const angle=Math.atan2(e.clientY-d.centerY,e.clientX-d.centerX)*180/Math.PI;selectedNode.style.rotate=(d.angle+angle-d.startAngle)+'deg'}
-      else{let w=d.width,h=d.height;if(d.mode.includes('e'))w=Math.max(8,d.width+dx);if(d.mode.includes('w'))w=Math.max(8,d.width-dx);if(d.mode.includes('s'))h=Math.max(8,d.height+dy);if(d.mode.includes('n'))h=Math.max(8,d.height-dy);selectedNode.style.width=w+'px';selectedNode.style.height=h+'px';selectedNode.style.boxSizing='border-box'}
+      else{let w=d.width,h=d.height;if(d.mode.includes('e'))w=Math.max(8,d.width+dx);if(d.mode.includes('w'))w=Math.max(8,d.width-dx);if(d.mode.includes('s'))h=Math.max(8,d.height+dy);if(d.mode.includes('n'))h=Math.max(8,d.height-dy);selectedNode.style.setProperty('width',w+'px','important');selectedNode.style.setProperty('height',h+'px','important');selectedNode.style.setProperty('max-width','none','important');selectedNode.style.setProperty('max-height','none','important');selectedNode.style.setProperty('min-width','0','important');selectedNode.style.setProperty('min-height','0','important');selectedNode.style.setProperty('box-sizing','border-box','important');if(selectedNode instanceof HTMLImageElement){selectedNode.style.setProperty('object-fit',selectedNode.style.objectFit||'contain');selectedNode.style.setProperty('flex','none','important')}else{const imgs=selectedNode.querySelectorAll<HTMLImageElement>('img');if(imgs.length===1&&selectedNode.children.length===1){const img=imgs[0];img.style.setProperty('width','100%','important');img.style.setProperty('height','100%','important');img.style.setProperty('max-width','none','important');img.style.setProperty('max-height','none','important');img.style.setProperty('object-fit',img.style.objectFit||'contain')}}}
       const style={translate:selectedNode.style.translate,rotate:selectedNode.style.rotate,width:selectedNode.style.width,height:selectedNode.style.height,boxSizing:selectedNode.style.boxSizing}
       window.parent.postMessage({type:'bd-editor-transform',id:d.id,style},'*');updateBox()
     }
@@ -315,11 +318,16 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
     const onClick=(event:MouseEvent)=>{
       const target=event.target as HTMLElement|null;if(!target)return
       if(suppressClick){event.preventDefault();event.stopPropagation();suppressClick=false;return}
-      const node=target.closest<HTMLElement>('[data-editor-id]')
+      const node=target.closest<HTMLElement>('a[data-editor-id],button[data-editor-id]')||target.closest<HTMLElement>('[data-editor-id]')
       if(!node||node.dataset.bdEditorUi==='true'||node===body)return
-      if(node.closest('[data-editor-action]')){event.preventDefault();event.stopPropagation();sendSelect(node);return}
+      // Single tap is inert; double tap opens customization; triple tap runs the real action.
+      const now=Date.now()
+      tapCount=lastTapNode===node&&now-lastTapAt<480?tapCount+1:1
+      lastTapNode=node
+      lastTapAt=now
+      if(tapCount>=3||event.detail>=3){tapCount=0;lastTapNode=null;return}
       event.preventDefault();event.stopPropagation()
-      sendSelect(node)
+      if(tapCount===2)sendSelect(node)
     }
     const onMessage=(event:MessageEvent)=>{
       if(event.source!==window.parent||!event.data||typeof event.data!=='object')return
@@ -330,7 +338,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
         const cfg=event.data.config||{}
         if(cfg.text!=null){const nodes=Array.from(n.childNodes).filter(x=>x.nodeType===Node.TEXT_NODE&&(x.textContent||'').trim());if(nodes.length){nodes[0].textContent=String(cfg.text);nodes.slice(1).forEach(x=>x.textContent='')}else if(n.children.length===0)n.textContent=String(cfg.text)}
         if(typeof cfg.hidden==='boolean')n.hidden=cfg.hidden
-        if(cfg.style)for(const [k,v]of Object.entries(cfg.style))if(keys.includes(k)&&typeof v==='string')(n.style as any)[k]=v
+        if(cfg.style)for(const [k,v]of Object.entries(cfg.style))if(keys.includes(k)&&typeof v==='string'){if(k==='color'){n.style.setProperty('color',v,'important');n.querySelectorAll<HTMLElement>('*').forEach(child=>child.style.setProperty('color',v,'important'))}else(n.style as any)[k]=v}
         const img=n instanceof HTMLImageElement?n:n.querySelector('img');if(typeof cfg.image==='string'&&cfg.image.startsWith('data:image/')){if(img instanceof HTMLImageElement){img.src=cfg.image;img.style.display='block';img.style.width='100%';img.style.height='100%';img.style.maxWidth='none';img.style.objectFit=cfg.style?.objectFit||'contain';img.style.objectPosition=cfg.style?.objectPosition||'center';img.style.borderRadius=cfg.style?.borderRadius||n.style.borderRadius||''}else{n.style.backgroundImage='url("'+cfg.image+'")';n.style.backgroundSize=cfg.style?.backgroundSize||(cfg.style?.objectFit==='contain'?'contain':cfg.style?.objectFit==='fill'?'100% 100%':'cover');n.style.backgroundPosition=cfg.style?.objectPosition||'center';n.style.backgroundRepeat=cfg.style?.backgroundRepeat||'no-repeat';if(cfg.style?.borderRadius)n.style.overflow='hidden'}}
         if(typeof cfg.href==='string'){const link=n instanceof HTMLAnchorElement?n:n.closest('a');if(link)link.href=cfg.href}
         if(n===selectedNode)updateBox()
