@@ -56,7 +56,7 @@ function AdminAccountSwitch() {
   </div>
 }
 export function TesterScreenLock({isTester,isAdmin,initialConfig}:{isTester:boolean;isAdmin:boolean;initialConfig:LockConfig|null}) {
-  const {data}=useSWR<LockConfig>(isTester?'/api/screen-lock':null,fetcher,{fallbackData:initialConfig??undefined,refreshInterval:15000,revalidateOnFocus:true,revalidateOnMount:false})
+  const {data}=useSWR<LockConfig>(isTester?'/api/screen-lock':null,fetcher,{fallbackData:initialConfig??undefined,refreshInterval:15000,revalidateOnFocus:true,revalidateOnMount:true})
   const [now,setNow]=useState(Date.now())
   useEffect(()=>{if(!isTester||!data?.enabled)return;const id=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(id)},[isTester,data?.enabled])
   useEffect(()=>{

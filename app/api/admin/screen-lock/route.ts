@@ -10,8 +10,8 @@ async function ensureSchema() {
       id integer PRIMARY KEY DEFAULT 1 CHECK (id = 1),
       enabled boolean NOT NULL DEFAULT false,
       image_data_url text,
-      heading text NOT NULL DEFAULT 'We will be back soon',
-      message text NOT NULL DEFAULT 'The application is currently being updated.',
+      heading text NOT NULL DEFAULT 'Wrócimy wkrótce',
+      message text NOT NULL DEFAULT 'Aplikacja jest obecnie aktualizowana.',
       ends_at timestamptz NOT NULL DEFAULT now() + interval '1 day',
       updated_at timestamptz NOT NULL DEFAULT now()
     )
@@ -26,8 +26,10 @@ export async function GET() {
   const user = await admin()
   if (!user) return json({ error: 'forbidden' }, 403)
   await ensureSchema()
+  await pool.query("UPDATE tester_screen_lock SET heading='Wrócimy wkrótce' WHERE heading='We will be back soon'")
+  await pool.query("UPDATE tester_screen_lock SET message='Aplikacja jest obecnie aktualizowana.' WHERE message='The application is currently being updated.'")
   const r = await pool.query('SELECT enabled,image_data_url,heading,message,ends_at,updated_at FROM tester_screen_lock WHERE id=1')
-  return json({ config: r.rows[0] ?? { enabled:false,image_data_url:null,heading:'We will be back soon',message:'The application is currently being updated.',ends_at:new Date(Date.now()+86400000).toISOString() } })
+  return json({ config: r.rows[0] ?? { enabled:false,image_data_url:null,heading:'Wrócimy wkrótce',message:'Aplikacja jest obecnie aktualizowana.',ends_at:new Date(Date.now()+86400000).toISOString() } })
 }
 export async function POST(req: Request) {
   const user = await admin()

@@ -12,6 +12,8 @@ let screenLockSchema: Promise<void> | null = null
 async function getInitialTesterLock() {
   if (!screenLockSchema) screenLockSchema = pool.query(`CREATE TABLE IF NOT EXISTS tester_screen_lock (id integer PRIMARY KEY DEFAULT 1 CHECK (id = 1), enabled boolean NOT NULL DEFAULT false, image_data_url text, heading text NOT NULL DEFAULT 'We will be back soon', message text NOT NULL DEFAULT 'The application is currently being updated.', ends_at timestamptz NOT NULL DEFAULT now() + interval '1 day', updated_at timestamptz NOT NULL DEFAULT now())`).then(() => undefined).catch(error => { screenLockSchema = null; throw error })
   await screenLockSchema
+  await pool.query("UPDATE tester_screen_lock SET heading='Wrócimy wkrótce' WHERE heading='We will be back soon'")
+  await pool.query("UPDATE tester_screen_lock SET message='Aplikacja jest obecnie aktualizowana.' WHERE message='The application is currently being updated.'")
   const result = await pool.query('SELECT enabled,image_data_url,heading,message,ends_at FROM tester_screen_lock WHERE id=1')
   const row = result.rows[0]
   return row ? { enabled: Boolean(row.enabled), imageDataUrl: row.image_data_url as string | null, heading: String(row.heading), message: String(row.message), endsAt: new Date(row.ends_at).toISOString() } : { enabled: false, imageDataUrl: null, heading: 'We will be back soon', message: '', endsAt: new Date(Date.now()+86400000).toISOString() }
