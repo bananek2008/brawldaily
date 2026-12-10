@@ -196,7 +196,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <nav className="bd-drawer-items" aria-label={pl ? 'Dostępne zakładki' : 'Available sections'}>
               {me?.isAdmin && (
                 <Link href="/admin" onClick={close} aria-label={pl ? 'Panel administratora' : 'Administrator panel'} className="bd-drawer-item">
-                  <Image src="/menu/menu-admin.webp" alt={pl ? 'Panel administratora' : 'Administrator panel'} width={420} height={102} priority />
+                  <Image src="/menu/menu-admin-button.webp" alt={pl ? 'Panel administratora' : 'Administrator panel'} width={420} height={102} priority />
                 </Link>
               )}
               {[...MAIN, ...DISCOVER].map((item) => {
@@ -204,7 +204,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 if (custom?.visible === false) return null
                 const Icon = NAV_ICONS[custom?.icon ?? ''] ?? item.icon
                 const label = pl ? (custom?.pl ?? item.pl) : (custom?.en ?? item.en)
-                const imageSrc = custom?.imageDataUrl || (item.href === '/' ? '/menu/menu-start.webp' : null)
+                const imageSrc = custom?.imageDataUrl || (item.href === '/' ? '/menu/menu-admin.webp' : null)
                 return (
                   <Link key={item.href} href={item.href} onClick={close} aria-label={label} className={imageSrc ? 'bd-drawer-item' : 'bd-drawer-item bd-drawer-item--fallback'}>
                     {imageSrc ? (
