@@ -54,8 +54,6 @@ function cleanDocument(value: any) {
   return { elements }
 }
 export async function GET(req: Request) {
-  const user = await getUser()
-  if (!user || !isAdminEmail(user.email)) return json({ error: 'forbidden' }, 403)
   const path = new URL(req.url).searchParams.get('path') || '/'
   if (!VALID_PATH.test(path)) return json({ error: 'invalid_path' }, 400)
   await ensureSchema()
