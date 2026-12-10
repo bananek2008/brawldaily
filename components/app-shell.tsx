@@ -190,7 +190,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         if(node.dataset.bdEditorUi==='true')return
         if(!node.dataset.editorId){
           const parts:number[]=[];let cur:HTMLElement|null=node
-          while(cur&&cur!==body){const p=cur.parentElement;if(!p)break;parts.push(Array.prototype.indexOf.call(p.children,cur));cur=p}
+          while(cur&&cur!==body){const parent:HTMLElement|null=cur.parentElement;if(!parent)break;parts.push(Array.prototype.indexOf.call(parent.children,cur));cur=parent}
           node.dataset.editorId='dom:'+parts.reverse().join('.')
         }
         Array.from(node.children).forEach(ch=>{if(ch instanceof HTMLElement)walk(ch)})
