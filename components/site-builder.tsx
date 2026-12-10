@@ -59,7 +59,7 @@ export function SiteBuilder() {
         if(c.type==='panel'){node.textContent=c.text||'Nowy panel';node.style.cssText+='border:1px solid #ffffff35;border-radius:18px;background:#171421;padding:16px;color:white'}
         if(c.type==='shape'){node.style.cssText+='border-radius:16px;background:#7c3aed'}
         if(c.type==='image'){node.setAttribute('src',c.image||'');node.setAttribute('alt',c.text||'Nowa grafika');node.style.objectFit='contain'}
-        const root=d.querySelector('main')||d.body;if(root instanceof HTMLElement&&getComputedStyle(root).position==='static')root.style.position='relative';root.appendChild(node)
+        const root=d.querySelector('main')||d.body;if(getComputedStyle(root).position==='static')root.style.position='relative';root.appendChild(node)
       }
       const node=d.querySelector<HTMLElement>('[data-editor-id="'+CSS.escape(id)+'"]')
       if(!node) continue
@@ -67,8 +67,8 @@ export function SiteBuilder() {
       if(item.hidden!=null) node.hidden=item.hidden
       if(item.text!=null && node.children.length===0 && !(node instanceof HTMLImageElement)) node.textContent=item.text
       if(item.style) for(const [key,value] of Object.entries(item.style)) (node.style as any)[key]=value
-      if(item.image){if(node instanceof HTMLImageElement) node.src=item.image;else {const image=node.querySelector('img');if(image)image.src=item.image}}
-      if(item.href && node instanceof HTMLAnchorElement) node.href=item.href
+      if(item.image){if(node.tagName==='IMG') (node as HTMLImageElement).src=item.image;else {const image=node.querySelector('img');if(image)image.src=item.image}}
+      if(item.href && node.tagName==='A') (node as HTMLAnchorElement).href=item.href
     }
   },[])
 
@@ -111,7 +111,7 @@ export function SiteBuilder() {
     const d=frame.current?.contentDocument
     if(d){
       const main=d.querySelector('main')||d.body
-      if(main instanceof HTMLElement&&getComputedStyle(main).position==='static')main.style.position='relative'
+      if(getComputedStyle(main).position==='static')main.style.position='relative'
       const node=d.createElement(type==='button'?'a':type==='image'?'img':'div')
       node.setAttribute('data-editor-id',id);node.setAttribute('data-builder-created','true')
       node.style.cssText='position:absolute;left:'+c.x+'px;top:'+c.y+'px;width:'+c.width+'px;height:'+c.height+'px;box-sizing:border-box;z-index:10;'
