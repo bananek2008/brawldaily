@@ -54,7 +54,7 @@ export function AdminPanel() {
       {tab==='branding'&&<SiteAssetsAdmin mode="branding"/>}
       {tab==='effects'&&<SiteAssetsAdmin mode="effects"/>}
       {tab==='brawlers'&&<BrawlersAdminPanel/>}
-      {tab==='page-editor'&&<SiteBuilder/>}
+      {tab==='page-editor'&&<SiteBuilder onExit={()=>setTab('overview')}/>}
       {tab==='screen-lock'&&<ScreenLockAdmin/>}
       {tab!=='market'&&tab!=='seasons'&&tab!=='currencies'&&tab!=='branding'&&tab!=='effects'&&tab!=='brawlers'&&tab!=='page-editor'&&tab!=='screen-lock'&&tab!=='rewards'&&tab!=='reward-tests'&&<>
       <p role="status" className="text-sm text-accent">{note}</p>
