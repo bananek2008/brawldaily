@@ -10,7 +10,7 @@ import { SeasonsAdmin } from './seasons-admin'
 import { SiteAssetsAdmin } from './site-assets-admin'
 import { TestersAdmin } from './testers-admin'
 import { BrawlersAdminPanel } from './brawlers-admin-panel'
-import { PageEditor } from './page-editor'
+import { SiteBuilder } from './site-builder'
 import { ScreenLockAdmin } from './screen-lock-admin'
 import { fetcher, send, useMe } from './use-api'
 import { MISSIONS } from '@/lib/missions'
@@ -54,7 +54,7 @@ export function AdminPanel() {
       {tab==='branding'&&<SiteAssetsAdmin mode="branding"/>}
       {tab==='effects'&&<SiteAssetsAdmin mode="effects"/>}
       {tab==='brawlers'&&<BrawlersAdminPanel/>}
-      {tab==='page-editor'&&<PageEditor/>}
+      {tab==='page-editor'&&<SiteBuilder/>}
       {tab==='screen-lock'&&<ScreenLockAdmin/>}
       {tab!=='market'&&tab!=='seasons'&&tab!=='currencies'&&tab!=='branding'&&tab!=='effects'&&tab!=='brawlers'&&tab!=='page-editor'&&tab!=='screen-lock'&&tab!=='rewards'&&tab!=='reward-tests'&&<>
       <p role="status" className="text-sm text-accent">{note}</p>
