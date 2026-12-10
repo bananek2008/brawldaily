@@ -193,6 +193,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
           root.appendChild(node)
         }
         if (!node) continue
+        if (typeof config.countdownEnd === 'string') node.dataset.editorCountdownEnd = config.countdownEnd
         if (typeof config.hidden === 'boolean') node.hidden = config.hidden
         if (config.text != null && node.tagName !== 'IMG') {
           const value = String(config.text)
