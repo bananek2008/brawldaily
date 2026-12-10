@@ -125,8 +125,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const { settings } = useSettings()
   const { data: me, mutate: refreshMe } = useSWR<any>('/api/me', fetcher, { revalidateOnFocus: true, revalidateOnReconnect: true, dedupingInterval: 1000 })
-  const { data: navData } = useSWR<{items:Array<{href:string;pl:string;en:string;icon:string}>}>(open ? '/api/nav-config' : null, fetcher)
-  const overrides = Object.fromEntries((navData?.items ?? []).map(item => [item.href, {pl:item.pl,en:item.en,icon:item.icon}]))
   const closeRef = useRef<HTMLButtonElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const drawerRef = useRef<HTMLDivElement>(null)
