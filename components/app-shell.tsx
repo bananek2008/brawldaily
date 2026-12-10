@@ -311,14 +311,13 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       if(d.mode==='move')selectedNode.style.translate=(d.left+dx)+'px '+(d.top+dy)+'px'
       else if(d.mode==='rotate'){const angle=Math.atan2(e.clientY-d.centerY,e.clientX-d.centerX)*180/Math.PI;selectedNode.style.rotate=(d.angle+angle-d.startAngle)+'deg'}
       else{let w=d.width,h=d.height;if(d.mode.includes('e'))w=Math.max(8,d.width+dx);if(d.mode.includes('w'))w=Math.max(8,d.width-dx);if(d.mode.includes('s'))h=Math.max(8,d.height+dy);if(d.mode.includes('n'))h=Math.max(8,d.height-dy);selectedNode.style.setProperty('width',w+'px','important');selectedNode.style.setProperty('height',h+'px','important');selectedNode.style.setProperty('max-width','none','important');selectedNode.style.setProperty('max-height','none','important');selectedNode.style.setProperty('min-width','0','important');selectedNode.style.setProperty('min-height','0','important');selectedNode.style.setProperty('box-sizing','border-box','important');if(selectedNode instanceof HTMLImageElement){selectedNode.style.setProperty('object-fit',selectedNode.style.objectFit||'contain');selectedNode.style.setProperty('flex','none','important')}else{const imgs=selectedNode.querySelectorAll<HTMLImageElement>('img');if(imgs.length===1&&selectedNode.children.length===1){const img=imgs[0];img.style.setProperty('width','100%','important');img.style.setProperty('height','100%','important');img.style.setProperty('max-width','none','important');img.style.setProperty('max-height','none','important');img.style.setProperty('object-fit',img.style.objectFit||'contain')}}}
-      const style={translate:selectedNode.style.translate,rotate:selectedNode.style.rotate,width:selectedNode.style.width,height:selectedNode.style.height,boxSizing:selectedNode.style.boxSizing}
-      window.parent.postMessage({type:'bd-editor-transform',id:d.id,style},'*');updateBox()
+      updateBox()
     }
-    const stopDrag=()=>{activeDrag=null;updateBox()}
+    const stopDrag=()=>{if(activeDrag&&selectedNode&&suppressClick){const d=activeDrag;const style={translate:selectedNode.style.translate,rotate:selectedNode.style.rotate,width:selectedNode.style.width,height:selectedNode.style.height,boxSizing:selectedNode.style.boxSizing};window.parent.postMessage({type:'bd-editor-transform',id:d.id,style},'*')}activeDrag=null;updateBox()}
     const onClick=(event:MouseEvent)=>{
       const target=event.target as HTMLElement|null;if(!target)return
       if(suppressClick){event.preventDefault();event.stopPropagation();suppressClick=false;return}
-      const node=target.closest<HTMLElement>('a[data-editor-id],button[data-editor-id]')||target.closest<HTMLElement>('[data-editor-id]')
+      const node=target.closest<HTMLElement>('[data-editor-id]')
       if(!node||node.dataset.bdEditorUi==='true'||node===body)return
       // Single tap is inert; double tap opens customization; triple tap runs the real action.
       const now=Date.now()
