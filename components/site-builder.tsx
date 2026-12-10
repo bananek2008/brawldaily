@@ -27,6 +27,7 @@ export function SiteBuilder(){
   const [page,setPage]=useState('/')
   const [customPath,setCustomPath]=useState('')
   const [doc,setDoc]=useState<DocumentModel>(initial)
+  const [frameVersion,setFrameVersion]=useState(0)
   const [savedDoc,setSavedDoc]=useState<DocumentModel>(initial)
   const [selected,setSelected]=useState<Selected|null>(null)
   const [activeTool,setActiveTool]=useState<Tool|null>(null)
@@ -132,9 +133,9 @@ export function SiteBuilder(){
     setSelected({id,tag:type,text:c.text,href:c.href,image:'',hidden:false,width:c.width,height:c.height,style:{},canEditText:type!=='image'})
     setActiveTool('content');setShowAdd(false)
   }
-  const undo=()=>{if(!history.length)return;setFuture(old=>[...old,doc]);setDoc(history[history.length-1]);setHistory(old=>old.slice(0,-1));setNote('Cofnięto ostatnią zmianę.')}
-  const redo=()=>{if(!future.length)return;setHistory(old=>[...old,doc]);setDoc(future[future.length-1]);setFuture(old=>old.slice(0,-1));setNote('Przywrócono cofniętą zmianę.')}
-  const resetUnsaved=()=>{if(!confirm('Odrzucić wszystkie niezapisane zmiany i wrócić do ostatniej zapisanej wersji tej strony?'))return;setDoc(savedDoc);setHistory([]);setFuture([]);setSelected(null);setActiveTool(null);setNote('Przywrócono ostatnią zapisaną wersję.')}
+  const undo=()=>{if(!history.length)return;setFuture(old=>[...old,doc]);setDoc(history[history.length-1]);setHistory(old=>old.slice(0,-1));setFrameVersion(v=>v+1);setNote('Cofnięto ostatnią zmianę.')}
+  const redo=()=>{if(!future.length)return;setHistory(old=>[...old,doc]);setDoc(future[future.length-1]);setFuture(old=>old.slice(0,-1));setFrameVersion(v=>v+1);setNote('Przywrócono cofniętą zmianę.')}
+  const resetUnsaved=()=>{if(!confirm('Odrzucić wszystkie niezapisane zmiany i wrócić do ostatniej zapisanej wersji tej strony?'))return;setDoc(savedDoc);setHistory([]);setFuture([]);setSelected(null);setActiveTool(null);setFrameVersion(v=>v+1);setNote('Przywrócono ostatnią zapisaną wersję.')}
   const selectedConfig=selected?doc.elements[selected.id]||{}:null
   const beginEdit=()=>{setHistory(old=>[...old.slice(-79),doc]);setFuture([])}
   const patch=(id:string,value:Partial<BuilderElement>)=>{
@@ -145,7 +146,6 @@ export function SiteBuilder(){
     const next={...doc,elements:{...doc.elements,[id]:{...(doc.elements[id]||{}),...value}}}
     setDoc(next);send({type:'bd-editor-preview',id,config:next.elements[id]})
   }
-  const updateStyle=(key:string,value:string)=>{if(selected){const style={...(selectedConfig?.style||{}),[key]:value};if(key==='width')Object.assign(style,{maxWidth:'none',minWidth:'0',boxSizing:'border-box'});if(key==='height')Object.assign(style,{maxHeight:'none',minHeight:'0',boxSizing:'border-box'});patch(selected.id,{style})}}
   const updateStyleLive=(key:string,value:string)=>{if(selected){const style={...(selectedConfig?.style||{}),[key]:value};if(key==='width')Object.assign(style,{maxWidth:'none',minWidth:'0',boxSizing:'border-box'});if(key==='height')Object.assign(style,{maxHeight:'none',minHeight:'0',boxSizing:'border-box'});patchLive(selected.id,{style})}}
   const upload=(file?:File)=>{
     if(!file||!selected)return
@@ -181,10 +181,10 @@ export function SiteBuilder(){
   const tools:[string,string,Tool][]=[['📝','Treść','content'],['🎨','Wygląd','appearance'],['🖼️','Grafika','image'],['📐','Rozmiar','size'],['🔗','Akcja','action']]
   const toolButton=(emoji:string,key:string,tool:Tool)=>{
     const pos=toolPositions[key]
-    return <button key={key} type="button" title={key} aria-label={key} onClick={()=>setActiveTool(activeTool===tool?null:tool)} onDoubleClick={()=>setMovingTool(key)} onPointerDown={e=>{if(movingTool!==key)return;const r=e.currentTarget.getBoundingClientRect();dragRef.current={kind:'tool',key,startX:e.clientX,startY:e.clientY,left:r.left,top:r.top};e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{const d=dragRef.current;if(d?.kind==='tool'&&d.key===key)setToolPositions(old=>({...old,[key]:{x:Math.max(0,d.left+e.clientX-d.startX),y:Math.max(0,d.top+e.clientY-d.startY)}}))}} onPointerUp={stopMove} onPointerCancel={stopMove} className={button+(activeTool===tool?' border-cyan-300 bg-cyan-950':'')} style={pos?{position:'fixed',left:pos.x,top:pos.y,zIndex:10004}:undefined}>{emoji}</button>
+    return <button key={key} type="button" title={key} aria-label={key} onClick={e=>{if(e.detail===1)setActiveTool(activeTool===tool?null:tool)}} onDoubleClick={()=>setMovingTool(key)} onPointerDown={e=>{if(movingTool!==key)return;const r=e.currentTarget.getBoundingClientRect();dragRef.current={kind:'tool',key,startX:e.clientX,startY:e.clientY,left:r.left,top:r.top};e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{const d=dragRef.current;if(d?.kind==='tool'&&d.key===key)setToolPositions(old=>({...old,[key]:{x:Math.max(0,d.left+e.clientX-d.startX),y:Math.max(0,d.top+e.clientY-d.startY)}}))}} onPointerUp={stopMove} onPointerCancel={stopMove} className={button+(activeTool===tool?' border-cyan-300 bg-cyan-950':'')} style={pos?{position:'fixed',left:pos.x,top:pos.y,zIndex:10004}:undefined}>{emoji}</button>
   }
   return <div className="fixed inset-0 z-[9999] overflow-hidden bg-[#080a12] text-white" style={{height:'100dvh',width:'100vw',overscrollBehavior:'none'}}>
-    <iframe key={page} ref={frame} title={'Edytor BrawlDaily '+page} src={page+(page.includes('?')?'&':'?')+'bd-editor=1'} onLoad={()=>{applyDocument(doc);requestAnimationFrame(()=>applyDocument(doc))}} className="absolute inset-0 h-full w-full border-0 bg-white" style={{height:'100dvh',width:'100vw'}}/>
+    <iframe key={page+':'+frameVersion} ref={frame} title={'Edytor BrawlDaily '+page} src={page+(page.includes('?')?'&':'?')+'bd-editor=1'} onLoad={()=>{applyDocument(doc);requestAnimationFrame(()=>applyDocument(doc))}} className="absolute inset-0 h-full w-full border-0 bg-white" style={{height:'100dvh',width:'100vw'}}/>
     <div className="pointer-events-none absolute inset-x-0 top-0 z-[10001] flex justify-center p-2">
       <div className="pointer-events-auto flex max-w-full items-center gap-1 rounded-2xl border border-white/15 bg-[#10131deF] p-1.5 shadow-2xl backdrop-blur-xl" style={toolbarPosition?{position:'fixed',left:toolbarPosition.x,top:toolbarPosition.y}:undefined} onDoubleClick={()=>setToolbarMovable(true)} onPointerDown={e=>{if(!toolbarMovable)return;const r=e.currentTarget.getBoundingClientRect();dragRef.current={kind:'toolbar',startX:e.clientX,startY:e.clientY,left:r.left,top:r.top}}} onPointerMove={e=>{const d=dragRef.current;if(d?.kind==='toolbar')setToolbarPosition({x:Math.max(0,d.left+e.clientX-d.startX),y:Math.max(0,d.top+e.clientY-d.startY)})}} onPointerUp={stopMove}>
         <button className={button} title="Cofnij" aria-label="Cofnij" disabled={!history.length} onClick={undo}>↶</button>
