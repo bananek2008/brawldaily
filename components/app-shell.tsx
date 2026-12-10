@@ -270,7 +270,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       const target=event.target as HTMLElement|null;if(!target)return
       const node=target.closest<HTMLElement>('[data-editor-id]')
       if(!node||node.dataset.bdEditorUi==='true'||node===body)return
-      if(node.closest('[data-editor-action]')){sendSelect(node);return}
+      if(node.closest('[data-editor-action]')){event.preventDefault();event.stopPropagation();sendSelect(node);return}
       event.preventDefault();event.stopPropagation()
       sendSelect(node)
     }
