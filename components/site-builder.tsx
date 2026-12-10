@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 
 type BuilderElement = {
   text?: string
@@ -93,12 +93,13 @@ export function SiteBuilder(){
       if(event.origin!==location.origin)return
       if(event.data?.type==='bd-editor-select'){setSelected(event.data as Selected);setActiveTool('content');setShowAdd(false)}
       if(event.data?.type==='bd-editor-transform'&&selected&&event.data.id===selected.id){
-        setDoc(old=>{const next={...old,elements:{...old.elements,[selected.id]:{...(old.elements[selected.id]||{}),style:{...(old.elements[selected.id]?.style||{}),...event.data.style}}}};return next})
+        setHistory(old=>[...old.slice(-79),doc]);setFuture([])
+        setDoc(old=>({...old,elements:{...old.elements,[selected.id]:{...(old.elements[selected.id]||{}),style:{...(old.elements[selected.id]?.style||{}),...event.data.style}}}}))
       }
     }
     addEventListener('message',onMessage)
     return()=>removeEventListener('message',onMessage)
-  },[selected])
+  },[selected,doc])
   useEffect(()=>{if(frame.current?.contentDocument?.readyState==='complete')applyDocument(doc)},[doc,applyDocument])
   const save=async()=>{
     setBusy(true);setNote('Zapisywanie…')
@@ -160,7 +161,7 @@ export function SiteBuilder(){
     else patch(selected.id,{href:value})
   }
   const range=(label:string,key:string,min:number,max:number,suffix='')=><label className="block text-xs font-bold text-white/75">{label}<input className="mt-2 w-full accent-cyan-300" type="range" min={min} max={max} value={Math.max(min,Math.min(max,key==='opacity'?(parseFloat(selectedConfig?.style?.[key]||'1')||0)*100:(parseFloat(selectedConfig?.style?.[key]||'0')||0)))} onChange={e=>updateStyle(key,key==='opacity'?String(Number(e.target.value)/100):e.target.value+suffix)}/></label>
-  const startPanelDrag=(e:React.PointerEvent<HTMLDivElement>)=>{
+  const startPanelDrag=(e:ReactPointerEvent<HTMLDivElement>)=>{
     if(!panelMovable)return
     const r=e.currentTarget.parentElement?.getBoundingClientRect()
     if(!r)return
