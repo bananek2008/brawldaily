@@ -166,10 +166,10 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
         if (typeof config.hidden === 'boolean') node.hidden = config.hidden
         if (config.text != null && node.children.length === 0) node.textContent = String(config.text)
         if (config.style && typeof config.style === 'object') for (const [key,value] of Object.entries(config.style)) {
-          if (typeof value === 'string' && ['color','backgroundColor','backgroundImage','fontSize','fontStyle','textAlign','textDecoration','textTransform','position','top','right','bottom','left','zIndex','flex','alignSelf','justifyContent','gap','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','borderColor','borderWidth','borderStyle','padding','margin','opacity','objectFit','objectPosition','letterSpacing','lineHeight','boxShadow','transform','translate','rotate','scale','overflow','display','minWidth','minHeight','cursor','boxSizing'].includes(key)) (node.style as any)[key] = value
+          if (typeof value === 'string' && ['color','backgroundColor','backgroundImage','fontSize','fontStyle','textAlign','textDecoration','textTransform','position','top','right','bottom','left','zIndex','flex','alignSelf','justifyContent','gap','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','borderColor','borderWidth','borderStyle','padding','margin','opacity','objectFit','objectPosition','backgroundSize','backgroundRepeat','letterSpacing','lineHeight','boxShadow','transform','translate','rotate','scale','overflow','display','minWidth','minHeight','cursor','boxSizing'].includes(key)) (node.style as any)[key] = value
         }
         const image = node instanceof HTMLImageElement ? node : node.querySelector('img')
-        if (typeof config.image === 'string' && config.image.startsWith('data:image/')) { if (image instanceof HTMLImageElement) { image.src = config.image; image.style.objectFit = config.style?.objectFit || 'contain'; image.style.objectPosition = config.style?.objectPosition || 'center'; } else { node.style.backgroundImage = 'url("' + config.image + '")'; node.style.backgroundSize = config.style?.objectFit === 'contain' ? 'contain' : config.style?.objectFit === 'fill' ? '100% 100%' : 'cover'; node.style.backgroundPosition = config.style?.objectPosition || 'center'; node.style.backgroundRepeat = 'no-repeat'; } }
+        if (typeof config.image === 'string' && config.image.startsWith('data:image/')) { if (image instanceof HTMLImageElement) { image.src = config.image; image.style.objectFit = config.style?.objectFit || 'contain'; image.style.objectPosition = config.style?.objectPosition || 'center'; } else { node.style.backgroundImage = 'url("' + config.image + '")'; node.style.backgroundSize = config.style?.backgroundSize || (config.style?.objectFit === 'contain' ? 'contain' : config.style?.objectFit === 'fill' ? '100% 100%' : 'cover'); node.style.backgroundPosition = config.style?.objectPosition || 'center'; node.style.backgroundRepeat = config.style?.backgroundRepeat || 'no-repeat'; node.style.overflow = config.style?.borderRadius ? 'hidden' : node.style.overflow; } }
         if (typeof config.href === 'string') { const link = node instanceof HTMLAnchorElement ? node : node.closest('a'); if (link) link.href = config.href }
       }
     }
@@ -185,7 +185,9 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
     let selectedNode:HTMLElement|null=null
     let selectionBox:HTMLDivElement|null=null
     let activeDrag:{mode:string;startX:number;startY:number;left:number;top:number;width:number;height:number;angle:number;centerX:number;centerY:number;startAngle:number;id:string}|null=null
-    const keys=['color','backgroundColor','backgroundImage','fontSize','fontStyle','textAlign','textDecoration','textTransform','position','top','right','bottom','left','zIndex','flex','alignSelf','justifyContent','gap','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','borderColor','borderWidth','borderStyle','padding','margin','opacity','objectFit','objectPosition','letterSpacing','lineHeight','boxShadow','transform','translate','rotate','scale','overflow','display','minWidth','minHeight','cursor','boxSizing']
+    let suppressClick=false
+    let previousTouchAction=document.documentElement.style.touchAction
+    const keys=['color','backgroundColor','backgroundImage','fontSize','fontStyle','textAlign','textDecoration','textTransform','position','top','right','bottom','left','zIndex','flex','alignSelf','justifyContent','gap','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','borderColor','borderWidth','borderStyle','padding','margin','opacity','objectFit','objectPosition','backgroundSize','backgroundRepeat','letterSpacing','lineHeight','boxShadow','transform','translate','rotate','scale','overflow','display','minWidth','minHeight','cursor','boxSizing']
     const assignIds=()=>{
       const walk=(node:HTMLElement)=>{
         if(node.dataset.bdEditorUi==='true')return
@@ -208,7 +210,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       while(p&&p!==body&&ancestors.length<8){if(p.dataset.editorId)ancestors.unshift({id:p.dataset.editorId,tag:p.tagName.toLowerCase()});p=p.parentElement}
       const directText=Array.from(node.childNodes).filter(n=>n.nodeType===Node.TEXT_NODE&&(n.textContent||'').trim())
       const canEditText=directText.length>0&&!(node instanceof HTMLImageElement)
-      window.parent.postMessage({type:'bd-editor-select',id:node.dataset.editorId,tag:node.tagName.toLowerCase(),text:canEditText?directText.map(n=>n.textContent||'').join(''):'',canEditText,href:anchor?.getAttribute('href')||'',image:image instanceof HTMLImageElement?image.getAttribute('src')||'':backgroundImage,hidden:node.hidden,style:Object.fromEntries(keys.map(k=>[k,(node.style as any)[k]||''])),ancestors},'*')
+      const bounds=node.getBoundingClientRect();window.parent.postMessage({type:'bd-editor-select',id:node.dataset.editorId,tag:node.tagName.toLowerCase(),width:Math.round(bounds.width),height:Math.round(bounds.height),text:canEditText?directText.map(n=>n.textContent||'').join(''):'',canEditText,href:anchor?.getAttribute('href')||'',image:image instanceof HTMLImageElement?image.getAttribute('src')||'':backgroundImage,hidden:node.hidden,style:Object.fromEntries(keys.map(k=>[k,(node.style as any)[k]||''])),ancestors},'*')
       updateBox()
     }
     const ensureBox=()=>{
@@ -250,15 +252,18 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       }
       const node=target.closest<HTMLElement>('[data-editor-id]')
       if(!node||node.dataset.bdEditorUi==='true'||node===body||node.dataset.editorAction)return
-      if(node===selectedNode){
-        e.preventDefault();e.stopPropagation()
-        const rect=node.getBoundingClientRect(),t=parseTranslate(node.style.translate)
-        activeDrag={mode:'move',startX:e.clientX,startY:e.clientY,left:t.x,top:t.y,width:rect.width,height:rect.height,angle:parseFloat(node.style.rotate)||0,centerX:rect.left+rect.width/2,centerY:rect.top+rect.height/2,startAngle:0,id:node.dataset.editorId||''}
+      if(selectedNode&&selectedNode.contains(target)){
+        e.preventDefault();e.stopPropagation();suppressClick=false
+        const rect=selectedNode.getBoundingClientRect(),t=parseTranslate(selectedNode.style.translate)
+        activeDrag={mode:'move',startX:e.clientX,startY:e.clientY,left:t.x,top:t.y,width:rect.width,height:rect.height,angle:parseFloat(selectedNode.style.rotate)||0,centerX:rect.left+rect.width/2,centerY:rect.top+rect.height/2,startAngle:0,id:selectedNode.dataset.editorId||''}
+        try{(target as HTMLElement).setPointerCapture(e.pointerId)}catch{}
       }
     }
     const onPointerMove=(e:PointerEvent)=>{
       if(!activeDrag||!selectedNode)return
+      e.preventDefault()
       const d=activeDrag,dx=e.clientX-d.startX,dy=e.clientY-d.startY
+      if(Math.hypot(dx,dy)>3)suppressClick=true
       if(d.mode==='move')selectedNode.style.translate=(d.left+dx)+'px '+(d.top+dy)+'px'
       else if(d.mode==='rotate'){const angle=Math.atan2(e.clientY-d.centerY,e.clientX-d.centerX)*180/Math.PI;selectedNode.style.rotate=(d.angle+angle-d.startAngle)+'deg'}
       else{let w=d.width,h=d.height;if(d.mode.includes('e'))w=Math.max(8,d.width+dx);if(d.mode.includes('w'))w=Math.max(8,d.width-dx);if(d.mode.includes('s'))h=Math.max(8,d.height+dy);if(d.mode.includes('n'))h=Math.max(8,d.height-dy);selectedNode.style.width=w+'px';selectedNode.style.height=h+'px';selectedNode.style.boxSizing='border-box'}
@@ -268,6 +273,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
     const stopDrag=()=>{activeDrag=null;updateBox()}
     const onClick=(event:MouseEvent)=>{
       const target=event.target as HTMLElement|null;if(!target)return
+      if(suppressClick){event.preventDefault();event.stopPropagation();suppressClick=false;return}
       const node=target.closest<HTMLElement>('[data-editor-id]')
       if(!node||node.dataset.bdEditorUi==='true'||node===body)return
       if(node.closest('[data-editor-action]')){event.preventDefault();event.stopPropagation();sendSelect(node);return}
@@ -284,7 +290,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
         if(cfg.text!=null){const nodes=Array.from(n.childNodes).filter(x=>x.nodeType===Node.TEXT_NODE&&(x.textContent||'').trim());if(nodes.length){nodes[0].textContent=String(cfg.text);nodes.slice(1).forEach(x=>x.textContent='')}else if(n.children.length===0)n.textContent=String(cfg.text)}
         if(typeof cfg.hidden==='boolean')n.hidden=cfg.hidden
         if(cfg.style)for(const [k,v]of Object.entries(cfg.style))if(keys.includes(k)&&typeof v==='string')(n.style as any)[k]=v
-        const img=n instanceof HTMLImageElement?n:n.querySelector('img');if(typeof cfg.image==='string'&&cfg.image.startsWith('data:image/')){if(img instanceof HTMLImageElement){img.src=cfg.image;img.style.objectFit=cfg.style?.objectFit||'contain';img.style.objectPosition=cfg.style?.objectPosition||'center'}else{n.style.backgroundImage='url("'+cfg.image+'")';n.style.backgroundSize=cfg.style?.objectFit==='contain'?'contain':cfg.style?.objectFit==='fill'?'100% 100%':'cover';n.style.backgroundPosition=cfg.style?.objectPosition||'center';n.style.backgroundRepeat='no-repeat'}}
+        const img=n instanceof HTMLImageElement?n:n.querySelector('img');if(typeof cfg.image==='string'&&cfg.image.startsWith('data:image/')){if(img instanceof HTMLImageElement){img.src=cfg.image;img.style.display='block';img.style.width='100%';img.style.height='100%';img.style.maxWidth='none';img.style.objectFit=cfg.style?.objectFit||'contain';img.style.objectPosition=cfg.style?.objectPosition||'center';img.style.borderRadius=cfg.style?.borderRadius||n.style.borderRadius||''}else{n.style.backgroundImage='url("'+cfg.image+'")';n.style.backgroundSize=cfg.style?.backgroundSize||(cfg.style?.objectFit==='contain'?'contain':cfg.style?.objectFit==='fill'?'100% 100%':'cover');n.style.backgroundPosition=cfg.style?.objectPosition||'center';n.style.backgroundRepeat=cfg.style?.backgroundRepeat||'no-repeat';if(cfg.style?.borderRadius)n.style.overflow='hidden'}}
         if(typeof cfg.href==='string'){const link=n instanceof HTMLAnchorElement?n:n.closest('a');if(link)link.href=cfg.href}
         if(n===selectedNode)updateBox()
       }
@@ -292,9 +298,10 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
     assignIds()
     const observer=new MutationObserver(()=>{assignIds();updateBox()})
     observer.observe(body,{childList:true,subtree:true})
+    document.documentElement.style.touchAction='none'
     document.addEventListener('click',onClick,true);document.addEventListener('pointerdown',onPointerDown,true);document.addEventListener('pointermove',onPointerMove,true);document.addEventListener('pointerup',stopDrag,true);document.addEventListener('pointercancel',stopDrag,true)
     window.addEventListener('scroll',updateBox,true);window.addEventListener('resize',updateBox);window.addEventListener('message',onMessage)
-    return()=>{observer.disconnect();document.body.classList.remove('bd-visual-editor-mode');document.removeEventListener('click',onClick,true);document.removeEventListener('pointerdown',onPointerDown,true);document.removeEventListener('pointermove',onPointerMove,true);document.removeEventListener('pointerup',stopDrag,true);document.removeEventListener('pointercancel',stopDrag,true);window.removeEventListener('scroll',updateBox,true);window.removeEventListener('resize',updateBox);window.removeEventListener('message',onMessage);selectionBox?.remove()}
+    return()=>{observer.disconnect();document.documentElement.style.touchAction=previousTouchAction;document.body.classList.remove('bd-visual-editor-mode');document.removeEventListener('click',onClick,true);document.removeEventListener('pointerdown',onPointerDown,true);document.removeEventListener('pointermove',onPointerMove,true);document.removeEventListener('pointerup',stopDrag,true);document.removeEventListener('pointercancel',stopDrag,true);window.removeEventListener('scroll',updateBox,true);window.removeEventListener('resize',updateBox);window.removeEventListener('message',onMessage);selectionBox?.remove()}
   },[])
 
   useEffect(() => {
