@@ -169,7 +169,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
           if (typeof value === 'string' && ['color','backgroundColor','backgroundImage','fontSize','fontStyle','textAlign','textDecoration','textTransform','position','top','right','bottom','left','zIndex','flex','alignSelf','justifyContent','gap','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','borderColor','borderWidth','borderStyle','padding','margin','opacity','objectFit','objectPosition','letterSpacing','lineHeight','boxShadow','transform','translate','rotate','scale','overflow','display','minWidth','minHeight','cursor','boxSizing'].includes(key)) (node.style as any)[key] = value
         }
         const image = node instanceof HTMLImageElement ? node : node.querySelector('img')
-        if (config.image && image instanceof HTMLImageElement && config.image.startsWith('data:image/')) image.src = config.image
+        if (typeof config.image === 'string' && config.image.startsWith('data:image/')) { if (image instanceof HTMLImageElement) image.src = config.image; else { node.style.backgroundImage = 'url("' + config.image + '")'; node.style.backgroundSize = config.style?.objectFit === 'contain' ? 'contain' : config.style?.objectFit === 'fill' ? '100% 100%' : 'cover'; node.style.backgroundPosition = config.style?.objectPosition || 'center'; node.style.backgroundRepeat = 'no-repeat'; } }
         if (typeof config.href === 'string') { const link = node instanceof HTMLAnchorElement ? node : node.closest('a'); if (link) link.href = config.href }
       }
     }
