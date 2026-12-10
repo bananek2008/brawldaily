@@ -127,6 +127,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
   const { settings } = useSettings()
   const { data: me, mutate: refreshMe } = useSWR<any>('/api/me', fetcher, { revalidateOnFocus: true, revalidateOnReconnect: true, dedupingInterval: 1000 })
   const { data: pageEditorData } = useSWR<{ elements: Record<string, any> }>(pathname === '/' ? '/api/page-editor/home' : null, fetcher)
+  const { data: siteBuilderData } = useSWR<{ document: { elements: Record<string, any> } }>(pathname ? '/api/site-builder?path=' + encodeURIComponent(pathname) : null, fetcher)
   const { data: navData } = useSWR<{ items: Array<{ href: string; pl: string; en: string; icon: string; imageDataUrl: string | null; visible: boolean }> }>(open ? '/api/nav-config' : null, fetcher)
   const closeRef = useRef<HTMLButtonElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -172,12 +173,43 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
         if (typeof config.image === 'string' && config.image.startsWith('data:image/')) { if (image instanceof HTMLImageElement) { image.src = config.image; image.style.objectFit = config.style?.objectFit || 'contain'; image.style.objectPosition = config.style?.objectPosition || 'center'; } else { node.style.backgroundImage = 'url("' + config.image + '")'; node.style.backgroundSize = config.style?.backgroundSize || (config.style?.objectFit === 'contain' ? 'contain' : config.style?.objectFit === 'fill' ? '100% 100%' : 'cover'); node.style.backgroundPosition = config.style?.objectPosition || 'center'; node.style.backgroundRepeat = config.style?.backgroundRepeat || 'no-repeat'; node.style.overflow = config.style?.borderRadius ? 'hidden' : node.style.overflow; } }
         if (typeof config.href === 'string') { const link = node instanceof HTMLAnchorElement ? node : node.closest('a'); if (link) link.href = config.href }
       }
+      for (const [id, config] of Object.entries(siteBuilderData?.document?.elements ?? {})) {
+        let node = document.querySelector<HTMLElement>('[data-editor-id="' + CSS.escape(id) + '"]')
+        if (config.deleted) { node?.remove(); continue }
+        if (!node && config.created) {
+          const created = config.created
+          node = document.createElement(created.type === 'button' ? 'a' : created.type === 'image' ? 'img' : 'div')
+          node.dataset.editorId = id
+          node.dataset.builderCreated = 'true'
+          node.style.cssText = 'position:absolute;left:' + created.x + 'px;top:' + created.y + 'px;width:' + created.width + 'px;height:' + created.height + 'px;box-sizing:border-box;z-index:10;'
+          if (created.type === 'text') { node.textContent = created.text; node.style.cssText += 'font-size:20px;color:white' }
+          if (created.type === 'button') { node.textContent = created.text || 'Przycisk'; node.setAttribute('href', created.href || '#'); node.style.cssText += 'display:flex;align-items:center;justify-content:center;border-radius:12px;background:#7c3aed;color:white;font-weight:700;text-decoration:none;padding:12px' }
+          if (created.type === 'panel') { node.textContent = created.text || 'Nowy panel'; node.style.cssText += 'border:1px solid #ffffff35;border-radius:18px;background:#171421;padding:16px;color:white' }
+          if (created.type === 'shape') node.style.cssText += 'border-radius:16px;background:#7c3aed'
+          if (created.type === 'image') { node.setAttribute('alt', created.text || 'Nowa grafika'); node.style.objectFit = 'contain'; if (created.image) node.setAttribute('src', created.image) }
+          const root = document.querySelector<HTMLElement>('#content main') || document.querySelector<HTMLElement>('main') || document.body
+          if (getComputedStyle(root).position === 'static') root.style.position = 'relative'
+          root.appendChild(node)
+        }
+        if (!node) continue
+        if (typeof config.hidden === 'boolean') node.hidden = config.hidden
+        if (config.text != null && node.children.length === 0 && node.tagName !== 'IMG') node.textContent = String(config.text)
+        if (config.style && typeof config.style === 'object') for (const [key,value] of Object.entries(config.style)) {
+          if (typeof value === 'string' && ['color','backgroundColor','fontSize','fontStyle','textAlign','textDecoration','textTransform','position','top','right','bottom','left','zIndex','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','borderColor','borderWidth','borderStyle','padding','margin','opacity','objectFit','objectPosition','backgroundSize','backgroundRepeat','letterSpacing','lineHeight','boxShadow','transform','translate','rotate','scale','overflow','display','minWidth','minHeight','cursor','boxSizing'].includes(key)) (node.style as any)[key] = value
+        }
+        if (typeof config.image === 'string' && config.image.startsWith('data:image/')) {
+          if (node.tagName === 'IMG') (node as HTMLImageElement).src = config.image
+          else { const img = node.querySelector('img'); if (img) img.src = config.image; else node.style.backgroundImage = 'url("' + config.image + '")' }
+        }
+        if (typeof config.href === 'string') { const link = node.tagName === 'A' ? node as HTMLAnchorElement : node.closest('a'); if (link) link.href = config.href }
+        if (node.tagName === 'A' && config.created?.href) (node as HTMLAnchorElement).href = config.created.href
+      }
     }
     applyConfig()
     const observer = new MutationObserver(applyConfig)
     observer.observe(document.body,{childList:true,subtree:true})
     return () => observer.disconnect()
-  },[pageEditorData,open])
+  },[pageEditorData,siteBuilderData,open])
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('bd-editor') !== '1') return
     document.body.classList.add('bd-visual-editor-mode')
