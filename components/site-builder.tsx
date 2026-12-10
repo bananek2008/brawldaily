@@ -172,7 +172,7 @@ export function SiteBuilder(){
     dragRef.current={kind:'panel',startX:e.clientX,startY:e.clientY,left:r.left,top:r.top}
     e.currentTarget.setPointerCapture(e.pointerId)
   }
-  const movePanel=(e:React.PointerEvent<HTMLDivElement>)=>{
+  const movePanel=(e:ReactPointerEvent<HTMLDivElement>)=>{
     const d=dragRef.current;if(!d)return
     setPanelPosition({x:Math.max(4,Math.min(innerWidth-120,d.left+e.clientX-d.startX)),y:Math.max(4,Math.min(innerHeight-80,d.top+e.clientY-d.startY))})
   }
