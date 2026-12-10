@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Eye, Image as ImageIcon, Layers, Link2, Monitor, Move, Plus, Redo2, RotateCcw, Save, Smartphone, Tablet, Trash2, Type, Undo2, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Eye, Image as ImageIcon, Layers, Link2, Monitor, Move, Plus, Redo2, RotateCcw, Save, Smartphone, Tablet, Trash2, Type, Undo2, X } from 'lucide-react'
 import { Card } from './ui-bits'
 
 type BuilderElement = {
@@ -15,7 +15,7 @@ type BuilderElement = {
 type DocumentModel = { elements: Record<string, BuilderElement> }
 type Selected = { id:string; tag:string; text:string; href:string; image:string; hidden:boolean; width:number; height:number; style:Record<string,string>; canEditText:boolean }
 const PAGES = [
-  ['/','Strona główna'],['/missions','Misje'],['/achievements','Osiągnięcia'],['/rewards','Dropy i Boxy'],['/wallet','BrawlCoins'],['/market','Market'],['/seasons','Karnet sezonowy'],['/inventory','Ekwipunek'],['/rankings','Rankingi'],['/friends','Znajomi'],['/profile/me','Profil'],['/connect','Połączenie konta'],['/analytics','Statystyki'],['/wrapped','Wrapped'],['/brawlers','Zadymiarze'],['/clubs','Kluby'],['/maps','Mapy'],['/favorites','Ulubione'],['/reports','Zgłoszenia'],['/help','Pomoc'],['/settings','Ustawienia'],['/admin','Panel administratora']
+  ['/','Strona główna'],['/missions','Misje'],['/achievements','Osiągnięcia'],['/rewards','Dropy i Boxy'],['/wallet','BrawlCoins'],['/market','Market'],['/seasons','Karnet sezonowy'],['/inventory','Ekwipunek'],['/rankings','Rankingi'],['/friends','Znajomi'],['/profile/me','Profil'],['/connect','Połączenie konta'],['/analytics','Statystyki'],['/wrapped','Wrapped'],['/brawlers','Zadymiarze'],['/clubs','Kluby'],['/maps','Mapy'],['/favorites','Ulubione'],['/reports','Zgłoszenia'],['/help','Pomoc'],['/settings','Ustawienia'],
 ] as const
 const button = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border bg-secondary px-3 text-xs font-bold hover:border-primary/60 disabled:opacity-40'
 const field = 'mt-1 h-10 w-full rounded-xl border border-input bg-background px-3 text-sm'
@@ -44,7 +44,6 @@ export function SiteBuilder() {
     send({type:'bd-editor-preview',id,config:next.elements[id]})
   }
   const applyDocument = useCallback((model:DocumentModel) => {
-    const win = frame.current?.contentWindow
     const d = frame.current?.contentDocument
     if(!win || !d) return
     for(const [id,item] of Object.entries(model.elements)) {
