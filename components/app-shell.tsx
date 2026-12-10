@@ -223,6 +223,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('bd-editor') !== '1') return
     document.body.classList.add('bd-visual-editor-mode')
+    window.parent.postMessage({type:'bd-editor-route',path:window.location.pathname},'*')
     const body=document.body
     let selectedNode:HTMLElement|null=null
     let selectionBox:HTMLDivElement|null=null
@@ -325,7 +326,19 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       tapCount=lastTapNode===node&&now-lastTapAt<480?tapCount+1:1
       lastTapNode=node
       lastTapAt=now
-      if(tapCount>=3||event.detail>=3){tapCount=0;lastTapNode=null;return}
+      if(tapCount>=3||event.detail>=3){
+        tapCount=0;lastTapNode=null
+        const link=node instanceof HTMLAnchorElement?node:node.closest('a')
+        if(link&&link.href&&link.target!=='_blank'){
+          const destination=new URL(link.href,window.location.href)
+          if(destination.origin===window.location.origin){
+            event.preventDefault();event.stopPropagation()
+            destination.searchParams.set('bd-editor','1')
+            window.location.assign(destination.pathname+destination.search+destination.hash)
+          }
+        }
+        return
+      }
       event.preventDefault();event.stopPropagation()
       if(tapCount===2)sendSelect(node)
     }
