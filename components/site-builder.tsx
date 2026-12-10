@@ -42,7 +42,6 @@ export function SiteBuilder(){
   const [movingTool,setMovingTool]=useState<string|null>(null)
   const [toolPositions,setToolPositions]=useState<Record<string,{x:number;y:number}>>({})
   const [crop,setCrop]=useState('cover')
-  const [viewport,setViewport]=useState<'desktop'|'tablet'|'mobile'>('desktop')
 
   const send=useCallback((message:unknown)=>frame.current?.contentWindow?.postMessage(message,location.origin),[])
   const remember=useCallback((next:DocumentModel)=>{setHistory(old=>[...old.slice(-79),doc]);setFuture([]);setDoc(next)},[doc])
@@ -152,7 +151,7 @@ export function SiteBuilder(){
   const deleteSelected=()=>{if(!selected)return;patch(selected.id,{deleted:true});setSelected(null);setActiveTool(null);setNote('Element usunięty. Możesz cofnąć ↶ albo zapisać 💾.')}
   const changeText=(value:string)=>{
     if(!selected)return
-    if(selectedConfig?.created){const created={...selectedConfig.created,text:value};patch(selected.id,{created})}
+    if(selectedConfig?.created){const created={...selectedConfig.created,text:value};patch(selected.id,{created,text:value})}
     else patch(selected.id,{text:value})
   }
   const changeHref=(value:string)=>{
@@ -160,7 +159,7 @@ export function SiteBuilder(){
     if(selectedConfig?.created)patch(selected.id,{created:{...selectedConfig.created,href:value},href:value})
     else patch(selected.id,{href:value})
   }
-  const range=(label:string,key:string,min:number,max:number,suffix='')=><label className="block text-xs font-bold text-white/75">{label}<input className="mt-2 w-full accent-cyan-300" type="range" min={min} max={max} value={Math.max(min,Math.min(max,key==='opacity'?(parseFloat(selectedConfig?.style?.[key]||'1')||0)*100:(parseFloat(selectedConfig?.style?.[key]||'0')||0)))} onChange={e=>updateStyle(key,key==='opacity'?String(Number(e.target.value)/100):e.target.value+suffix)}/></label>
+  const range=(label:string,key:string,min:number,max:number,suffix='')=><label className="block text-xs font-bold text-white/75">{label}<input className="mt-2 w-full accent-cyan-300" type="range" min={min} max={max} value={Math.max(min,Math.min(max,key==='opacity'?(parseFloat(selectedConfig?.style?.[key]||selected?.style?.[key]||'1')||0)*100:(parseFloat(selectedConfig?.style?.[key]||selected?.style?.[key]||'0')||0)))} onChange={e=>updateStyle(key,key==='opacity'?String(Number(e.target.value)/100):e.target.value+suffix)}/></label>
   const startPanelDrag=(e:ReactPointerEvent<HTMLDivElement>)=>{
     if(!panelMovable)return
     const r=e.currentTarget.parentElement?.getBoundingClientRect()
@@ -186,7 +185,7 @@ export function SiteBuilder(){
         <button className={button} title="Ponów" aria-label="Ponów" disabled={!future.length} onClick={redo}>↷</button>
         <button className={button} title="Odrzuć niezapisane zmiany" aria-label="Odrzuć niezapisane zmiany" onClick={resetUnsaved}>⟲</button>
         <select aria-label="Wybierz stronę" className="h-10 max-w-[34vw] rounded-xl border border-white/15 bg-[#191c28] px-2 text-xs font-bold text-white" value={page} onChange={e=>setPage(e.target.value)}>{PAGES.map(([path,label])=><option key={path} value={path}>{label}</option>)}</select>
-        <input aria-label="Własna ścieżka" className="hidden h-10 w-32 rounded-xl border border-white/15 bg-[#191c28] px-2 text-xs text-white md:block" placeholder="/dowolna-trasa" value={customPath} onChange={e=>setCustomPath(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&customPath.trim())setPage(customPath.trim().startsWith('/')?customPath.trim():'/'+customPath.trim())}}/>
+        <button className={button} title="Otwórz dowolną ścieżkę" aria-label="Otwórz dowolną ścieżkę" onClick={()=>{const path=prompt('Podaj ścieżkę strony, np. /profile/nazwa',customPath||page);if(path?.trim()){setCustomPath(path.trim());setPage(path.trim().startsWith('/')?path.trim():'/'+path.trim())}}}>🌐</button>
         <button className={button} title="Dodaj element" aria-label="Dodaj element" onClick={()=>setShowAdd(v=>!v)}>➕</button>
         <button className={button} title="Zapisz" aria-label="Zapisz" disabled={busy} onClick={()=>void save()}>{busy?'…':'💾'}</button>
         <button className={button} title="Przywróć układ edytora" aria-label="Przywróć układ edytora" onClick={()=>{setPanelPosition(null);setToolbarPosition(null);setToolPositions({});setPanelMovable(false);setToolbarMovable(false);setMovingTool(null)}}>🧭</button>
