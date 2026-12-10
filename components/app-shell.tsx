@@ -164,6 +164,8 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       for (const [id, config] of Object.entries(pageEditorData?.elements ?? {})) {
         const node = Array.from(document.querySelectorAll<HTMLElement>('[data-editor-id]')).find(el => el.dataset.editorId === id)
         if (!node) continue
+        if (config.countdown === true) node.dataset.editorCountdown = 'true'
+        else if (config.countdown === false && node.dataset.builderCreated === 'true') delete node.dataset.editorCountdown
         if (typeof config.countdownEnd === 'string') node.dataset.editorCountdownEnd = config.countdownEnd
         if (typeof config.hidden === 'boolean') node.hidden = config.hidden
         if (config.text != null && node.children.length === 0) node.textContent = String(config.text)
@@ -222,6 +224,24 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
     observer.observe(document.body,{childList:true,subtree:true})
     return () => observer.disconnect()
   },[pageEditorData,siteBuilderData,open])
+  useEffect(() => {
+    const updateCreatedCountdowns = () => {
+      document.querySelectorAll<HTMLElement>('[data-builder-created="true"][data-editor-countdown="true"]').forEach((node) => {
+        const end = Date.parse(node.dataset.editorCountdownEnd || '')
+        if (!Number.isFinite(end)) return
+        const total = Math.max(0, end - Date.now())
+        const days = Math.floor(total / 86400000)
+        const hours = String(Math.floor(total / 3600000) % 24).padStart(2, '0')
+        const minutes = String(Math.floor(total / 60000) % 60).padStart(2, '0')
+        const seconds = String(Math.floor(total / 1000) % 60).padStart(2, '0')
+        node.textContent = days > 0 ? days + ' dni · ' + hours + ':' + minutes + ':' + seconds : hours + ':' + minutes + ':' + seconds
+      })
+    }
+    updateCreatedCountdowns()
+    const timer = window.setInterval(updateCreatedCountdowns, 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('bd-editor') !== '1') return
     document.body.classList.add('bd-visual-editor-mode')
@@ -354,6 +374,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
         const n=Array.from(document.querySelectorAll<HTMLElement>('[data-editor-id]')).find(x=>x.dataset.editorId===event.data.id);if(!n)return
         const cfg=event.data.config||{}
         if(cfg.text!=null){const nodes=Array.from(n.childNodes).filter(x=>x.nodeType===Node.TEXT_NODE&&(x.textContent||'').trim());if(nodes.length){nodes[0].textContent=String(cfg.text);nodes.slice(1).forEach(x=>x.textContent='')}else if(n.children.length===0)n.textContent=String(cfg.text)}
+        if(cfg.countdown===true)n.dataset.editorCountdown='true';else if(cfg.countdown===false&&n.dataset.builderCreated==='true')delete n.dataset.editorCountdown
         if(typeof cfg.countdownEnd==='string')n.dataset.editorCountdownEnd=cfg.countdownEnd
         if(typeof cfg.hidden==='boolean')n.hidden=cfg.hidden
         if(cfg.style)for(const [k,v]of Object.entries(cfg.style))if(keys.includes(k)&&typeof v==='string'){if(k==='color'){n.style.setProperty('color',v,'important')}else(n.style as any)[k]=v};if((cfg.style?.width||cfg.style?.height)&&n.children.length===1&&n.firstElementChild instanceof HTMLImageElement){const image=n.firstElementChild;image.style.setProperty('width','100%','important');image.style.setProperty('height','100%','important');image.style.setProperty('max-width','none','important');image.style.setProperty('max-height','none','important');image.style.setProperty('object-fit',cfg.style?.objectFit||'contain','important')}
