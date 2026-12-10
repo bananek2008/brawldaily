@@ -333,8 +333,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
           const destination=new URL(link.href,window.location.href)
           if(destination.origin===window.location.origin){
             event.preventDefault();event.stopPropagation()
-            destination.searchParams.set('bd-editor','1')
-            window.location.assign(destination.pathname+destination.search+destination.hash)
+            window.parent.postMessage({type:'bd-editor-navigate',href:destination.pathname+destination.search+destination.hash},'*')
           }
         }
         return
@@ -345,6 +344,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
     const onMessage=(event:MessageEvent)=>{
       if(event.source!==window.parent||!event.data||typeof event.data!=='object')return
       if(event.data.type==='bd-editor-command'){if(event.data.action==='open-menu')setOpen(true);if(event.data.action==='close-menu')setOpen(false)}
+      if(event.data.type==='bd-editor-go'&&typeof event.data.href==='string'){const destination=new URL(event.data.href,window.location.href);if(destination.origin===window.location.origin){destination.searchParams.set('bd-editor','1');window.location.assign(destination.pathname+destination.search+destination.hash)}}
       if(event.data.type==='bd-editor-select-id'&&typeof event.data.id==='string'){const n=Array.from(document.querySelectorAll<HTMLElement>('[data-editor-id]')).find(x=>x.dataset.editorId===event.data.id);if(n)sendSelect(n)}
       if(event.data.type==='bd-editor-preview'&&typeof event.data.id==='string'){
         const n=Array.from(document.querySelectorAll<HTMLElement>('[data-editor-id]')).find(x=>x.dataset.editorId===event.data.id);if(!n)return
