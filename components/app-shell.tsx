@@ -195,6 +195,8 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
           root.appendChild(node)
         }
         if (!node) continue
+        if (config.countdown === true) node.dataset.editorCountdown = 'true'
+        else if (config.countdown === false && node.dataset.builderCreated === 'true') delete node.dataset.editorCountdown
         if (typeof config.countdownEnd === 'string') node.dataset.editorCountdownEnd = config.countdownEnd
         if (typeof config.hidden === 'boolean') node.hidden = config.hidden
         if (config.text != null && node.tagName !== 'IMG') {
