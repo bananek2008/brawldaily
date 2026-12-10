@@ -127,7 +127,7 @@ export function SiteBuilder(){
       if(type==='button'){node.textContent=c.text;node.setAttribute('href',c.href);node.style.cssText+='display:flex;align-items:center;justify-content:center;border-radius:12px;background:#7c3aed;color:white;font-weight:700;text-decoration:none;padding:12px'}
       if(type==='panel'){node.textContent=c.text;node.style.cssText+='border:1px solid #ffffff35;border-radius:18px;background:#171421;padding:16px;color:white'}
       if(type==='shape')node.style.cssText+='border-radius:16px;background:#7c3aed'
-      if(type==='image')node.alt='Nowa grafika'
+      if(type==='image'&&node instanceof HTMLImageElement)node.alt='Nowa grafika'
       root.appendChild(node);send({type:'bd-editor-select-id',id})
     }
     setSelected({id,tag:type,text:c.text,href:c.href,image:'',hidden:false,width:c.width,height:c.height,style:{},canEditText:type!=='image'})
