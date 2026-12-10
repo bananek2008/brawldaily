@@ -45,7 +45,7 @@ import { fetcher } from './use-api'
 import { AccountSwitcher } from './account-switcher'
 
 type Item = { href: string; pl: string; en: string; icon: LucideIcon }
-type NavOverride = { pl: string; en: string; icon: string }
+type NavOverride = { pl: string; en: string; icon: string; imageDataUrl?: string | null; visible?: boolean }
 const NAV_ICONS: Record<string, LucideIcon> = { Home, Target, Sparkles, Coins, ShoppingBag, Ticket, Backpack, Trophy, Users, User, Link2, ChartColumn, Layers, CalendarDays, Search, Shuffle, Heart, Archive, Settings, Gift, Star, Zap, Shield, Gamepad2, Crown, CalendarCheck, BarChart3, Compass, Globe, Wrench }
 
 const MAIN: Item[] = [
@@ -125,6 +125,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const { settings } = useSettings()
   const { data: me, mutate: refreshMe } = useSWR<any>('/api/me', fetcher, { revalidateOnFocus: true, revalidateOnReconnect: true, dedupingInterval: 1000 })
+  const { data: navData } = useSWR<{ items: Array<{ href: string; pl: string; en: string; icon: string; imageDataUrl: string | null; visible: boolean }> }>(open ? '/api/nav-config' : null, fetcher)
   const closeRef = useRef<HTMLButtonElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const drawerRef = useRef<HTMLDivElement>(null)
@@ -168,37 +169,55 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <SeasonThemeSync/>
       <SeasonEndRewards/>
       <header className="bd-app-header sticky top-0 z-20 flex h-16 items-center justify-end gap-2 border-b border-border bg-background/85 px-4 backdrop-blur">
+        {me?.isAdmin && <Link href="/admin" className="bd-admin-shortcut" aria-label="Otwórz panel administratora"><Shield className="size-4" aria-hidden /><span>ADMIN</span></Link> }
         <div className="flex items-center gap-2">
         <AccountSwitcher isAuthenticated={Boolean(me?.authenticated)} />
         <button
           ref={triggerRef}
           type="button"
-          onClick={async () => { await refreshMe(); setOpen(true) }}
+          onClick={() => { setOpen(true); void refreshMe() }}
           aria-label={pl ? 'Otwórz menu' : 'Open menu'}
           aria-expanded={open}
-          className="flex size-12 items-center justify-center rounded-2xl bg-secondary"
+          className="bd-menu-trigger-button"
         >
-          <Image src="/menu/menu-trigger.svg" alt="" width={186} height={202} priority className="bd-menu-trigger-image" />
+          <Image src="/menu/menu-trigger.webp" alt="" width={100} height={108} priority className="bd-menu-trigger-image" />
         </button>
         </div>
       </header>
 
       {open && (
-        <div className="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label={pl ? 'Menu' : 'Menu'}>
-          <button type="button" aria-label={pl ? 'Zamknij menu' : 'Close menu'} tabIndex={-1} onClick={close} className="absolute inset-0 bg-black/60" />
-          <div ref={drawerRef} className="bd-drawer-panel absolute inset-y-0 right-0 flex flex-col" aria-label={pl ? 'Wybór zakładek' : 'Choose a section'}>
+        <div className="bd-drawer-overlay fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={pl ? 'Wybór zakładek' : 'Choose a section'}>
+          <button type="button" aria-label={pl ? 'Zamknij menu' : 'Close menu'} tabIndex={-1} onClick={close} className="bd-drawer-backdrop absolute inset-0" />
+          <div ref={drawerRef} className="bd-drawer-panel absolute inset-y-0 right-0" aria-label={pl ? 'Wybór zakładek' : 'Choose a section'}>
+            <Image src="/menu/menu-frame.webp" alt="" fill priority sizes="(max-width: 640px) 58vw, 460px" className="bd-drawer-frame" />
             <button ref={closeRef} type="button" onClick={close} aria-label={pl ? 'Zamknij menu' : 'Close menu'} className="bd-drawer-close">
-              <Image src="/menu/menu-close.svg" alt="" width={56} height={61} priority />
+              <Image src="/menu/menu-close.webp" alt="" width={40} height={43} priority />
             </button>
             <nav className="bd-drawer-items" aria-label={pl ? 'Dostępne zakładki' : 'Available sections'}>
               {me?.isAdmin && (
                 <Link href="/admin" onClick={close} aria-label={pl ? 'Panel administratora' : 'Administrator panel'} className="bd-drawer-item">
-                  <Image src="/menu/menu-admin.webp" alt={pl ? 'Panel administratora' : 'Administrator panel'} width={1000} height={242} priority />
+                  <Image src="/menu/menu-admin-button.webp" alt={pl ? 'Panel administratora' : 'Administrator panel'} width={420} height={102} priority />
                 </Link>
               )}
-              <Link href="/" onClick={close} aria-label={pl ? 'Start' : 'Home'} className="bd-drawer-item">
-                <Image src="/menu/menu-start.webp" alt={pl ? 'Start' : 'Home'} width={1000} height={241} priority />
-              </Link>
+              {[...MAIN, ...DISCOVER].map((item) => {
+                const custom = navData?.items.find((entry) => entry.href === item.href)
+                if (custom?.visible === false) return null
+                const Icon = NAV_ICONS[custom?.icon ?? ''] ?? item.icon
+                const label = pl ? (custom?.pl ?? item.pl) : (custom?.en ?? item.en)
+                const imageSrc = custom?.imageDataUrl || (item.href === '/' ? '/menu/menu-admin.webp' : null)
+                return (
+                  <Link key={item.href} href={item.href} onClick={close} aria-label={label} className={imageSrc ? 'bd-drawer-item' : 'bd-drawer-item bd-drawer-item--fallback'}>
+                    {imageSrc ? (
+                      imageSrc.startsWith('data:') ? <img src={imageSrc} alt={label} /> : <Image src={imageSrc} alt={label} width={420} height={102} />
+                    ) : (
+                      <>
+                        <span className="bd-drawer-fallback-icon"><Icon className="size-5" aria-hidden /></span>
+                        <span className="bd-drawer-fallback-label">{label}</span>
+                      </>
+                    )}
+                  </Link>
+                )
+              })}
             </nav>
           </div>
         </div>
