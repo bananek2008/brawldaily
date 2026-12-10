@@ -11,7 +11,7 @@ export type Settings = {
   motion: 'auto' | 'reduce'
 }
 
-const DEFAULTS: Settings = { theme: 'dark', lang: 'pl', font: 1, wide: false, contrast: false, motion: 'auto' }
+const DEFAULTS: Settings = { theme: 'dark', lang: 'en', font: 1, wide: false, contrast: false, motion: 'auto' }
 const KEY = 'brawldaily:ui-settings'
 
 type Ctx = { settings: Settings; update: (patch: Partial<Settings>) => void }
@@ -40,7 +40,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     try {
       const raw = localStorage.getItem(KEY)
       if (raw) {
-        const next = { ...DEFAULTS, ...JSON.parse(raw) }
+        const next = { ...DEFAULTS, ...JSON.parse(raw), lang: 'en' as const }
         setSettings(next)
         apply(next)
       }
@@ -59,7 +59,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
 
   const update = useCallback((patch: Partial<Settings>) => {
     setSettings((prev) => {
-      const next = { ...prev, ...patch }
+      const next = { ...prev, ...patch, lang: 'en' as const }
       localStorage.setItem(KEY, JSON.stringify(next))
       apply(next)
       return next

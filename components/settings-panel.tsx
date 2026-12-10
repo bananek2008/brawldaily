@@ -63,10 +63,6 @@ export function SettingsPanel() {
           <Segmented label="Motyw" value={settings.theme} onChange={set('theme')} options={[{ value: 'dark', label: 'Ciemny' }, { value: 'light', label: 'Jasny' }, { value: 'auto', label: 'Auto' }]} />
         </div>
         <div className="flex flex-col gap-2">
-          <h2 className="font-heading text-lg font-semibold">Język</h2>
-          <Segmented label="Język" value={settings.lang} onChange={set('lang')} options={[{ value: 'pl', label: 'Polski' }, { value: 'en', label: 'English' }]} />
-        </div>
-        <div className="flex flex-col gap-2">
           <h2 className="font-heading text-lg font-semibold">Rozmiar tekstu</h2>
           <Segmented label="Rozmiar tekstu" value={settings.font} onChange={set('font')} options={[{ value: 0, label: 'S' }, { value: 1, label: 'M' }, { value: 2, label: 'L' }, { value: 3, label: 'XL' }]} />
         </div>
