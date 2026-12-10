@@ -14,9 +14,6 @@ type BuilderElement = {
 type DocumentModel = { elements:Record<string,BuilderElement> }
 type Selected = { id:string; tag:string; text:string; href:string; image:string; hidden:boolean; width:number; height:number; style:Record<string,string>; canEditText:boolean; ancestors?:{id:string;tag:string}[] }
 type Tool = 'content'|'appearance'|'image'|'size'|'action'
-const PAGES = [
-  ['/','Strona główna'],['/missions','Misje'],['/achievements','Osiągnięcia'],['/rewards','Dropy i Boxy'],['/wallet','BrawlCoins'],['/market','Market'],['/seasons','Karnet sezonowy'],['/inventory','Ekwipunek'],['/rankings','Rankingi'],['/friends','Znajomi'],['/profile/me','Profil'],['/connect','Połączenie konta'],['/analytics','Statystyki'],['/wrapped','Wrapped'],['/brawlers','Zadymiarze'],['/clubs','Kluby'],['/maps','Mapy'],['/favorites','Ulubione'],['/reports','Zgłoszenia'],['/help','Pomoc'],['/settings','Ustawienia'],['/seasons/collection','Kolekcja sezonowa'],
-] as const
 const initial:DocumentModel={elements:{}}
 const field='mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#171923] px-3 text-sm text-white outline-none focus:border-cyan-400'
 const button='flex size-11 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-[#191c28]/95 text-xl shadow-lg transition hover:border-cyan-300/70 hover:bg-[#292e40] disabled:opacity-40'
@@ -26,7 +23,6 @@ export function SiteBuilder(){
   const dragRef=useRef<{kind:'panel'|'toolbar'|'tool';key?:string;startX:number;startY:number;left:number;top:number}|null>(null)
   const [isEditorOpen,setIsEditorOpen]=useState(true)
   const [page,setPage]=useState('/')
-  const [customPath,setCustomPath]=useState('')
   const [doc,setDoc]=useState<DocumentModel>(initial)
   const [frameVersion,setFrameVersion]=useState(0)
   const [savedDoc,setSavedDoc]=useState<DocumentModel>(initial)
@@ -92,6 +88,7 @@ export function SiteBuilder(){
   useEffect(()=>{
     const onMessage=(event:MessageEvent)=>{
       if(event.origin!==location.origin)return
+      if(event.data?.type==='bd-editor-route'&&typeof event.data.path==='string'&&event.data.path.startsWith('/')&&event.data.path!==page){setPage(event.data.path)}
       if(event.data?.type==='bd-editor-select'){setSelected(event.data as Selected);setActiveTool('content');setShowAdd(false)}
       if(event.data?.type==='bd-editor-transform'&&selected&&event.data.id===selected.id){
         setHistory(old=>[...old.slice(-79),doc]);setFuture([])
@@ -138,7 +135,6 @@ export function SiteBuilder(){
   const redo=()=>{if(!future.length)return;setHistory(old=>[...old,doc]);setDoc(future[future.length-1]);setFuture(old=>old.slice(0,-1));setFrameVersion(v=>v+1);setNote('Przywrócono cofniętą zmianę.')}
   const resetUnsaved=()=>{if(!confirm('Odrzucić wszystkie niezapisane zmiany i wrócić do ostatniej zapisanej wersji tej strony?'))return;setDoc(savedDoc);setHistory([]);setFuture([]);setSelected(null);setActiveTool(null);setFrameVersion(v=>v+1);setNote('Przywrócono ostatnią zapisaną wersję.')}
   const resetEditorLayout=()=>{setPanelPosition(null);setToolbarPosition(null);setToolPositions({});setPanelMovable(false);setToolbarMovable(false);setMovingTool(null)}
-  const navigateTo=(target:string)=>{if(JSON.stringify(doc)!==JSON.stringify(savedDoc)&&!confirm('Masz niezapisane zmiany. Odrzucić je i przejść na inną stronę?'))return;setPage(target)}
   const selectedConfig=selected?doc.elements[selected.id]||{}:null
   const beginEdit=()=>{setHistory(old=>[...old.slice(-79),doc]);setFuture([])}
   const patch=(id:string,value:Partial<BuilderElement>)=>{
@@ -194,8 +190,7 @@ export function SiteBuilder(){
         <button className={button} title="Cofnij" aria-label="Cofnij" disabled={!history.length} onClick={undo}>↶</button>
         <button className={button} title="Ponów" aria-label="Ponów" disabled={!future.length} onClick={redo}>↷</button>
         <button className={button} title="Odrzuć niezapisane zmiany" aria-label="Odrzuć niezapisane zmiany" onClick={resetUnsaved}>⟲</button>
-        <select aria-label="Wybierz stronę" className="h-10 max-w-[34vw] rounded-xl border border-white/15 bg-[#191c28] px-2 text-xs font-bold text-white" value={page} onChange={e=>navigateTo(e.target.value)}>{PAGES.map(([path,label])=><option key={path} value={path}>{label}</option>)}</select>
-        <button className={button} title="Otwórz dowolną ścieżkę" aria-label="Otwórz dowolną ścieżkę" onClick={()=>{const path=prompt('Podaj ścieżkę strony, np. /profile/nazwa',customPath||page);if(path?.trim()){setCustomPath(path.trim());navigateTo(path.trim().startsWith('/')?path.trim():'/'+path.trim())}}}>🌐</button>
+        <span className="max-w-[28vw] truncate px-2 text-[10px] font-bold text-white/65">{page}</span>
         <button className={button} title="Dodaj element" aria-label="Dodaj element" onClick={()=>setShowAdd(v=>!v)}>➕</button>
         <button className={button} title="Zapisz" aria-label="Zapisz" disabled={busy} onClick={()=>void save()}>{busy?'…':'💾'}</button>
         <button className={button} title="Przywróć układ edytora" aria-label="Przywróć układ edytora" onClick={resetEditorLayout}>🧭</button>
