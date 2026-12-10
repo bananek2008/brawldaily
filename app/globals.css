@@ -1557,6 +1557,5 @@ header.sticky .bd-account-trigger {
   filter: none !important;
 }
 header.sticky .bd-account-trigger:hover { background: linear-gradient(145deg, #345b8f 0%, #24436e 100%) !important; }
-.bd-visual-editor-mode { scroll-behavior: auto; }
-.bd-visual-editor-mode html, .bd-visual-editor-mode body { min-height: 100%; height: auto; overflow-y: auto !important; touch-action: pan-y !important; }
-.bd-visual-editor-mode body { overscroll-behavior-y: auto; }
+.bd-visual-editor-mode { scroll-behavior: auto; min-height: 100%; height: auto; overflow-y: auto !important; touch-action: pan-y !important; overscroll-behavior-y: auto; }
+html:has(body.bd-visual-editor-mode) { min-height: 100%; height: auto; overflow-y: auto !important; touch-action: pan-y !important; }
