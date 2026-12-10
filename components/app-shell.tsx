@@ -202,7 +202,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       selectedNode=node
       const anchor=node instanceof HTMLAnchorElement?node:node.closest('a')
       const image=node instanceof HTMLImageElement?node:node.querySelector('img')
-      const backgroundImage=node.style.backgroundImage.match(/url\\([\"']?(data:image\\/[a-zA-Z0-9+;=,/_-]+)[\"']?\\)/)?.[1]||''
+      const backgroundImage=node.style.backgroundImage.match(/url\(["']?(data:image\/[a-zA-Z0-9+;=,/_-]+)["']?\)/)?.[1]||''
       const ancestors:{id:string;tag:string}[]=[]
       let p=node.parentElement
       while(p&&p!==body&&ancestors.length<8){if(p.dataset.editorId)ancestors.unshift({id:p.dataset.editorId,tag:p.tagName.toLowerCase()});p=p.parentElement}
