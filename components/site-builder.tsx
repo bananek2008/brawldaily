@@ -149,7 +149,7 @@ export function SiteBuilder(){
   const updateStyleLive=(key:string,value:string)=>{if(selected){const style={...(selectedConfig?.style||{}),[key]:value};if(key==='width')Object.assign(style,{maxWidth:'none',minWidth:'0',boxSizing:'border-box'});if(key==='height')Object.assign(style,{maxHeight:'none',minHeight:'0',boxSizing:'border-box'});patchLive(selected.id,{style})}}
   const upload=(file?:File)=>{
     if(!file||!selected)return
-    if(!/^image\/(png|jpeg|webp|gif)$/.test(file.type)||file.size>18*1024*1024){setNote('Wybierz PNG, JPG, WebP lub GIF do 18 MB.');return}
+    if(!/^image\/(png|jpeg|webp|gif)$/.test(file.type)||file.size>2.5*1024*1024){setNote('Wybierz PNG, JPG, WebP lub GIF do 2,5 MB, aby zmieścić się w limicie zapisu.');return}
     const reader=new FileReader()
     reader.onload=()=>{if(typeof reader.result!=='string')return;patch(selected.id,{image:reader.result});setNote('Grafika podmieniona. Zapisz 💾, aby zachować zmianę.')}
     reader.readAsDataURL(file)
