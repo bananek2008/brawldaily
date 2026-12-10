@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
@@ -20,7 +21,6 @@ import {
   Home,
   Layers,
   Link2,
-  Menu,
   Search,
   ShoppingBag,
   Settings,
@@ -35,7 +35,6 @@ import {
   Shield,
   Wrench,
   Users,
-  X,
   type LucideIcon,
 } from 'lucide-react'
 import { useSettings } from './settings-provider'
@@ -181,7 +180,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           aria-expanded={open}
           className="flex size-12 items-center justify-center rounded-2xl bg-secondary"
         >
-          <Menu className="size-6" aria-hidden />
+          <Image src="/menu/menu-trigger.webp" alt="" width={186} height={202} priority className="bd-menu-trigger-image" />
         </button>
         </div>
       </header>
@@ -189,16 +188,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {open && (
         <div className="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label={pl ? 'Menu' : 'Menu'}>
           <button type="button" aria-label={pl ? 'Zamknij menu' : 'Close menu'} tabIndex={-1} onClick={close} className="absolute inset-0 bg-black/60" />
-          <div ref={drawerRef} className="bd-drawer-panel absolute inset-y-0 right-0 flex w-[min(22rem,92vw)] flex-col overflow-y-auto border-l border-sidebar-border bg-sidebar p-4 shadow-2xl">
-            <div className="mb-3 flex items-center justify-between">
-              <span className="font-heading text-lg font-semibold">Menu</span>
-              <button ref={closeRef} type="button" onClick={close} aria-label={pl ? 'Zamknij menu' : 'Close menu'} className="flex size-12 items-center justify-center rounded-2xl bg-secondary">
-                <X className="size-6" aria-hidden />
-              </button>
-            </div>
-            {me?.isAdmin&&<Link href="/admin" onClick={close} className="mb-3 flex min-h-12 items-center gap-3 rounded-2xl border border-primary/40 bg-primary/10 px-3 font-black text-foreground"><Shield className="size-5 text-primary"/>Panel Administratora</Link>}
-            {me?.isTester&&!me?.isAdmin&&<Link href="/tester" onClick={close} className="mb-3 flex min-h-12 items-center gap-3 rounded-2xl border border-primary/40 bg-primary/10 px-3 font-black text-foreground"><Wrench className="size-5 text-primary"/>Panel Testera</Link>}
-            <NavContent onNavigate={close} overrides={overrides} />
+          <div ref={drawerRef} className="bd-drawer-panel absolute inset-y-0 right-0 flex flex-col" aria-label={pl ? 'Wybór zakładek' : 'Choose a section'}>
+            <button ref={closeRef} type="button" onClick={close} aria-label={pl ? 'Zamknij menu' : 'Close menu'} className="bd-drawer-close">
+              <Image src="/menu/menu-close.webp" alt="" width={56} height={61} priority />
+            </button>
+            <nav className="bd-drawer-items" aria-label={pl ? 'Dostępne zakładki' : 'Available sections'}>
+              {me?.isAdmin && (
+                <Link href="/admin" onClick={close} aria-label={pl ? 'Panel administratora' : 'Administrator panel'} className="bd-drawer-item">
+                  <Image src="/menu/menu-admin.webp" alt={pl ? 'Panel administratora' : 'Administrator panel'} width={1000} height={242} priority />
+                </Link>
+              )}
+              <Link href="/" onClick={close} aria-label={pl ? 'Start' : 'Home'} className="bd-drawer-item">
+                <Image src="/menu/menu-start.webp" alt={pl ? 'Start' : 'Home'} width={1000} height={241} priority />
+              </Link>
+            </nav>
           </div>
         </div>
       )}
