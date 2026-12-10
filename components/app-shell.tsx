@@ -284,7 +284,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
         if(cfg.text!=null){const nodes=Array.from(n.childNodes).filter(x=>x.nodeType===Node.TEXT_NODE&&(x.textContent||'').trim());if(nodes.length){nodes[0].textContent=String(cfg.text);nodes.slice(1).forEach(x=>x.textContent='')}else if(n.children.length===0)n.textContent=String(cfg.text)}
         if(typeof cfg.hidden==='boolean')n.hidden=cfg.hidden
         if(cfg.style)for(const [k,v]of Object.entries(cfg.style))if(keys.includes(k)&&typeof v==='string')(n.style as any)[k]=v
-        const img=n instanceof HTMLImageElement?n:n.querySelector('img');if(cfg.image&&img instanceof HTMLImageElement)img.src=cfg.image;else if(cfg.image)n.style.backgroundImage='url("'+cfg.image+'")'
+        const img=n instanceof HTMLImageElement?n:n.querySelector('img');if(typeof cfg.image==='string'&&cfg.image.startsWith('data:image/')){if(img instanceof HTMLImageElement){img.src=cfg.image;img.style.objectFit=cfg.style?.objectFit||'contain';img.style.objectPosition=cfg.style?.objectPosition||'center'}else{n.style.backgroundImage='url("'+cfg.image+'")';n.style.backgroundSize=cfg.style?.objectFit==='contain'?'contain':cfg.style?.objectFit==='fill'?'100% 100%':'cover';n.style.backgroundPosition=cfg.style?.objectPosition||'center';n.style.backgroundRepeat='no-repeat'}}
         if(typeof cfg.href==='string'){const link=n instanceof HTMLAnchorElement?n:n.closest('a');if(link)link.href=cfg.href}
         if(n===selectedNode)updateBox()
       }
