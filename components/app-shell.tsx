@@ -169,7 +169,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
           if (typeof value === 'string' && ['color','backgroundColor','backgroundImage','fontSize','fontStyle','textAlign','textDecoration','textTransform','position','top','right','bottom','left','zIndex','flex','alignSelf','justifyContent','gap','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','borderColor','borderWidth','borderStyle','padding','margin','opacity','objectFit','objectPosition','letterSpacing','lineHeight','boxShadow','transform','translate','rotate','scale','overflow','display','minWidth','minHeight','cursor','boxSizing'].includes(key)) (node.style as any)[key] = value
         }
         const image = node instanceof HTMLImageElement ? node : node.querySelector('img')
-        if (typeof config.image === 'string' && config.image.startsWith('data:image/')) { if (image instanceof HTMLImageElement) image.src = config.image; else { node.style.backgroundImage = 'url("' + config.image + '")'; node.style.backgroundSize = config.style?.objectFit === 'contain' ? 'contain' : config.style?.objectFit === 'fill' ? '100% 100%' : 'cover'; node.style.backgroundPosition = config.style?.objectPosition || 'center'; node.style.backgroundRepeat = 'no-repeat'; } }
+        if (typeof config.image === 'string' && config.image.startsWith('data:image/')) { if (image instanceof HTMLImageElement) { image.src = config.image; image.style.objectFit = config.style?.objectFit || 'contain'; image.style.objectPosition = config.style?.objectPosition || 'center'; } else { node.style.backgroundImage = 'url("' + config.image + '")'; node.style.backgroundSize = config.style?.objectFit === 'contain' ? 'contain' : config.style?.objectFit === 'fill' ? '100% 100%' : 'cover'; node.style.backgroundPosition = config.style?.objectPosition || 'center'; node.style.backgroundRepeat = 'no-repeat'; } }
         if (typeof config.href === 'string') { const link = node instanceof HTMLAnchorElement ? node : node.closest('a'); if (link) link.href = config.href }
       }
     }
@@ -270,7 +270,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       const target=event.target as HTMLElement|null;if(!target)return
       const node=target.closest<HTMLElement>('[data-editor-id]')
       if(!node||node.dataset.bdEditorUi==='true'||node===body)return
-      if(node.closest('[data-editor-action]')){sendSelect(node);return}
+      if(node.closest('[data-editor-action]')){event.preventDefault();event.stopPropagation();sendSelect(node);return}
       event.preventDefault();event.stopPropagation()
       sendSelect(node)
     }
@@ -284,7 +284,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
         if(cfg.text!=null){const nodes=Array.from(n.childNodes).filter(x=>x.nodeType===Node.TEXT_NODE&&(x.textContent||'').trim());if(nodes.length){nodes[0].textContent=String(cfg.text);nodes.slice(1).forEach(x=>x.textContent='')}else if(n.children.length===0)n.textContent=String(cfg.text)}
         if(typeof cfg.hidden==='boolean')n.hidden=cfg.hidden
         if(cfg.style)for(const [k,v]of Object.entries(cfg.style))if(keys.includes(k)&&typeof v==='string')(n.style as any)[k]=v
-        const img=n instanceof HTMLImageElement?n:n.querySelector('img');if(cfg.image&&img instanceof HTMLImageElement)img.src=cfg.image;else if(cfg.image)n.style.backgroundImage='url("'+cfg.image+'")'
+        const img=n instanceof HTMLImageElement?n:n.querySelector('img');if(typeof cfg.image==='string'&&cfg.image.startsWith('data:image/')){if(img instanceof HTMLImageElement){img.src=cfg.image;img.style.objectFit=cfg.style?.objectFit||'contain';img.style.objectPosition=cfg.style?.objectPosition||'center'}else{n.style.backgroundImage='url("'+cfg.image+'")';n.style.backgroundSize=cfg.style?.objectFit==='contain'?'contain':cfg.style?.objectFit==='fill'?'100% 100%':'cover';n.style.backgroundPosition=cfg.style?.objectPosition||'center';n.style.backgroundRepeat='no-repeat'}}
         if(typeof cfg.href==='string'){const link=n instanceof HTMLAnchorElement?n:n.closest('a');if(link)link.href=cfg.href}
         if(n===selectedNode)updateBox()
       }
