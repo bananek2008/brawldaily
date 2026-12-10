@@ -319,15 +319,15 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
     const stopDrag=()=>{if(activeDrag&&selectedNode&&suppressClick){const d=activeDrag;const style={translate:selectedNode.style.translate,rotate:selectedNode.style.rotate,width:selectedNode.style.width,height:selectedNode.style.height,fontSize:selectedNode.style.fontSize,boxSizing:selectedNode.style.boxSizing};window.parent.postMessage({type:'bd-editor-transform',id:d.id,style},'*')}activeDrag=null;updateBox()}
     const onClick=(event:MouseEvent)=>{
       const target=event.target as HTMLElement|null;if(!target)return
+      if(allowNextAction){allowNextAction=false;return}
       if(suppressClick){event.preventDefault();event.stopPropagation();suppressClick=false;return}
       const node=target.closest<HTMLElement>('[data-editor-id]')
       if(!node||node.dataset.bdEditorUi==='true'||node===body)return
-      // Single tap is inert; double tap opens customization; triple tap runs the real action.
+      // Double tap toggles element selection; normal actions require the editor's unlock control.
       const now=Date.now()
       tapCount=lastTapNode===node&&now-lastTapAt<480?tapCount+1:1
       lastTapNode=node
       lastTapAt=now
-      if(allowNextAction){allowNextAction=false;return}
       event.preventDefault();event.stopPropagation()
       if(tapCount===2){
         tapCount=0;lastTapNode=null
@@ -344,7 +344,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       if(event.data.type==='bd-editor-unlock-selected'&&selectedNode&&event.data.id===selectedNode.dataset.editorId){
         const link=selectedNode instanceof HTMLAnchorElement?selectedNode:selectedNode.closest('a')
         if(link&&new URL(link.href,window.location.href).pathname==='/admin'){window.parent.postMessage({type:'bd-editor-open-admin'},'*');return}
-        allowNextAction=true;selectedNode.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}))
+        allowNextAction=true;selectedNode.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}));selectedNode=null;if(selectionBox)selectionBox.style.display='none';window.parent.postMessage({type:'bd-editor-clear'},'*')
       }
       if(event.data.type==='bd-editor-preview'&&typeof event.data.id==='string'){
         const n=Array.from(document.querySelectorAll<HTMLElement>('[data-editor-id]')).find(x=>x.dataset.editorId===event.data.id);if(!n)return
