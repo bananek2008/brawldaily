@@ -169,7 +169,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
           if (typeof value === 'string' && ['color','backgroundColor','backgroundImage','fontSize','fontStyle','textAlign','textDecoration','textTransform','position','top','right','bottom','left','zIndex','flex','alignSelf','justifyContent','gap','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','borderColor','borderWidth','borderStyle','padding','margin','opacity','objectFit','objectPosition','letterSpacing','lineHeight','boxShadow','transform','translate','rotate','scale','overflow','display','minWidth','minHeight','cursor','boxSizing'].includes(key)) (node.style as any)[key] = value
         }
         const image = node instanceof HTMLImageElement ? node : node.querySelector('img')
-        if (config.image && image instanceof HTMLImageElement && config.image.startsWith('data:image/')) image.src = config.image
+        if (typeof config.image === 'string' && config.image.startsWith('data:image/')) { if (image instanceof HTMLImageElement) image.src = config.image; else { node.style.backgroundImage = 'url("' + config.image + '")'; node.style.backgroundSize = config.style?.objectFit === 'contain' ? 'contain' : config.style?.objectFit === 'fill' ? '100% 100%' : 'cover'; node.style.backgroundPosition = config.style?.objectPosition || 'center'; node.style.backgroundRepeat = 'no-repeat'; } }
         if (typeof config.href === 'string') { const link = node instanceof HTMLAnchorElement ? node : node.closest('a'); if (link) link.href = config.href }
       }
     }
@@ -202,12 +202,13 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       selectedNode=node
       const anchor=node instanceof HTMLAnchorElement?node:node.closest('a')
       const image=node instanceof HTMLImageElement?node:node.querySelector('img')
+      const backgroundImage=node.style.backgroundImage.match(/url\(["']?(data:image\/[a-zA-Z0-9+;=,/_-]+)["']?\)/)?.[1]||''
       const ancestors:{id:string;tag:string}[]=[]
       let p=node.parentElement
       while(p&&p!==body&&ancestors.length<8){if(p.dataset.editorId)ancestors.unshift({id:p.dataset.editorId,tag:p.tagName.toLowerCase()});p=p.parentElement}
       const directText=Array.from(node.childNodes).filter(n=>n.nodeType===Node.TEXT_NODE&&(n.textContent||'').trim())
       const canEditText=directText.length>0&&!(node instanceof HTMLImageElement)
-      window.parent.postMessage({type:'bd-editor-select',id:node.dataset.editorId,tag:node.tagName.toLowerCase(),text:canEditText?directText.map(n=>n.textContent||'').join(''):'',canEditText,href:anchor?.getAttribute('href')||'',image:image instanceof HTMLImageElement?image.getAttribute('src')||'':'',hidden:node.hidden,style:Object.fromEntries(keys.map(k=>[k,(node.style as any)[k]||''])),ancestors},'*')
+      window.parent.postMessage({type:'bd-editor-select',id:node.dataset.editorId,tag:node.tagName.toLowerCase(),text:canEditText?directText.map(n=>n.textContent||'').join(''):'',canEditText,href:anchor?.getAttribute('href')||'',image:image instanceof HTMLImageElement?image.getAttribute('src')||'':backgroundImage,hidden:node.hidden,style:Object.fromEntries(keys.map(k=>[k,(node.style as any)[k]||''])),ancestors},'*')
       updateBox()
     }
     const ensureBox=()=>{
