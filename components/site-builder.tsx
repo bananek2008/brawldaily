@@ -197,7 +197,6 @@ export function SiteBuilder(){
         <span className="max-w-[20vw] truncate px-1 text-[10px] font-bold text-white/65">{page}</span>
         <button className={toolbarButton} title="Dodaj element" aria-label="Dodaj element" onClick={()=>setShowAdd(v=>!v)}>➕</button>
         <button className={toolbarButton} title="Zapisz" aria-label="Zapisz" disabled={busy} onClick={()=>void save()}>{busy?'…':'💾'}</button>
-        <button className={toolbarButton} title="Przywróć układ edytora" aria-label="Przywróć układ edytora" onClick={resetEditorLayout}>🧭</button>
         <button className={toolbarButton} title="Zamknij edytor" aria-label="Zamknij edytor" onClick={()=>setIsEditorOpen(false)}>🚪</button>
       </div>
     </div>
