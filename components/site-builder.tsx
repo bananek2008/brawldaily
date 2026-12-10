@@ -16,7 +16,7 @@ type BuilderElement = {
 type DocumentModel = { elements: Record<string, BuilderElement> }
 type Selected = { id:string; tag:string; text:string; href:string; image:string; hidden:boolean; width:number; height:number; style:Record<string,string>; canEditText:boolean }
 const PAGES = [
-  ['/','Strona główna'],['/missions','Misje'],['/achievements','Osiągnięcia'],['/rewards','Dropy i Boxy'],['/wallet','BrawlCoins'],['/market','Market'],['/seasons','Karnet sezonowy'],['/inventory','Ekwipunek'],['/rankings','Rankingi'],['/friends','Znajomi'],['/profile/me','Profil'],['/connect','Połączenie konta'],['/analytics','Statystyki'],['/wrapped','Wrapped'],['/brawlers','Zadymiarze'],['/clubs','Kluby'],['/maps','Mapy'],['/favorites','Ulubione'],['/reports','Zgłoszenia'],['/help','Pomoc'],['/settings','Ustawienia'],
+  ['/','Strona główna'],['/missions','Misje'],['/achievements','Osiągnięcia'],['/rewards','Dropy i Boxy'],['/wallet','BrawlCoins'],['/market','Market'],['/seasons','Karnet sezonowy'],['/inventory','Ekwipunek'],['/rankings','Rankingi'],['/friends','Znajomi'],['/profile/me','Profil'],['/connect','Połączenie konta'],['/analytics','Statystyki'],['/wrapped','Wrapped'],['/brawlers','Zadymiarze'],['/clubs','Kluby'],['/maps','Mapy'],['/favorites','Ulubione'],['/reports','Zgłoszenia'],['/help','Pomoc'],['/settings','Ustawienia'],['/seasons/collection','Kolekcja sezonowa'],
 ] as const
 const button = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border bg-secondary px-3 text-xs font-bold hover:border-primary/60 disabled:opacity-40'
 const field = 'mt-1 h-10 w-full rounded-xl border border-input bg-background px-3 text-sm'
@@ -25,6 +25,7 @@ const initial: DocumentModel = { elements: {} }
 export function SiteBuilder() {
   const frame = useRef<HTMLIFrameElement>(null)
   const [page,setPage] = useState('/')
+  const [customPath,setCustomPath] = useState('')
   const [doc,setDoc] = useState<DocumentModel>(initial)
   const [selected,setSelected] = useState<Selected|null>(null)
   const [tab,setTab] = useState<'add'|'position'|'content'|'appearance'|'actions'|'layers'>('add')
@@ -154,6 +155,7 @@ export function SiteBuilder() {
     <Card className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-heading text-xl font-black">Kreator całej witryny</h2><p className="mt-1 text-xs text-muted-foreground">Buduj elementy od zera i edytuj każdą podstronę bez zmieniania istniejącego układu.</p></div><div className="flex gap-2"><button className={button} onClick={undo} disabled={!history.length}><Undo2 size={15}/></button><button className={button} onClick={redo} disabled={!future.length}><Redo2 size={15}/></button><button className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-black text-primary-foreground" onClick={()=>void save()} disabled={busy}><Save size={15}/>{busy?'Zapis…':'Zapisz'}</button></div></div>
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]"><label className="text-xs font-bold text-muted-foreground">Edytowana podstrona<select className={field} value={page} onChange={e=>setPage(e.target.value)}>{PAGES.map(([path,label])=><option key={path} value={path}>{label} · {path}</option>)}</select></label><div className="flex items-end gap-1">{[['desktop',Monitor],['tablet',Tablet],['mobile',Smartphone]].map(([v,I]:any)=><button key={v} className={button+(viewport===v?' border-primary text-primary':'')} onClick={()=>setViewport(v)}><I size={15}/></button>)}</div></div>
+      <div className="flex gap-2"><input className={field+' min-w-0 flex-1'} aria-label="Własna ścieżka strony" placeholder="/profile/nazwa, /brawlers/id, /missions/id…" value={customPath} onChange={e=>setCustomPath(e.target.value)}/><button className={button} onClick={()=>{const target=customPath.trim().startsWith('/')?customPath.trim():'/'+customPath.trim();if(target.length>1&&target.length<200)setPage(target)}}>Otwórz ścieżkę</button></div>
     </Card>
     <div className="grid min-w-0 gap-3 2xl:grid-cols-[minmax(0,1fr)_350px]">
       <Card className="min-w-0 overflow-hidden">
