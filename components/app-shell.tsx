@@ -145,7 +145,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         if (typeof config.hidden === 'boolean') node.hidden = config.hidden
         if (config.text != null && node.dataset.editorText === 'true') node.textContent = String(config.text)
         if (config.style && typeof config.style === 'object') for (const [key,value] of Object.entries(config.style)) {
-          if (typeof value === 'string' && ['color','backgroundColor','backgroundImage','fontSize','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','padding','margin','opacity','objectFit','objectPosition','letterSpacing','lineHeight','boxShadow','transform','overflow','display'].includes(key)) (node.style as any)[key] = value
+          if (typeof value === 'string' && ['color','backgroundColor','backgroundImage','fontSize','fontStyle','textAlign','textDecoration','textTransform','position','top','right','bottom','left','zIndex','flex','alignSelf','justifyContent','gap','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','padding','margin','opacity','objectFit','objectPosition','letterSpacing','lineHeight','boxShadow','transform','overflow','display'].includes(key)) (node.style as any)[key] = value
         }
         const image = node instanceof HTMLImageElement ? node : node.querySelector('img')
         if (config.image && image instanceof HTMLImageElement && config.image.startsWith('data:image/')) image.src = config.image
@@ -165,7 +165,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (!node) return
       if (!node.dataset.editorAction) { event.preventDefault(); event.stopPropagation() }
       const image = node instanceof HTMLImageElement ? node : node.querySelector('img')
-      const keys = ['color','backgroundColor','backgroundImage','fontSize','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','padding','margin','opacity','objectFit','objectPosition','letterSpacing','lineHeight','boxShadow','transform','overflow','display']
+      const keys = ['color','backgroundColor','backgroundImage','fontSize','fontStyle','textAlign','textDecoration','textTransform','position','top','right','bottom','left','zIndex','flex','alignSelf','justifyContent','gap','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','padding','margin','opacity','objectFit','objectPosition','letterSpacing','lineHeight','boxShadow','transform','overflow','display']
       window.parent.postMessage({type:'bd-editor-select',id:node.dataset.editorId,tag:node.tagName.toLowerCase(),text:node.dataset.editorText==='true'?node.textContent:'',href:node instanceof HTMLAnchorElement?node.getAttribute('href'):'',image:image instanceof HTMLImageElement?image.getAttribute('src'):'',hidden:node.hidden,style:Object.fromEntries(keys.map(key=>[key,(node.style as any)[key]||'']))},'*')
     }
     const onMessage = (event:MessageEvent) => {
@@ -241,7 +241,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {open && (
         <div data-editor-id="menu.overlay" className="bd-drawer-overlay fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={pl ? 'Wybór zakładek' : 'Choose a section'}>
-          <button type="button" aria-label={pl ? 'Zamknij menu' : 'Close menu'} tabIndex={-1} onClick={close} className="bd-drawer-backdrop absolute inset-0" />
+          <button type="button" aria-label={pl ? 'Zamknij menu' : 'Close menu'} tabIndex={-1} onClick={close} data-editor-id="menu.backdrop" className="bd-drawer-backdrop absolute inset-0" />
           <div data-editor-id="menu.panel" ref={drawerRef} className="bd-drawer-panel absolute inset-y-0 right-0" aria-label={pl ? 'Wybór zakładek' : 'Choose a section'}>
             <Image data-editor-id="menu.frame" src="/menu/menu-frame.webp" alt="" fill priority sizes="(max-width: 640px) 58vw, 460px" className="bd-drawer-frame" />
             <button ref={closeRef} type="button" onClick={close} aria-label={pl ? 'Zamknij menu' : 'Close menu'} data-editor-id="menu.close" data-editor-action="close-menu" className="bd-drawer-close">
