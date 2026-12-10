@@ -92,7 +92,9 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
       if(event.origin!==location.origin)return
       if(event.data?.type==='bd-editor-route'&&typeof event.data.path==='string'&&event.data.path.startsWith('/')&&event.data.path!==page){setPage(event.data.path)}
       if(event.data?.type==='bd-editor-navigate'&&typeof event.data.href==='string'){try{const destination=new URL(event.data.href,location.origin);if(destination.origin===location.origin){if(JSON.stringify(doc)!==JSON.stringify(savedDoc)&&!confirm('Masz niezapisane zmiany. Odrzucić je i przejść do kolejnej zakładki?'))return;send({type:'bd-editor-go',href:destination.pathname+destination.search+destination.hash})}}catch{setNote('Nieprawidłowy adres docelowy.')}}
-      if(event.data?.type==='bd-editor-select'){setSelected(event.data as Selected);setActiveTool('content');setShowAdd(false)}\n      if(event.data?.type==='bd-editor-clear'){setSelected(null);setActiveTool(null)}\n      if(event.data?.type==='bd-editor-open-admin'){onExit?.()}
+      if(event.data?.type==='bd-editor-select'){setSelected(event.data as Selected);setActiveTool('content');setShowAdd(false)}
+      if(event.data?.type==='bd-editor-clear'){setSelected(null);setActiveTool(null)}
+      if(event.data?.type==='bd-editor-open-admin'){onExit?.()}
       if(event.data?.type==='bd-editor-transform'&&selected&&event.data.id===selected.id){
         setHistory(old=>[...old.slice(-79),doc]);setFuture([])
         setDoc(old=>({...old,elements:{...old.elements,[selected.id]:{...(old.elements[selected.id]||{}),style:{...(old.elements[selected.id]?.style||{}),...event.data.style}}}}))
