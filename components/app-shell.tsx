@@ -43,7 +43,7 @@ import { SeasonEndRewards } from './season-end-rewards'
 import useSWR from 'swr'
 import { fetcher } from './use-api'
 import { AccountSwitcher } from './account-switcher'
-import { TesterScreenLock } from './tester-screen-lock'
+import { TesterScreenLock, type LockConfig } from './tester-screen-lock'
 
 type Item = { href: string; pl: string; en: string; icon: LucideIcon }
 type NavOverride = { pl: string; en: string; icon: string; imageDataUrl?: string | null; visible?: boolean }
@@ -121,7 +121,7 @@ function NavContent({ onNavigate, overrides }: { onNavigate?: () => void; overri
   )
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIsAdmin, initialScreenLock }: { children: React.ReactNode; isTester: boolean; isAdmin: boolean; initialScreenLock: LockConfig | null }) {
   const [open, setOpen] = useState(false)
   const pathname = usePathname()
   const { settings } = useSettings()
@@ -328,7 +328,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh">
       <SeasonThemeSync/>
       <SeasonEndRewards/>
-      <TesterScreenLock isTester={Boolean(me?.isTester)} />
+      <TesterScreenLock isTester={serverIsTester} isAdmin={serverIsAdmin} initialConfig={initialScreenLock} />
       <header data-editor-id="menu.header" className="bd-app-header sticky top-0 z-20 flex h-16 items-center justify-end gap-2 border-b border-border bg-background/85 px-4 backdrop-blur">
         
         <div className="flex items-center gap-2">
