@@ -1540,4 +1540,8 @@ header.sticky .bd-menu-trigger-button:focus-visible {
   .bd-drawer-item { transition: none !important; }
 }
 
-.bd-visual-editor-mode [data-editor-id]{cursor:crosshair!important;outline:2px dashed #38bdf8!important;outline-offset:3px}.bd-visual-editor-mode [data-editor-id]:hover{outline:3px solid #facc15!important;outline-offset:3px}
+.bd-visual-editor-mode [data-editor-id]{cursor:default!important;outline:none!important}
+.bd-visual-editor-mode [data-editor-id]:hover{outline:none!important}
+.bd-account-trigger,.bd-account-trigger *{color:var(--foreground)!important}
+.bd-account-trigger{background:linear-gradient(145deg,color-mix(in srgb,var(--primary) 14%,var(--card)),var(--card))!important}
+
