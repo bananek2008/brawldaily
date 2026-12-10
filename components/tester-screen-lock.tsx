@@ -15,6 +15,14 @@ export function TesterScreenLock({isTester}:{isTester:boolean}) {
   const {data}=useSWR<LockConfig>(isTester?'/api/screen-lock':null,fetcher,{refreshInterval:15000,revalidateOnFocus:true})
   const [now,setNow]=useState(Date.now())
   useEffect(()=>{if(!isTester||!data?.enabled)return;const id=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(id)},[isTester,data?.enabled])
+  useEffect(()=>{
+    if(!isTester||!data?.enabled)return
+    const previous=document.body.style.overflow
+    document.body.style.overflow='hidden'
+    const blockEscapeAndTab=(event:KeyboardEvent)=>{if(event.key==='Escape'||event.key==='Tab')event.preventDefault()}
+    document.addEventListener('keydown',blockEscapeAndTab,true)
+    return()=>{document.body.style.overflow=previous;document.removeEventListener('keydown',blockEscapeAndTab,true)}
+  },[isTester,data?.enabled])
   if(!isTester||!data?.enabled)return null
   const parts=remaining(data.endsAt,now)
   return <div role="dialog" aria-modal="true" aria-label="Temporary maintenance screen" className="fixed inset-0 z-[2147483000] flex min-h-dvh items-center justify-center overflow-y-auto bg-[#34383e] px-4 py-8 text-center text-white">
