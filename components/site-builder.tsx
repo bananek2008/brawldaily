@@ -17,10 +17,11 @@ type Tool = 'content'|'appearance'|'image'|'size'|'action'
 const initial:DocumentModel={elements:{}}
 const field='mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#171923] px-3 text-sm text-white outline-none focus:border-cyan-400'
 const button='flex size-11 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-[#191c28]/95 text-xl shadow-lg transition hover:border-cyan-300/70 hover:bg-[#292e40] disabled:opacity-40'
+const toolbarButton='flex size-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-[#191c28]/95 text-lg shadow-lg transition hover:border-cyan-300/70 disabled:opacity-40'
 
 export function SiteBuilder(){
   const frame=useRef<HTMLIFrameElement>(null)
-  const dragRef=useRef<{kind:'panel'|'toolbar'|'tool';key?:string;startX:number;startY:number;left:number;top:number}|null>(null)
+  const dragRef=useRef<{kind:'panel'|'toolbar'|'tool';key?:string;startX:number;startY:number;left:number;top:number;width?:number;height?:number}|null>(null)
   const [isEditorOpen,setIsEditorOpen]=useState(true)
   const [page,setPage]=useState('/')
   const [doc,setDoc]=useState<DocumentModel>(initial)
@@ -169,32 +170,32 @@ export function SiteBuilder(){
     if(!panelMovable)return
     const r=e.currentTarget.parentElement?.getBoundingClientRect()
     if(!r)return
-    dragRef.current={kind:'panel',startX:e.clientX,startY:e.clientY,left:r.left,top:r.top}
+    dragRef.current={kind:'panel',startX:e.clientX,startY:e.clientY,left:r.left,top:r.top,width:r.width,height:r.height}
     e.currentTarget.setPointerCapture(e.pointerId)
   }
   const movePanel=(e:ReactPointerEvent<HTMLDivElement>)=>{
     const d=dragRef.current;if(!d)return
-    setPanelPosition({x:Math.max(4,Math.min(innerWidth-120,d.left+e.clientX-d.startX)),y:Math.max(4,Math.min(innerHeight-80,d.top+e.clientY-d.startY))})
+    setPanelPosition({x:Math.max(4,Math.min(innerWidth-(d.width||120),d.left+e.clientX-d.startX)),y:Math.max(4,Math.min(innerHeight-(d.height||80),d.top+e.clientY-d.startY))})
   }
   const stopMove=()=>{dragRef.current=null}
   const tools:[string,string,Tool][]=[['📝','Treść','content'],['🎨','Wygląd','appearance'],['🖼️','Grafika','image'],['📐','Rozmiar','size'],['🔗','Akcja','action']]
   const toolButton=(emoji:string,key:string,tool:Tool)=>{
     const pos=toolPositions[key]
-    return <button key={key} type="button" title={key} aria-label={key} onClick={e=>{if(e.detail===1)setActiveTool(activeTool===tool?null:tool)}} onDoubleClick={()=>setMovingTool(key)} onPointerDown={e=>{if(movingTool!==key)return;const r=e.currentTarget.getBoundingClientRect();dragRef.current={kind:'tool',key,startX:e.clientX,startY:e.clientY,left:r.left,top:r.top};e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{const d=dragRef.current;if(d?.kind==='tool'&&d.key===key)setToolPositions(old=>({...old,[key]:{x:Math.max(0,d.left+e.clientX-d.startX),y:Math.max(0,d.top+e.clientY-d.startY)}}))}} onPointerUp={stopMove} onPointerCancel={stopMove} className={button+(activeTool===tool?' border-cyan-300 bg-cyan-950':'')} style={pos?{position:'fixed',left:pos.x,top:pos.y,zIndex:10004}:undefined}>{emoji}</button>
+    return <button key={key} type="button" title={key} aria-label={key} onClick={e=>{if(e.detail===1)setActiveTool(activeTool===tool?null:tool)}} onDoubleClick={()=>setMovingTool(key)} onPointerDown={e=>{if(movingTool!==key)return;const r=e.currentTarget.getBoundingClientRect();dragRef.current={kind:'tool',key,startX:e.clientX,startY:e.clientY,left:r.left,top:r.top,width:r.width,height:r.height};e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{const d=dragRef.current;if(d?.kind==='tool'&&d.key===key)setToolPositions(old=>({...old,[key]:{x:Math.max(0,Math.min(innerWidth-(d.width||44),d.left+e.clientX-d.startX)),y:Math.max(0,Math.min(innerHeight-(d.height||44),d.top+e.clientY-d.startY))}}))}} onPointerUp={stopMove} onPointerCancel={stopMove} className={button+(activeTool===tool?' border-cyan-300 bg-cyan-950':'')} style={pos?{position:'fixed',left:pos.x,top:pos.y,zIndex:10004}:undefined}>{emoji}</button>
   }
   if(!isEditorOpen)return <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 rounded-3xl border border-border bg-card p-6 text-center"><div className="text-4xl">🧰</div><h2 className="text-lg font-black">Edytor jest zamknięty</h2><p className="max-w-md text-sm text-muted-foreground">Możesz przywrócić domyślne położenie wszystkich narzędzi albo ponownie otworzyć pełnoekranowy kreator.</p><div className="flex flex-wrap justify-center gap-2"><button className="rounded-xl border border-border bg-secondary px-4 py-3 text-sm font-bold" onClick={resetEditorLayout}>🧭 Przywróć domyślny układ edytora</button><button className="rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground" onClick={()=>setIsEditorOpen(true)}>🛠️ Otwórz edytor</button></div></div>
   return <div className="fixed inset-0 z-[9999] overflow-hidden bg-[#080a12] text-white" style={{height:'100dvh',width:'100vw',overscrollBehavior:'none'}}>
     <iframe key={page+':'+frameVersion} ref={frame} title={'Edytor BrawlDaily '+page} src={page+(page.includes('?')?'&':'?')+'bd-editor=1'} onLoad={()=>{applyDocument(doc);requestAnimationFrame(()=>applyDocument(doc))}} className="absolute inset-0 h-full w-full border-0 bg-white" style={{height:'100dvh',width:'100vw'}}/>
     <div className="pointer-events-none absolute inset-x-0 top-0 z-[10001] flex justify-center p-2">
-      <div className="pointer-events-auto flex max-w-full items-center gap-1 rounded-2xl border border-white/15 bg-[#10131deF] p-1.5 shadow-2xl backdrop-blur-xl" style={toolbarPosition?{position:'fixed',left:toolbarPosition.x,top:toolbarPosition.y}:undefined} onDoubleClick={()=>setToolbarMovable(true)} onPointerDown={e=>{if(!toolbarMovable)return;const r=e.currentTarget.getBoundingClientRect();dragRef.current={kind:'toolbar',startX:e.clientX,startY:e.clientY,left:r.left,top:r.top}}} onPointerMove={e=>{const d=dragRef.current;if(d?.kind==='toolbar')setToolbarPosition({x:Math.max(0,d.left+e.clientX-d.startX),y:Math.max(0,d.top+e.clientY-d.startY)})}} onPointerUp={stopMove}>
-        <button className={button} title="Cofnij" aria-label="Cofnij" disabled={!history.length} onClick={undo}>↶</button>
-        <button className={button} title="Ponów" aria-label="Ponów" disabled={!future.length} onClick={redo}>↷</button>
-        <button className={button} title="Odrzuć niezapisane zmiany" aria-label="Odrzuć niezapisane zmiany" onClick={resetUnsaved}>⟲</button>
-        <span className="max-w-[28vw] truncate px-2 text-[10px] font-bold text-white/65">{page}</span>
-        <button className={button} title="Dodaj element" aria-label="Dodaj element" onClick={()=>setShowAdd(v=>!v)}>➕</button>
-        <button className={button} title="Zapisz" aria-label="Zapisz" disabled={busy} onClick={()=>void save()}>{busy?'…':'💾'}</button>
-        <button className={button} title="Przywróć układ edytora" aria-label="Przywróć układ edytora" onClick={resetEditorLayout}>🧭</button>
-        <button className={button} title="Zamknij edytor" aria-label="Zamknij edytor" onClick={()=>setIsEditorOpen(false)}>🚪</button>
+      <div className="pointer-events-auto flex max-w-full items-center gap-1 rounded-2xl border border-white/15 bg-[#10131deF] p-1.5 shadow-2xl backdrop-blur-xl" style={toolbarPosition?{position:'fixed',left:toolbarPosition.x,top:toolbarPosition.y}:undefined} onDoubleClick={()=>setToolbarMovable(true)} onPointerDown={e=>{if(!toolbarMovable)return;const r=e.currentTarget.getBoundingClientRect();dragRef.current={kind:'toolbar',startX:e.clientX,startY:e.clientY,left:r.left,top:r.top,width:r.width,height:r.height};e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{const d=dragRef.current;if(d?.kind==='toolbar')setToolbarPosition({x:Math.max(0,Math.min(innerWidth-(d.width||360),d.left+e.clientX-d.startX)),y:Math.max(0,Math.min(innerHeight-(d.height||50),d.top+e.clientY-d.startY))})}} onPointerUp={stopMove}>
+        <button className={toolbarButton} title="Cofnij" aria-label="Cofnij" disabled={!history.length} onClick={undo}>↶</button>
+        <button className={toolbarButton} title="Ponów" aria-label="Ponów" disabled={!future.length} onClick={redo}>↷</button>
+        <button className={toolbarButton} title="Odrzuć niezapisane zmiany" aria-label="Odrzuć niezapisane zmiany" onClick={resetUnsaved}>⟲</button>
+        <span className="max-w-[20vw] truncate px-1 text-[10px] font-bold text-white/65">{page}</span>
+        <button className={toolbarButton} title="Dodaj element" aria-label="Dodaj element" onClick={()=>setShowAdd(v=>!v)}>➕</button>
+        <button className={toolbarButton} title="Zapisz" aria-label="Zapisz" disabled={busy} onClick={()=>void save()}>{busy?'…':'💾'}</button>
+        <button className={toolbarButton} title="Przywróć układ edytora" aria-label="Przywróć układ edytora" onClick={resetEditorLayout}>🧭</button>
+        <button className={toolbarButton} title="Zamknij edytor" aria-label="Zamknij edytor" onClick={()=>setIsEditorOpen(false)}>🚪</button>
       </div>
     </div>
     {showAdd&&<div className="absolute right-3 top-20 z-[10003] grid w-44 grid-cols-2 gap-2 rounded-2xl border border-white/15 bg-[#10131df2] p-3 shadow-2xl backdrop-blur-xl">{[['✍️','text'],['🖼️','image'],['🔘','button'],['🗂️','panel'],['🟪','shape']].map(([emoji,type])=><button key={type} className="flex h-14 flex-col items-center justify-center rounded-xl border border-white/10 bg-white/5 text-2xl" onClick={()=>add(type as 'text'|'image'|'button'|'panel'|'shape')}>{emoji}</button>)}</div>}
