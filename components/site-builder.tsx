@@ -45,7 +45,7 @@ export function SiteBuilder() {
   }
   const applyDocument = useCallback((model:DocumentModel) => {
     const d = frame.current?.contentDocument
-    if(!win || !d) return
+    if(!d) return
     for(const [id,item] of Object.entries(model.elements)) {
       if(item.created && !d.querySelector('[data-editor-id="'+id+'"]')) {
         const c=item.created
