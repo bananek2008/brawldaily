@@ -149,7 +149,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         }
         const image = node instanceof HTMLImageElement ? node : node.querySelector('img')
         if (config.image && image instanceof HTMLImageElement && config.image.startsWith('data:image/')) image.src = config.image
-        if (config.href && node instanceof HTMLAnchorElement) node.href = config.href
+        if (config.href) { const link = node instanceof HTMLAnchorElement ? node : node.closest('a'); if (link) link.href = config.href }
       }
     }
     applyConfig()
@@ -166,7 +166,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (!node.dataset.editorAction) { event.preventDefault(); event.stopPropagation() }
       const image = node instanceof HTMLImageElement ? node : node.querySelector('img')
       const keys = ['color','backgroundColor','backgroundImage','fontSize','fontStyle','textAlign','textDecoration','textTransform','position','top','right','bottom','left','zIndex','flex','alignSelf','justifyContent','gap','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','padding','margin','opacity','objectFit','objectPosition','letterSpacing','lineHeight','boxShadow','transform','overflow','display']
-      window.parent.postMessage({type:'bd-editor-select',id:node.dataset.editorId,tag:node.tagName.toLowerCase(),text:node.dataset.editorText==='true'?node.textContent:'',href:node instanceof HTMLAnchorElement?node.getAttribute('href'):'',image:image instanceof HTMLImageElement?image.getAttribute('src'):'',hidden:node.hidden,style:Object.fromEntries(keys.map(key=>[key,(node.style as any)[key]||'']))},'*')
+      window.parent.postMessage({type:'bd-editor-select',id:node.dataset.editorId,tag:node.closest('a')?'a':node.tagName.toLowerCase(),text:node.dataset.editorText==='true'?node.textContent:'',href:node instanceof HTMLAnchorElement?node.getAttribute('href'):node.closest('a')?.getAttribute('href')??'',image:image instanceof HTMLImageElement?image.getAttribute('src'):'',hidden:node.hidden,style:Object.fromEntries(keys.map(key=>[key,(node.style as any)[key]||'']))},'*')
     }
     const onMessage = (event:MessageEvent) => {
       if (event.source !== window.parent || !event.data || typeof event.data !== 'object') return
