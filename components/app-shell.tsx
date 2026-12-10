@@ -193,7 +193,16 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
         }
         if (!node) continue
         if (typeof config.hidden === 'boolean') node.hidden = config.hidden
-        if (config.text != null && node.children.length === 0 && node.tagName !== 'IMG') node.textContent = String(config.text)
+        if (config.text != null && node.tagName !== 'IMG') {
+          const value = String(config.text)
+          const textNodes = Array.from(node.childNodes).filter(child => child.nodeType === Node.TEXT_NODE)
+          if (textNodes.length) {
+            if (textNodes.map(child => child.textContent || '').join('') !== value) {
+              textNodes[0].textContent = value
+              textNodes.slice(1).forEach(child => { child.textContent = '' })
+            }
+          } else if (node.children.length === 0 && node.textContent !== value) node.textContent = value
+        }
         if (config.style && typeof config.style === 'object') for (const [key,value] of Object.entries(config.style)) {
           if (typeof value === 'string' && ['color','backgroundColor','fontSize','fontStyle','textAlign','textDecoration','textTransform','position','top','right','bottom','left','zIndex','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','borderColor','borderWidth','borderStyle','padding','margin','opacity','objectFit','objectPosition','backgroundSize','backgroundRepeat','letterSpacing','lineHeight','boxShadow','transform','translate','rotate','scale','overflow','display','minWidth','minHeight','cursor','boxSizing'].includes(key)) (node.style as any)[key] = value
         }
