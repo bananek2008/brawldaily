@@ -1264,3 +1264,81 @@ html[data-motion='reduce'] .bd-home-hero .bd-hero-star-field.has-custom {
     animation-duration: 14s !important;
   }
 }
+
+
+/* Graphic tab drawer: isolated styles so the rest of the site layout stays unchanged. */
+.bd-drawer-panel {
+  width: min(52vw, 460px);
+  min-width: 190px;
+  height: 100dvh;
+  right: -12px;
+  top: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent url('/menu/menu-frame.webp') center / 100% 100% no-repeat;
+  box-shadow: none;
+  animation: bd-graphic-drawer-in .42s cubic-bezier(.16, 1, .3, 1) both;
+  transform-origin: right center;
+  contain: layout paint;
+}
+.bd-drawer-close {
+  position: absolute;
+  z-index: 2;
+  top: max(2.8vh, env(safe-area-inset-top));
+  right: 10%;
+  display: grid;
+  width: clamp(30px, 5vw, 48px);
+  aspect-ratio: 56 / 61;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.bd-drawer-close img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.bd-drawer-items {
+  position: absolute;
+  inset: 12.5% 10% 10%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(14px, 2.8vh, 30px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.bd-drawer-items::-webkit-scrollbar { display: none; }
+.bd-drawer-item {
+  display: block;
+  width: 100%;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  line-height: 0;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .18s ease, filter .18s ease;
+}
+.bd-drawer-item img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+@media (hover: hover) {
+  .bd-drawer-item:hover { transform: scale(1.025); filter: brightness(1.06); }
+}
+.bd-drawer-item:active { transform: scale(.985); }
+.bd-menu-trigger-image { display: block; width: 34px; height: 37px; object-fit: contain; }
+@keyframes bd-graphic-drawer-in {
+  from { opacity: 0; transform: translate3d(34px, 0, 0) scale(.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@media (max-width: 640px) {
+  .bd-drawer-panel { width: 54vw; min-width: 190px; right: -10px; }
+  .bd-drawer-items { inset: 13% 10% 9%; gap: clamp(12px, 2.2vh, 22px); }
+  .bd-menu-trigger-image { width: 32px; height: 35px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bd-drawer-panel { animation: none; }
+  .bd-drawer-item { transition: none; }
+}
