@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 function secondsToWarsawMidnight() {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -15,10 +15,12 @@ function secondsToWarsawMidnight() {
 }
 
 export function ResetCountdown() {
+  const rootRef = useRef<HTMLDivElement>(null)
   const [left, setLeft] = useState<number | null>(null)
   useEffect(() => {
-    setLeft(secondsToWarsawMidnight())
-    const id = setInterval(() => setLeft(secondsToWarsawMidnight()), 1000)
+    const update = () => { const end = rootRef.current?.dataset.editorCountdownEnd; setLeft(end ? Math.max(0, Math.floor((new Date(end).getTime() - Date.now()) / 1000)) : secondsToWarsawMidnight()) }
+    update()
+    const id = setInterval(update, 1000)
     return () => clearInterval(id)
   }, [])
   if (left === null) return <div className="h-14 w-48 animate-pulse rounded-2xl bg-secondary" aria-hidden />
@@ -26,7 +28,7 @@ export function ResetCountdown() {
   const m = String(Math.floor((left % 3600) / 60)).padStart(2, '0')
   const s = String(left % 60).padStart(2, '0')
   return (
-    <div>
+    <div ref={rootRef} data-editor-countdown="true">
       <p className="font-heading text-5xl font-semibold tabular-nums" aria-label={`${h} godzin ${m} minut do resetu`}>
         {h}:{m}:{s}
       </p>

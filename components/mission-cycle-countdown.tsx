@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CATEGORY_LABEL, type Category } from '@/lib/missions'
 
 function warsawParts(timestamp: number) {
@@ -44,10 +44,12 @@ function nextBoundary(category: Category, now: number): number | null {
 }
 
 export function MissionCycleCountdown({ category }: { category: Category | 'all' }) {
+  const rootRef = useRef<HTMLElement>(null)
   const [left, setLeft] = useState<number | null>(null)
   useEffect(() => {
     const update = () => {
-      const next = category === 'all' ? null : nextBoundary(category, Date.now())
+      const customEnd = rootRef.current?.dataset.editorCountdownEnd
+      const next = customEnd ? new Date(customEnd).getTime() : category === 'all' ? null : nextBoundary(category, Date.now())
       setLeft(next === null ? null : Math.max(0, next - Date.now()))
     }
     update()
@@ -68,7 +70,7 @@ export function MissionCycleCountdown({ category }: { category: Category | 'all'
   const minutes = left === null ? '--' : String(Math.floor(left / 60000) % 60).padStart(2, '0')
   const seconds = left === null ? '--' : String(Math.floor(left / 1000) % 60).padStart(2, '0')
   return (
-    <section className="bd-tester-banner rounded-2xl border p-4 sm:p-5" aria-live="off">
+    <section ref={rootRef} data-editor-countdown="true" className="bd-tester-banner rounded-2xl border p-4 sm:p-5" aria-live="off">
       <p className="text-xs font-black uppercase tracking-wider text-muted-foreground">Koniec aktualnego cyklu · {label}</p>
       <p className="mt-2 font-heading text-2xl font-black tabular-nums sm:text-3xl">{days} dni · {hours} godz · {minutes} min · {seconds} sek</p>
       <p className="mt-1 text-xs text-muted-foreground">Odliczanie do odnowienia misji, godz. 00:00 czasu polskiego.</p>

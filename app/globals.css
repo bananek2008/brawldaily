@@ -1545,3 +1545,17 @@ header.sticky .bd-menu-trigger-button:focus-visible {
 .bd-account-trigger,.bd-account-trigger *{color:var(--foreground)!important}
 .bd-account-trigger{background:linear-gradient(145deg,color-mix(in srgb,var(--primary) 14%,var(--card)),var(--card))!important}
 
+
+
+/* Account switcher: keep its control bright and readable inside the sticky header. */
+header.sticky .bd-account-trigger {
+  background: linear-gradient(145deg, #294a78 0%, #1c365d 100%) !important;
+  color: #fff3bd !important;
+  border: 1px solid rgb(255 212 71 / 62%) !important;
+  box-shadow: 0 3px 0 #0b1930, 0 7px 18px -12px rgb(255 212 71 / 75%) !important;
+  opacity: 1 !important;
+  filter: none !important;
+}
+header.sticky .bd-account-trigger:hover { background: linear-gradient(145deg, #345b8f 0%, #24436e 100%) !important; }
+.bd-visual-editor-mode { scroll-behavior: auto; min-height: 100%; height: auto; overflow-y: auto !important; touch-action: pan-y !important; overscroll-behavior-y: auto; }
+html:has(body.bd-visual-editor-mode) { min-height: 100%; height: auto; overflow-y: auto !important; touch-action: pan-y !important; }
