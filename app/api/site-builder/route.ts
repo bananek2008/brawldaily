@@ -33,7 +33,7 @@ function cleanDocument(value: any) {
     if (raw.style && typeof raw.style === 'object') for (const [key, val] of Object.entries(raw.style)) {
       if (SAFE_STYLE.has(key) && typeof val === 'string' && val.length <= 160 && !/[<>;]/.test(val)) style[key] = val
     }
-    const item: any = { style, hidden: raw.hidden === true }
+    const item: any = { style, hidden: raw.hidden === true, deleted: raw.deleted === true }
     if (typeof raw.text === 'string') item.text = raw.text.slice(0, 10000)
     if (typeof raw.image === 'string' && /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(raw.image) && raw.image.length <= 3700000) item.image = raw.image
     if (typeof raw.href === 'string' && (raw.href.startsWith('/') || /^https:\/\//.test(raw.href))) item.href = raw.href.slice(0, 500)
