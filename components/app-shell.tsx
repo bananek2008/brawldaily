@@ -43,6 +43,7 @@ import { SeasonEndRewards } from './season-end-rewards'
 import useSWR from 'swr'
 import { fetcher } from './use-api'
 import { AccountSwitcher } from './account-switcher'
+import { TesterScreenLock } from './tester-screen-lock'
 
 type Item = { href: string; pl: string; en: string; icon: LucideIcon }
 type NavOverride = { pl: string; en: string; icon: string; imageDataUrl?: string | null; visible?: boolean }
@@ -327,6 +328,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh">
       <SeasonThemeSync/>
       <SeasonEndRewards/>
+      <TesterScreenLock isTester={Boolean(me?.isTester)} />
       <header data-editor-id="menu.header" className="bd-app-header sticky top-0 z-20 flex h-16 items-center justify-end gap-2 border-b border-border bg-background/85 px-4 backdrop-blur">
         
         <div className="flex items-center gap-2">
