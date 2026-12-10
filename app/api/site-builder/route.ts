@@ -23,7 +23,7 @@ const SAFE_STYLE = new Set([
 ])
 function cleanDocument(value: any) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-  const entries = Object.entries((value as any).elements || {})
+  const entries = Object.entries((value as any).elements || {}) as [string, any][]
   if (entries.length > 500) return null
   const elements: Record<string, any> = {}
   for (const [id, raw] of entries) {
