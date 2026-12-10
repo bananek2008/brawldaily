@@ -167,7 +167,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
         if (typeof config.hidden === 'boolean') node.hidden = config.hidden
         if (config.text != null && node.children.length === 0) node.textContent = String(config.text)
         if (config.style && typeof config.style === 'object') for (const [key,value] of Object.entries(config.style)) {
-          if (typeof value === 'string' && ['color','backgroundColor','backgroundImage','fontSize','fontStyle','textAlign','textDecoration','textTransform','position','top','right','bottom','left','zIndex','flex','alignSelf','justifyContent','gap','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','borderColor','borderWidth','borderStyle','padding','margin','opacity','objectFit','objectPosition','backgroundSize','backgroundRepeat','letterSpacing','lineHeight','boxShadow','transform','translate','rotate','scale','overflow','display','minWidth','minHeight','cursor','boxSizing'].includes(key)) { if(key==='color'){node.style.setProperty('color',value,'important');node.querySelectorAll<HTMLElement>('*').forEach(child=>child.style.setProperty('color',value,'important'))}else (node.style as any)[key] = value }
+          if (typeof value === 'string' && ['color','backgroundColor','backgroundImage','fontSize','fontStyle','textAlign','textDecoration','textTransform','position','top','right','bottom','left','zIndex','flex','alignSelf','justifyContent','gap','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','borderColor','borderWidth','borderStyle','padding','margin','opacity','objectFit','objectPosition','backgroundSize','backgroundRepeat','letterSpacing','lineHeight','boxShadow','transform','translate','rotate','scale','overflow','display','minWidth','minHeight','cursor','boxSizing'].includes(key)) { if(key==='color'){node.style.setProperty('color',value,'important')}else (node.style as any)[key] = value }
         }
         const image = node instanceof HTMLImageElement ? node : node.querySelector('img')
         if (typeof config.image === 'string' && config.image.startsWith('data:image/')) { if (image instanceof HTMLImageElement) { image.src = config.image; image.style.objectFit = config.style?.objectFit || 'contain'; image.style.objectPosition = config.style?.objectPosition || 'center'; } else { node.style.backgroundImage = 'url("' + config.image + '")'; node.style.backgroundSize = config.style?.backgroundSize || (config.style?.objectFit === 'contain' ? 'contain' : config.style?.objectFit === 'fill' ? '100% 100%' : 'cover'); node.style.backgroundPosition = config.style?.objectPosition || 'center'; node.style.backgroundRepeat = config.style?.backgroundRepeat || 'no-repeat'; node.style.overflow = config.style?.borderRadius ? 'hidden' : node.style.overflow; } }
@@ -204,8 +204,9 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
           } else if (node.children.length === 0 && node.textContent !== value) node.textContent = value
         }
         if (config.style && typeof config.style === 'object') for (const [key,value] of Object.entries(config.style)) {
-          if (typeof value === 'string' && ['color','backgroundColor','fontSize','fontStyle','textAlign','textDecoration','textTransform','position','top','right','bottom','left','zIndex','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','borderColor','borderWidth','borderStyle','padding','margin','opacity','objectFit','objectPosition','backgroundSize','backgroundRepeat','letterSpacing','lineHeight','boxShadow','transform','translate','rotate','scale','overflow','display','minWidth','minHeight','cursor','boxSizing'].includes(key)) { if(key==='color'){node.style.setProperty('color',value,'important');node.querySelectorAll<HTMLElement>('*').forEach(child=>child.style.setProperty('color',value,'important'))}else (node.style as any)[key] = value }
+          if (typeof value === 'string' && ['color','backgroundColor','fontSize','fontStyle','textAlign','textDecoration','textTransform','position','top','right','bottom','left','zIndex','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','borderColor','borderWidth','borderStyle','padding','margin','opacity','objectFit','objectPosition','backgroundSize','backgroundRepeat','letterSpacing','lineHeight','boxShadow','transform','translate','rotate','scale','overflow','display','minWidth','minHeight','cursor','boxSizing'].includes(key)) { if(key==='color'){node.style.setProperty('color',value,'important')}else (node.style as any)[key] = value }
         }
+        if ((config.style?.width || config.style?.height) && node.children.length === 1 && node.firstElementChild instanceof HTMLImageElement) { const image=node.firstElementChild; image.style.setProperty('width','100%','important'); image.style.setProperty('height','100%','important'); image.style.setProperty('max-width','none','important'); image.style.setProperty('max-height','none','important'); image.style.setProperty('object-fit',config.style?.objectFit||'contain','important') }
         if (typeof config.image === 'string' && config.image.startsWith('data:image/')) {
           if (node.tagName === 'IMG') (node as HTMLImageElement).src = config.image
           else { const img = node.querySelector('img'); if (img) img.src = config.image; else node.style.backgroundImage = 'url("' + config.image + '")' }
@@ -222,6 +223,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('bd-editor') !== '1') return
     document.body.classList.add('bd-visual-editor-mode')
+    window.parent.postMessage({type:'bd-editor-route',path:window.location.pathname},'*')
     const body=document.body
     let selectedNode:HTMLElement|null=null
     let selectionBox:HTMLDivElement|null=null
@@ -254,7 +256,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       while(p&&p!==body&&ancestors.length<8){if(p.dataset.editorId)ancestors.unshift({id:p.dataset.editorId,tag:p.tagName.toLowerCase()});p=p.parentElement}
       const directText=Array.from(node.childNodes).filter(n=>n.nodeType===Node.TEXT_NODE&&(n.textContent||'').trim())
       const canEditText=directText.length>0&&!(node instanceof HTMLImageElement)
-      const bounds=node.getBoundingClientRect();window.parent.postMessage({type:'bd-editor-select',id:node.dataset.editorId,tag:node.tagName.toLowerCase(),width:Math.round(bounds.width),height:Math.round(bounds.height),text:canEditText?directText.map(n=>n.textContent||'').join(''):'',canEditText,href:anchor?.getAttribute('href')||'',image:image instanceof HTMLImageElement?image.getAttribute('src')||'':backgroundImage,hidden:node.hidden,style:Object.fromEntries(keys.map(k=>[k,(node.style as any)[k]||''])),ancestors},'*')
+      const bounds=node.getBoundingClientRect();const computed=getComputedStyle(node);const styleValues=Object.fromEntries(keys.map(k=>[k,(computed as any)[k]||'']));for(const key of ['color','backgroundColor']){const match=String((computed as any)[key]||'').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);if(match)styleValues[key]='#'+[match[1],match[2],match[3]].map(v=>Number(v).toString(16).padStart(2,'0')).join('')}window.parent.postMessage({type:'bd-editor-select',id:node.dataset.editorId,tag:node.tagName.toLowerCase(),width:Math.round(bounds.width),height:Math.round(bounds.height),text:canEditText?directText.map(n=>n.textContent||'').join(''):'',canEditText,href:anchor?.getAttribute('href')||'',image:image instanceof HTMLImageElement?image.getAttribute('src')||'':backgroundImage,hidden:node.hidden,style:styleValues,ancestors},'*')
       updateBox()
     }
     const ensureBox=()=>{
@@ -296,7 +298,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       }
       const node=target.closest<HTMLElement>('[data-editor-id]')
       if(!node||node.dataset.bdEditorUi==='true'||node===body||node.dataset.editorAction)return
-      if(selectedNode&&selectedNode.contains(target)){
+      if(selectedNode===node){
         e.preventDefault();e.stopPropagation();suppressClick=false
         const rect=selectedNode.getBoundingClientRect(),t=parseTranslate(selectedNode.style.translate)
         activeDrag={mode:'move',startX:e.clientX,startY:e.clientY,left:t.x,top:t.y,width:rect.width,height:rect.height,angle:parseFloat(selectedNode.style.rotate)||0,centerX:rect.left+rect.width/2,centerY:rect.top+rect.height/2,startAngle:0,id:selectedNode.dataset.editorId||''}
@@ -311,34 +313,45 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       if(d.mode==='move')selectedNode.style.translate=(d.left+dx)+'px '+(d.top+dy)+'px'
       else if(d.mode==='rotate'){const angle=Math.atan2(e.clientY-d.centerY,e.clientX-d.centerX)*180/Math.PI;selectedNode.style.rotate=(d.angle+angle-d.startAngle)+'deg'}
       else{let w=d.width,h=d.height;if(d.mode.includes('e'))w=Math.max(8,d.width+dx);if(d.mode.includes('w'))w=Math.max(8,d.width-dx);if(d.mode.includes('s'))h=Math.max(8,d.height+dy);if(d.mode.includes('n'))h=Math.max(8,d.height-dy);selectedNode.style.setProperty('width',w+'px','important');selectedNode.style.setProperty('height',h+'px','important');selectedNode.style.setProperty('max-width','none','important');selectedNode.style.setProperty('max-height','none','important');selectedNode.style.setProperty('min-width','0','important');selectedNode.style.setProperty('min-height','0','important');selectedNode.style.setProperty('box-sizing','border-box','important');if(selectedNode instanceof HTMLImageElement){selectedNode.style.setProperty('object-fit',selectedNode.style.objectFit||'contain');selectedNode.style.setProperty('flex','none','important')}else{const imgs=selectedNode.querySelectorAll<HTMLImageElement>('img');if(imgs.length===1&&selectedNode.children.length===1){const img=imgs[0];img.style.setProperty('width','100%','important');img.style.setProperty('height','100%','important');img.style.setProperty('max-width','none','important');img.style.setProperty('max-height','none','important');img.style.setProperty('object-fit',img.style.objectFit||'contain')}}}
-      const style={translate:selectedNode.style.translate,rotate:selectedNode.style.rotate,width:selectedNode.style.width,height:selectedNode.style.height,boxSizing:selectedNode.style.boxSizing}
-      window.parent.postMessage({type:'bd-editor-transform',id:d.id,style},'*');updateBox()
+      updateBox()
     }
-    const stopDrag=()=>{activeDrag=null;updateBox()}
+    const stopDrag=()=>{if(activeDrag&&selectedNode&&suppressClick){const d=activeDrag;const style={translate:selectedNode.style.translate,rotate:selectedNode.style.rotate,width:selectedNode.style.width,height:selectedNode.style.height,boxSizing:selectedNode.style.boxSizing};window.parent.postMessage({type:'bd-editor-transform',id:d.id,style},'*')}activeDrag=null;updateBox()}
     const onClick=(event:MouseEvent)=>{
       const target=event.target as HTMLElement|null;if(!target)return
       if(suppressClick){event.preventDefault();event.stopPropagation();suppressClick=false;return}
-      const node=target.closest<HTMLElement>('a[data-editor-id],button[data-editor-id]')||target.closest<HTMLElement>('[data-editor-id]')
+      const node=target.closest<HTMLElement>('[data-editor-id]')
       if(!node||node.dataset.bdEditorUi==='true'||node===body)return
       // Single tap is inert; double tap opens customization; triple tap runs the real action.
       const now=Date.now()
       tapCount=lastTapNode===node&&now-lastTapAt<480?tapCount+1:1
       lastTapNode=node
       lastTapAt=now
-      if(tapCount>=3||event.detail>=3){tapCount=0;lastTapNode=null;return}
+      if(tapCount>=3||event.detail>=3){
+        tapCount=0;lastTapNode=null
+        const link=node instanceof HTMLAnchorElement?node:node.closest('a')
+        if(link&&link.href&&link.target!=='_blank'){
+          const destination=new URL(link.href,window.location.href)
+          if(destination.origin===window.location.origin){
+            event.preventDefault();event.stopPropagation()
+            window.parent.postMessage({type:'bd-editor-navigate',href:destination.pathname+destination.search+destination.hash},'*')
+          }
+        }
+        return
+      }
       event.preventDefault();event.stopPropagation()
       if(tapCount===2)sendSelect(node)
     }
     const onMessage=(event:MessageEvent)=>{
       if(event.source!==window.parent||!event.data||typeof event.data!=='object')return
       if(event.data.type==='bd-editor-command'){if(event.data.action==='open-menu')setOpen(true);if(event.data.action==='close-menu')setOpen(false)}
+      if(event.data.type==='bd-editor-go'&&typeof event.data.href==='string'){const destination=new URL(event.data.href,window.location.href);if(destination.origin===window.location.origin){destination.searchParams.set('bd-editor','1');window.location.assign(destination.pathname+destination.search+destination.hash)}}
       if(event.data.type==='bd-editor-select-id'&&typeof event.data.id==='string'){const n=Array.from(document.querySelectorAll<HTMLElement>('[data-editor-id]')).find(x=>x.dataset.editorId===event.data.id);if(n)sendSelect(n)}
       if(event.data.type==='bd-editor-preview'&&typeof event.data.id==='string'){
         const n=Array.from(document.querySelectorAll<HTMLElement>('[data-editor-id]')).find(x=>x.dataset.editorId===event.data.id);if(!n)return
         const cfg=event.data.config||{}
         if(cfg.text!=null){const nodes=Array.from(n.childNodes).filter(x=>x.nodeType===Node.TEXT_NODE&&(x.textContent||'').trim());if(nodes.length){nodes[0].textContent=String(cfg.text);nodes.slice(1).forEach(x=>x.textContent='')}else if(n.children.length===0)n.textContent=String(cfg.text)}
         if(typeof cfg.hidden==='boolean')n.hidden=cfg.hidden
-        if(cfg.style)for(const [k,v]of Object.entries(cfg.style))if(keys.includes(k)&&typeof v==='string'){if(k==='color'){n.style.setProperty('color',v,'important');n.querySelectorAll<HTMLElement>('*').forEach(child=>child.style.setProperty('color',v,'important'))}else(n.style as any)[k]=v}
+        if(cfg.style)for(const [k,v]of Object.entries(cfg.style))if(keys.includes(k)&&typeof v==='string'){if(k==='color'){n.style.setProperty('color',v,'important')}else(n.style as any)[k]=v};if((cfg.style?.width||cfg.style?.height)&&n.children.length===1&&n.firstElementChild instanceof HTMLImageElement){const image=n.firstElementChild;image.style.setProperty('width','100%','important');image.style.setProperty('height','100%','important');image.style.setProperty('max-width','none','important');image.style.setProperty('max-height','none','important');image.style.setProperty('object-fit',cfg.style?.objectFit||'contain','important')}
         const img=n instanceof HTMLImageElement?n:n.querySelector('img');if(typeof cfg.image==='string'&&cfg.image.startsWith('data:image/')){if(img instanceof HTMLImageElement){img.src=cfg.image;img.style.display='block';img.style.width='100%';img.style.height='100%';img.style.maxWidth='none';img.style.objectFit=cfg.style?.objectFit||'contain';img.style.objectPosition=cfg.style?.objectPosition||'center';img.style.borderRadius=cfg.style?.borderRadius||n.style.borderRadius||''}else{n.style.backgroundImage='url("'+cfg.image+'")';n.style.backgroundSize=cfg.style?.backgroundSize||(cfg.style?.objectFit==='contain'?'contain':cfg.style?.objectFit==='fill'?'100% 100%':'cover');n.style.backgroundPosition=cfg.style?.objectPosition||'center';n.style.backgroundRepeat=cfg.style?.backgroundRepeat||'no-repeat';if(cfg.style?.borderRadius)n.style.overflow='hidden'}}
         if(typeof cfg.href==='string'){const link=n instanceof HTMLAnchorElement?n:n.closest('a');if(link)link.href=cfg.href}
         if(n===selectedNode)updateBox()
