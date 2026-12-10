@@ -11,6 +11,7 @@ import { SiteAssetsAdmin } from './site-assets-admin'
 import { TestersAdmin } from './testers-admin'
 import { BrawlersAdminPanel } from './brawlers-admin-panel'
 import { PageEditor } from './page-editor'
+import { ScreenLockAdmin } from './screen-lock-admin'
 import { fetcher, send, useMe } from './use-api'
 import { MISSIONS } from '@/lib/missions'
 import { CustomSelect } from './custom-select'
@@ -40,7 +41,7 @@ export function AdminPanel() {
   if (error || !data) return <p role="status" className="text-sm text-muted-foreground">Ładowanie panelu…</p>
 
   const c = data.counts
-  const tabs = [['page-editor','Editor Strony'],['overview','Przegląd'],['rewards','Dropy i Boxy'],['reward-tests','Testy nagród'],['testers','Testerzy'],['seasons','Karnet'],['missions','Misje'],['currencies','Waluty'],['branding','Wygląd i grafiki'],['effects','Efekty strony'],['brawlers','Zadymiarze'],['economy','Ekonomia BC'],['reports','Zgłoszenia'],['audit','Dziennik'],['market','Market panel']]
+  const tabs = [['page-editor','Editor Strony'],['screen-lock','Blokada Ekranu'],['overview','Przegląd'],['rewards','Dropy i Boxy'],['reward-tests','Testy nagród'],['testers','Testerzy'],['seasons','Karnet'],['missions','Misje'],['currencies','Waluty'],['branding','Wygląd i grafiki'],['effects','Efekty strony'],['brawlers','Zadymiarze'],['economy','Ekonomia BC'],['reports','Zgłoszenia'],['audit','Dziennik'],['market','Market panel']]
   return (
     <div className="flex flex-col gap-4">
       <nav aria-label="Sekcje panelu administratora" className="flex gap-2 overflow-x-auto pb-1">{tabs.map(([id,label])=><button key={id} type="button" role="tab" aria-selected={tab===id} onClick={()=>setTab(id)} className={`min-h-11 shrink-0 rounded-xl border px-4 text-sm font-semibold ${tab===id?'border-primary bg-primary text-primary-foreground':'border-border bg-card'}`}>{label}</button>)}</nav>
@@ -54,7 +55,8 @@ export function AdminPanel() {
       {tab==='effects'&&<SiteAssetsAdmin mode="effects"/>}
       {tab==='brawlers'&&<BrawlersAdminPanel/>}
       {tab==='page-editor'&&<PageEditor/>}
-      {tab!=='market'&&tab!=='seasons'&&tab!=='currencies'&&tab!=='branding'&&tab!=='effects'&&tab!=='brawlers'&&tab!=='page-editor'&&tab!=='rewards'&&tab!=='reward-tests'&&<>
+      {tab==='screen-lock'&&<ScreenLockAdmin/>}
+      {tab!=='market'&&tab!=='seasons'&&tab!=='currencies'&&tab!=='branding'&&tab!=='effects'&&tab!=='brawlers'&&tab!=='page-editor'&&tab!=='screen-lock'&&tab!=='rewards'&&tab!=='reward-tests'&&<>
       <p role="status" className="text-sm text-accent">{note}</p>
       {tab==='overview'&&<div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {[['Użytkownicy', c.users], ['Testerzy', c.testers], ['Połączone konta', c.linked], ['Odebrane misje', c.claims], ['BC wydane', c.issued], ['Otwarte zgłoszenia', c.open_reports]].map(([l, v]) => <Card key={String(l)}><p className="text-xs text-muted-foreground">{l}</p><p className="font-heading text-2xl font-semibold tabular-nums">{v}</p></Card>)}
