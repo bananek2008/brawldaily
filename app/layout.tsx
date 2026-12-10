@@ -24,7 +24,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pl" className={`dark bg-background ${baloo.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`dark bg-background ${baloo.variable}`} suppressHydrationWarning>
       <body>
         <SettingsProvider>
           <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground">

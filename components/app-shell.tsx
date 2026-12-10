@@ -85,7 +85,7 @@ function NavGroup({ title, items, onNavigate, overrides }: { title?: string; ite
         const { href } = item
         const custom = overrides[href]
         const Icon = NAV_ICONS[custom?.icon ?? ''] ?? item.icon
-        const label = settings.lang === 'pl' ? (custom?.pl ?? item.pl) : (custom?.en ?? item.en)
+        const label = custom?.en ?? item.en
         const active = href === '/' ? pathname === '/' : pathname.startsWith(href)
         return (
           <Link
@@ -110,7 +110,7 @@ function NavGroup({ title, items, onNavigate, overrides }: { title?: string; ite
 
 function NavContent({ onNavigate, overrides }: { onNavigate?: () => void; overrides: Record<string, NavOverride> }) {
   const { settings } = useSettings()
-  const pl = settings.lang === 'pl'
+  const pl = false
   return (
     <nav aria-label={pl ? 'Główna nawigacja' : 'Main navigation'} className="flex flex-col gap-2">
       <NavGroup items={MAIN} onNavigate={onNavigate} overrides={overrides} />
@@ -125,6 +125,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const { settings } = useSettings()
   const { data: me, mutate: refreshMe } = useSWR<any>('/api/me', fetcher, { revalidateOnFocus: true, revalidateOnReconnect: true, dedupingInterval: 1000 })
+  const { data: pageEditorData } = useSWR<{ elements: Record<string, any> }>('/api/page-editor/home', fetcher)
   const { data: navData } = useSWR<{ items: Array<{ href: string; pl: string; en: string; icon: string; imageDataUrl: string | null; visible: boolean }> }>(open ? '/api/nav-config' : null, fetcher)
   const closeRef = useRef<HTMLButtonElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -134,7 +135,60 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     triggerRef.current?.focus()
   }, [])
 
+
   useEffect(() => setOpen(false), [pathname])
+  useEffect(() => {
+    const applyConfig = () => {
+      for (const [id, config] of Object.entries(pageEditorData?.elements ?? {})) {
+        const node = Array.from(document.querySelectorAll<HTMLElement>('[data-editor-id]')).find(el => el.dataset.editorId === id)
+        if (!node) continue
+        if (typeof config.hidden === 'boolean') node.hidden = config.hidden
+        if (config.text != null && node.dataset.editorText === 'true') node.textContent = String(config.text)
+        if (config.style && typeof config.style === 'object') for (const [key,value] of Object.entries(config.style)) {
+          if (typeof value === 'string' && ['color','backgroundColor','backgroundImage','fontSize','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','padding','margin','opacity','objectFit','objectPosition','letterSpacing','lineHeight','boxShadow','transform','overflow','display'].includes(key)) (node.style as any)[key] = value
+        }
+        const image = node instanceof HTMLImageElement ? node : node.querySelector('img')
+        if (config.image && image instanceof HTMLImageElement && config.image.startsWith('data:image/')) image.src = config.image
+        if (config.href && node instanceof HTMLAnchorElement) node.href = config.href
+      }
+    }
+    applyConfig()
+    const observer = new MutationObserver(applyConfig)
+    observer.observe(document.body,{childList:true,subtree:true})
+    return () => observer.disconnect()
+  },[pageEditorData,open])
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('bd-editor') !== '1') return
+    document.body.classList.add('bd-visual-editor-mode')
+    const onClick = (event:MouseEvent) => {
+      const node = (event.target as HTMLElement|null)?.closest<HTMLElement>('[data-editor-id]')
+      if (!node) return
+      if (!node.dataset.editorAction) { event.preventDefault(); event.stopPropagation() }
+      const image = node instanceof HTMLImageElement ? node : node.querySelector('img')
+      const keys = ['color','backgroundColor','backgroundImage','fontSize','fontFamily','fontWeight','textShadow','width','height','maxWidth','maxHeight','borderRadius','border','padding','margin','opacity','objectFit','objectPosition','letterSpacing','lineHeight','boxShadow','transform','overflow','display']
+      window.parent.postMessage({type:'bd-editor-select',id:node.dataset.editorId,tag:node.tagName.toLowerCase(),text:node.dataset.editorText==='true'?node.textContent:'',href:node instanceof HTMLAnchorElement?node.getAttribute('href'):'',image:image instanceof HTMLImageElement?image.getAttribute('src'):'',hidden:node.hidden,style:Object.fromEntries(keys.map(key=>[key,(node.style as any)[key]||'']))},'*')
+    }
+    const onMessage = (event:MessageEvent) => {
+      if (event.source !== window.parent || !event.data || typeof event.data !== 'object') return
+      if (event.data.type==='bd-editor-command') {
+        if (event.data.action==='open-menu') setOpen(true)
+        if (event.data.action==='close-menu') setOpen(false)
+      }
+      if (event.data.type==='bd-editor-preview' && typeof event.data.id==='string') {
+        const node=Array.from(document.querySelectorAll<HTMLElement>('[data-editor-id]')).find(el=>el.dataset.editorId===event.data.id)
+        if (!node) return
+        const c=event.data.config??{}
+        if (c.text!=null && node.dataset.editorText==='true') node.textContent=String(c.text)
+        if (typeof c.hidden==='boolean') node.hidden=c.hidden
+        if (c.style) for (const [key,value] of Object.entries(c.style)) if (typeof value==='string') (node.style as any)[key]=value
+        const image=node instanceof HTMLImageElement?node:node.querySelector('img')
+        if (c.image && image instanceof HTMLImageElement) image.src=c.image
+        if (c.href && node instanceof HTMLAnchorElement) node.href=c.href
+      }
+    }
+    document.addEventListener('click',onClick,true); window.addEventListener('message',onMessage)
+    return () => { document.body.classList.remove('bd-visual-editor-mode'); document.removeEventListener('click',onClick,true); window.removeEventListener('message',onMessage) }
+  },[])
 
   useEffect(() => {
     if (!open) return
@@ -168,8 +222,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh">
       <SeasonThemeSync/>
       <SeasonEndRewards/>
-      <header className="bd-app-header sticky top-0 z-20 flex h-16 items-center justify-end gap-2 border-b border-border bg-background/85 px-4 backdrop-blur">
-        {me?.isAdmin && <Link href="/admin" className="bd-admin-shortcut" aria-label="Otwórz panel administratora"><Shield className="size-4" aria-hidden /><span>ADMIN</span></Link> }
+      <header data-editor-id="menu.header" className="bd-app-header sticky top-0 z-20 flex h-16 items-center justify-end gap-2 border-b border-border bg-background/85 px-4 backdrop-blur">
+        
         <div className="flex items-center gap-2">
         <AccountSwitcher isAuthenticated={Boolean(me?.authenticated)} />
         <button
@@ -178,7 +232,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           onClick={() => { setOpen(true); void refreshMe() }}
           aria-label={pl ? 'Otwórz menu' : 'Open menu'}
           aria-expanded={open}
-          className="bd-menu-trigger-button"
+          data-editor-id="menu.trigger" data-editor-action="open-menu" className="bd-menu-trigger-button"
         >
           <Image src="/menu/menu-trigger.webp" alt="" width={100} height={108} priority className="bd-menu-trigger-image" />
         </button>
@@ -186,16 +240,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {open && (
-        <div className="bd-drawer-overlay fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={pl ? 'Wybór zakładek' : 'Choose a section'}>
+        <div data-editor-id="menu.overlay" className="bd-drawer-overlay fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={pl ? 'Wybór zakładek' : 'Choose a section'}>
           <button type="button" aria-label={pl ? 'Zamknij menu' : 'Close menu'} tabIndex={-1} onClick={close} className="bd-drawer-backdrop absolute inset-0" />
-          <div ref={drawerRef} className="bd-drawer-panel absolute inset-y-0 right-0" aria-label={pl ? 'Wybór zakładek' : 'Choose a section'}>
-            <Image src="/menu/menu-frame.webp" alt="" fill priority sizes="(max-width: 640px) 58vw, 460px" className="bd-drawer-frame" />
-            <button ref={closeRef} type="button" onClick={close} aria-label={pl ? 'Zamknij menu' : 'Close menu'} className="bd-drawer-close">
+          <div data-editor-id="menu.panel" ref={drawerRef} className="bd-drawer-panel absolute inset-y-0 right-0" aria-label={pl ? 'Wybór zakładek' : 'Choose a section'}>
+            <Image data-editor-id="menu.frame" src="/menu/menu-frame.webp" alt="" fill priority sizes="(max-width: 640px) 58vw, 460px" className="bd-drawer-frame" />
+            <button ref={closeRef} type="button" onClick={close} aria-label={pl ? 'Zamknij menu' : 'Close menu'} data-editor-id="menu.close" data-editor-action="close-menu" className="bd-drawer-close">
               <Image src="/menu/menu-close.webp" alt="" width={40} height={43} priority />
             </button>
-            <nav className="bd-drawer-items" aria-label={pl ? 'Dostępne zakładki' : 'Available sections'}>
+            <nav data-editor-id="menu.items" className="bd-drawer-items" aria-label={pl ? 'Dostępne zakładki' : 'Available sections'}>
               {me?.isAdmin && (
-                <Link href="/admin" onClick={close} aria-label={pl ? 'Panel administratora' : 'Administrator panel'} className="bd-drawer-item">
+                <Link href="/admin" onClick={close} aria-label={pl ? 'Panel administratora' : 'Administrator panel'} data-editor-id="menu.admin" className="bd-drawer-item">
                   <Image src="/menu/menu-admin-button.webp" alt={pl ? 'Panel administratora' : 'Administrator panel'} width={420} height={102} priority />
                 </Link>
               )}
@@ -206,13 +260,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 const label = pl ? (custom?.pl ?? item.pl) : (custom?.en ?? item.en)
                 const imageSrc = custom?.imageDataUrl || (item.href === '/' ? '/menu/menu-admin.webp' : null)
                 return (
-                  <Link key={item.href} href={item.href} onClick={close} aria-label={label} className={imageSrc ? 'bd-drawer-item' : 'bd-drawer-item bd-drawer-item--fallback'}>
+                  <Link key={item.href} href={item.href} onClick={close} aria-label={label} data-editor-id={`menu.nav:${item.href}`} className={imageSrc ? 'bd-drawer-item' : 'bd-drawer-item bd-drawer-item--fallback'}>
                     {imageSrc ? (
                       imageSrc.startsWith('data:') ? <img src={imageSrc} alt={label} /> : <Image src={imageSrc} alt={label} width={420} height={102} />
                     ) : (
                       <>
                         <span className="bd-drawer-fallback-icon"><Icon className="size-5" aria-hidden /></span>
-                        <span className="bd-drawer-fallback-label">{label}</span>
+                        <span data-editor-id={`menu.label:${item.href}`} data-editor-text="true" className="bd-drawer-fallback-label">{label}</span>
                       </>
                     )}
                   </Link>
