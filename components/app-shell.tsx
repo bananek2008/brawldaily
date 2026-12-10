@@ -180,7 +180,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           aria-expanded={open}
           className="flex size-12 items-center justify-center rounded-2xl bg-secondary"
         >
-          <Image src="/menu/menu-trigger.webp" alt="" width={186} height={202} priority className="bd-menu-trigger-image" />
+          <Image src="/menu/menu-trigger.svg" alt="" width={186} height={202} priority className="bd-menu-trigger-image" />
         </button>
         </div>
       </header>
@@ -190,7 +190,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button type="button" aria-label={pl ? 'Zamknij menu' : 'Close menu'} tabIndex={-1} onClick={close} className="absolute inset-0 bg-black/60" />
           <div ref={drawerRef} className="bd-drawer-panel absolute inset-y-0 right-0 flex flex-col" aria-label={pl ? 'Wybór zakładek' : 'Choose a section'}>
             <button ref={closeRef} type="button" onClick={close} aria-label={pl ? 'Zamknij menu' : 'Close menu'} className="bd-drawer-close">
-              <Image src="/menu/menu-close.webp" alt="" width={56} height={61} priority />
+              <Image src="/menu/menu-close.svg" alt="" width={56} height={61} priority />
             </button>
             <nav className="bd-drawer-items" aria-label={pl ? 'Dostępne zakładki' : 'Available sections'}>
               {me?.isAdmin && (
