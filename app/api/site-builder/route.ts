@@ -36,6 +36,7 @@ function cleanDocument(value: any) {
     }
     const item: any = { style, hidden: data.hidden === true, deleted: data.deleted === true }
     if (typeof data.text === 'string') item.text = data.text.slice(0, 10000)
+    if (typeof data.countdownEnd === 'string' && Number.isFinite(Date.parse(data.countdownEnd))) item.countdownEnd = new Date(data.countdownEnd).toISOString()
     if (typeof data.image === 'string' && /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(data.image) && data.image.length <= 3700000) item.image = data.image
     if (typeof data.href === 'string' && (data.href.startsWith('/') || /^https:\/\//.test(data.href))) item.href = data.href.slice(0, 500)
     if (data.created && typeof data.created === 'object' && ['text','image','button','panel','shape'].includes(data.created.type)) {
