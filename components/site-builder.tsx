@@ -206,7 +206,7 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
         <button className="pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#191c28] text-lg shadow-lg disabled:opacity-35 sm:size-11" title="Cofnij" aria-label="Cofnij" disabled={!history.length} onClick={undo}>↩️</button>
         <button className="pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#191c28] text-lg shadow-lg disabled:opacity-35 sm:size-11" title="Ponów" aria-label="Ponów" disabled={!future.length} onClick={redo}>↪️</button>
         <button className="pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#191c28] text-lg shadow-lg sm:size-11" title="Odrzuć niezapisane zmiany" aria-label="Odrzuć niezapisane zmiany" onClick={resetUnsaved}>🗑️</button>
-        <div className="pointer-events-none relative">
+        <div className="pointer-events-auto relative">
           <button className={'pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border text-lg shadow-lg sm:size-11 '+(showAdd?'border-cyan-300 bg-cyan-950':'border-white/15 bg-[#191c28]')} title="Dodaj tekst lub grafikę" aria-label="Dodaj tekst lub grafikę" onClick={()=>setShowAdd(v=>!v)}>➕</button>
           {showAdd&&<div className="pointer-events-auto absolute left-full top-0 z-[10010] ml-2 grid w-40 gap-2 rounded-2xl border border-white/15 bg-[#10131df5] p-2 shadow-2xl">
             <button className="pointer-events-auto rounded-xl border border-white/10 bg-white/5 p-2 text-left text-sm" onClick={()=>add('text')}>📝 Dodaj tekst</button>
