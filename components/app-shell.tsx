@@ -164,6 +164,15 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       for (const [id, config] of Object.entries(pageEditorData?.elements ?? {})) {
         const node = Array.from(document.querySelectorAll<HTMLElement>('[data-editor-id]')).find(el => el.dataset.editorId === id)
         if (!node) continue
+        if (config.action && config.targetId) {
+          node.dataset.siteBuilderAction = config.action
+          node.dataset.siteBuilderTarget = config.targetId
+          node.dataset.siteBuilderOpenAnimation = config.openAnimation || 'fade'
+          node.dataset.siteBuilderClickAnimation = config.clickAnimation || 'press'
+        } else {
+          delete node.dataset.siteBuilderAction
+          delete node.dataset.siteBuilderTarget
+        }
         if (config.countdown === true) node.dataset.editorCountdown = 'true'
         else if (config.countdown === false && node.dataset.builderCreated === 'true') delete node.dataset.editorCountdown
         if (typeof config.countdownEnd === 'string') node.dataset.editorCountdownEnd = config.countdownEnd
@@ -221,10 +230,39 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
         if (node.tagName === 'A' && config.created?.href) (node as HTMLAnchorElement).href = config.created.href
       }
     }
+    const runSiteBuilderAction = (trigger:HTMLElement) => {
+      const action=trigger.dataset.siteBuilderAction
+      const targetId=trigger.dataset.siteBuilderTarget
+      if(!action||!targetId)return
+      const target=Array.from(document.querySelectorAll<HTMLElement>('[data-editor-id]')).find(node=>node.dataset.editorId===targetId)
+      if(!target)return
+      if(action==='open')target.hidden=false
+      else if(action==='close')target.hidden=true
+      else if(action==='toggle')target.hidden=!target.hidden
+      if(!target.hidden){
+        const animation=trigger.dataset.siteBuilderOpenAnimation||'fade'
+        const frames:Keyframe[] = animation==='slide-up'?[{opacity:0,transform:'translateY(18px)'},{opacity:1,transform:'translateY(0)'}]:animation==='zoom'?[{opacity:0,transform:'scale(.94)'},{opacity:1,transform:'scale(1)'}]:animation==='fade'?[{opacity:0},{opacity:1}]:[]
+        if(frames.length)target.animate(frames,{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'})
+      }
+      const clickAnimation=trigger.dataset.siteBuilderClickAnimation||'press'
+      const clickFrames:Keyframe[] = clickAnimation==='pulse'?[{transform:'scale(1)'},{transform:'scale(1.05)'},{transform:'scale(1)'}]:clickAnimation==='press'?[{transform:'scale(1)'},{transform:'scale(.96)'},{transform:'scale(1)'}]:[]
+      if(clickFrames.length)trigger.animate(clickFrames,{duration:170,easing:'ease-out'})
+    }
+    const onSiteBuilderClick=(event:MouseEvent)=>{
+      const target=event.target as HTMLElement|null
+      const trigger=target?.closest<HTMLElement>('[data-site-builder-action]')
+      if(!trigger)return
+      const forced=trigger.dataset.bdEditorRunAction==='true'
+      if(document.body.classList.contains('bd-visual-editor-mode')&&!forced)return
+      if(forced)delete trigger.dataset.bdEditorRunAction
+      event.preventDefault();event.stopPropagation()
+      runSiteBuilderAction(trigger)
+    }
     applyConfig()
+    document.addEventListener('click',onSiteBuilderClick,true)
     const observer = new MutationObserver(applyConfig)
     observer.observe(document.body,{childList:true,subtree:true})
-    return () => observer.disconnect()
+    return () => {observer.disconnect();document.removeEventListener('click',onSiteBuilderClick,true)}
   },[pageEditorData,siteBuilderData,open])
   useEffect(() => {
     const updateCreatedCountdowns = () => {
@@ -411,11 +449,12 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       if(event.data.type==='bd-editor-unlock-selected'&&selectedNode&&event.data.id===selectedNode.dataset.editorId){
         const link=selectedNode instanceof HTMLAnchorElement?selectedNode:selectedNode.closest('a')
         if(link&&new URL(link.href,window.location.href).pathname==='/admin'){window.parent.postMessage({type:'bd-editor-open-admin'},'*');return}
-        allowNextAction=true;selectedNode.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}));selectedNode=null;if(selectionBox)selectionBox.style.display='none';window.parent.postMessage({type:'bd-editor-clear'},'*')
+        allowNextAction=true;if(selectedNode.dataset.siteBuilderAction)selectedNode.dataset.bdEditorRunAction='true';selectedNode.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}));selectedNode=null;if(selectionBox)selectionBox.style.display='none';window.parent.postMessage({type:'bd-editor-clear'},'*')
       }
       if(event.data.type==='bd-editor-preview'&&typeof event.data.id==='string'){
         const n=Array.from(document.querySelectorAll<HTMLElement>('[data-editor-id]')).find(x=>x.dataset.editorId===event.data.id);if(!n)return
         const cfg=event.data.config||{}
+        if(cfg.action&&cfg.targetId){n.dataset.siteBuilderAction=cfg.action;n.dataset.siteBuilderTarget=cfg.targetId;n.dataset.siteBuilderOpenAnimation=cfg.openAnimation||'fade';n.dataset.siteBuilderClickAnimation=cfg.clickAnimation||'press'}else{delete n.dataset.siteBuilderAction;delete n.dataset.siteBuilderTarget}
         if(cfg.text!=null){const nodes=Array.from(n.childNodes).filter(x=>x.nodeType===Node.TEXT_NODE&&(x.textContent||'').trim());if(nodes.length){nodes[0].textContent=String(cfg.text);nodes.slice(1).forEach(x=>x.textContent='')}else if(n.children.length===0)n.textContent=String(cfg.text)}
         if(cfg.countdown===true)n.dataset.editorCountdown='true';else if(cfg.countdown===false&&n.dataset.builderCreated==='true')delete n.dataset.editorCountdown
         if(typeof cfg.countdownEnd==='string')n.dataset.editorCountdownEnd=cfg.countdownEnd
