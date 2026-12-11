@@ -10,6 +10,10 @@ type BuilderElement = {
   href?: string
   hidden?: boolean
   deleted?: boolean
+  action?: 'open'|'close'|'toggle'
+  targetId?: string
+  openAnimation?: 'fade'|'slide-up'|'zoom'|'none'
+  clickAnimation?: 'press'|'pulse'|'none'
   style?: Record<string,string>
   created?: { type:'text'|'image'|'button'|'panel'|'shape'; text:string; image:string|null; href:string; x:number; y:number; width:number; height:number }
 }
@@ -34,10 +38,18 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
   const [history,setHistory]=useState<DocumentModel[]>([])
   const [future,setFuture]=useState<DocumentModel[]>([])
   const [crop,setCrop]=useState('cover')
+  const [pageElements,setPageElements]=useState<{id:string;label:string}[]>([])
   const saveInFlight=useRef(false)
   const latestDoc=useRef(doc)
   useEffect(()=>{latestDoc.current=doc},[doc])
 
+  const readPageElements=useCallback(()=>{
+    const d=frame.current?.contentDocument
+    if(!d)return []
+    return Array.from(d.querySelectorAll<HTMLElement>('[data-editor-id]'))
+      .filter(node=>node.dataset.bdEditorUi!=='true'&&!!node.dataset.editorId)
+      .map(node=>({id:node.dataset.editorId!,label:((node.innerText||node.getAttribute('aria-label')||node.tagName.toLowerCase()).replace(/\\s+/g,' ').trim().slice(0,48)||node.tagName.toLowerCase())+' · '+node.tagName.toLowerCase()}))
+  },[])
   const send=useCallback((message:unknown)=>frame.current?.contentWindow?.postMessage(message,location.origin),[])
   const remember=useCallback((next:DocumentModel)=>{setHistory(old=>[...old.slice(-79),doc]);setFuture([]);setDoc(next)},[doc])
   const applyDocument=useCallback((model:DocumentModel)=>{
@@ -89,7 +101,7 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
       if(event.origin!==location.origin)return
       if(event.data?.type==='bd-editor-route'&&typeof event.data.path==='string'&&event.data.path.startsWith('/')&&event.data.path!==page){setPage(event.data.path)}
       if(event.data?.type==='bd-editor-navigate'&&typeof event.data.href==='string'){try{const destination=new URL(event.data.href,location.origin);if(destination.origin===location.origin){if(JSON.stringify(doc)!==JSON.stringify(savedDoc)&&!confirm('Masz niezapisane zmiany. Odrzucić je i przejść do kolejnej zakładki?'))return;send({type:'bd-editor-go',href:destination.pathname+destination.search+destination.hash})}}catch{setNote('Nieprawidłowy adres docelowy.')}}
-      if(event.data?.type==='bd-editor-select'){setSelected(event.data as Selected);setActiveTool('content');setShowAdd(false)}
+      if(event.data?.type==='bd-editor-select'){setSelected(event.data as Selected);setActiveTool('content');setShowAdd(false);setPageElements(readPageElements())}
       if(event.data?.type==='bd-editor-clear'){setSelected(null);setActiveTool(null)}
       if(event.data?.type==='bd-editor-open-admin'){onExit?.()}
       if(event.data?.type==='bd-editor-transform'&&selected&&event.data.id===selected.id){
@@ -99,7 +111,7 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
     }
     addEventListener('message',onMessage)
     return()=>removeEventListener('message',onMessage)
-  },[selected,doc,savedDoc,send])
+  },[selected,doc,savedDoc,send,readPageElements])
   useEffect(()=>{if(frame.current?.contentDocument?.readyState==='complete')applyDocument(doc)},[doc,applyDocument])
   const save=useCallback(async()=>{
     if(saveInFlight.current)return
@@ -140,7 +152,7 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
       if(type==='panel'){node.textContent=c.text;node.style.cssText+='border:1px solid #ffffff35;border-radius:18px;background:#171421;padding:16px;color:white'}
       if(type==='shape')node.style.cssText+='border-radius:16px;background:#7c3aed'
       if(type==='image'&&node instanceof HTMLImageElement)node.alt='Nowa grafika'
-      root.appendChild(node);send({type:'bd-editor-select-id',id})
+      root.appendChild(node);setPageElements(readPageElements());send({type:'bd-editor-select-id',id})
     }
     setSelected({id,tag:type,text:c.text,href:c.href,image:'',hidden:false,width:c.width,height:c.height,style:{},canEditText:type!=='image'})
     setActiveTool('content');setShowAdd(false)
@@ -188,9 +200,11 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
         <button className="pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#191c28] text-lg shadow-lg sm:size-11" title="Odrzuć niezapisane zmiany" aria-label="Odrzuć niezapisane zmiany" onClick={resetUnsaved}>🗑️</button>
         <div className="pointer-events-none relative">
           <button className={'pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border text-lg shadow-lg sm:size-11 '+(showAdd?'border-cyan-300 bg-cyan-950':'border-white/15 bg-[#191c28]')} title="Dodaj tekst lub grafikę" aria-label="Dodaj tekst lub grafikę" onClick={()=>setShowAdd(v=>!v)}>➕</button>
-          {showAdd&&<div className="pointer-events-auto absolute left-full top-0 z-[10010] ml-2 grid w-36 gap-2 rounded-2xl border border-white/15 bg-[#10131df5] p-2 shadow-2xl">
+          {showAdd&&<div className="pointer-events-auto absolute left-full top-0 z-[10010] ml-2 grid w-40 gap-2 rounded-2xl border border-white/15 bg-[#10131df5] p-2 shadow-2xl">
             <button className="pointer-events-auto rounded-xl border border-white/10 bg-white/5 p-2 text-left text-sm" onClick={()=>add('text')}>📝 Dodaj tekst</button>
             <button className="pointer-events-auto rounded-xl border border-white/10 bg-white/5 p-2 text-left text-sm" onClick={()=>add('image')}>🖼️ Dodaj grafikę</button>
+            <button className="pointer-events-auto rounded-xl border border-white/10 bg-white/5 p-2 text-left text-sm" onClick={()=>add('button')}>🔘 Dodaj przycisk</button>
+            <button className="pointer-events-auto rounded-xl border border-white/10 bg-white/5 p-2 text-left text-sm" onClick={()=>add('panel')}>▣ Dodaj okno / panel</button>
           </div>}
         </div>
         <button className="pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border border-emerald-300/30 bg-emerald-500/10 text-lg shadow-lg disabled:opacity-35 sm:size-11" title="Zapisz zmiany" aria-label="Zapisz zmiany" disabled={busy} onClick={()=>void save()}>{busy?'⏳':'💾'}</button>
@@ -199,7 +213,7 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
       </aside>
 
       <main className="relative col-start-1 row-start-1 min-h-0 min-w-0 overflow-hidden rounded-xl border border-white/20 bg-white shadow-[0_12px_42px_rgba(0,0,0,.4)]">
-        <iframe key={frameVersion} ref={frame} title={'Edytor BrawlDaily '+page} src={page+(page.includes('?')?'&':'?')+'bd-editor=1'} onLoad={()=>{applyDocument(doc);requestAnimationFrame(()=>applyDocument(doc))}} className="absolute inset-0 block h-full w-full border-0 bg-white" style={{overflow:'auto'}}/>
+        <iframe key={frameVersion} ref={frame} title={'Edytor BrawlDaily '+page} src={page+(page.includes('?')?'&':'?')+'bd-editor=1'} onLoad={()=>{applyDocument(doc);requestAnimationFrame(()=>{applyDocument(doc);setPageElements(readPageElements())})}} className="absolute inset-0 block h-full w-full border-0 bg-white" style={{overflow:'auto'}}/>
         <div className="pointer-events-none absolute left-2 top-2 z-[10000] max-w-[75%] truncate rounded-full border border-black/10 bg-black/55 px-2 py-1 text-[10px] text-white">{page}</div>
       </main>
 
@@ -220,7 +234,16 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
       {activeTool==='appearance'&&<div className="grid grid-cols-2 gap-3"><label className="text-xs font-bold text-white/70">Kolor tekstu<input className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#191c28] p-1" type="color" value={selectedConfig?.style?.color||selected.style.color||'#ffffff'} onPointerDown={beginEdit} onChange={e=>updateStyleLive('color',e.target.value)}/></label><label className="text-xs font-bold text-white/70">Kolor tła<input className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#191c28] p-1" type="color" value={selectedConfig?.style?.backgroundColor||selected.style.backgroundColor||'#171421'} onPointerDown={beginEdit} onChange={e=>updateStyleLive('backgroundColor',e.target.value)}/></label><label className="text-xs font-bold text-white/70">Kolor obramowania<input className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#191c28] p-1" type="color" value={selectedConfig?.style?.borderColor||selected.style.borderColor||'#ffffff'} onPointerDown={beginEdit} onChange={e=>updateStyleLive('borderColor',e.target.value)}/></label><label className="text-xs font-bold text-white/70">Grubość obramowania<div className="mt-2">{range('','borderWidth',0,12,'px')}</div></label><div className="col-span-2">{range('Rozmiar tekstu','fontSize',8,96,'px')}</div><label className="text-xs font-bold text-white/70">Grubość tekstu<select className={field} value={selectedConfig?.style?.fontWeight||selected.style.fontWeight||'400'} onFocus={beginEdit} onChange={e=>updateStyleLive('fontWeight',e.target.value)}><option value="300">Lekki</option><option value="400">Normalny</option><option value="600">Półgruby</option><option value="700">Gruby</option><option value="900">Bardzo gruby</option></select></label><label className="text-xs font-bold text-white/70">Wyrównanie tekstu<select className={field} value={selectedConfig?.style?.textAlign||selected.style.textAlign||'left'} onFocus={beginEdit} onChange={e=>updateStyleLive('textAlign',e.target.value)}><option value="left">Do lewej</option><option value="center">Środek</option><option value="right">Do prawej</option><option value="justify">Wyjustuj</option></select></label><div className="col-span-2">{range('Zaokrąglenie','borderRadius',0,100,'px')}</div><div className="col-span-2">{range('Przezroczystość','opacity',0,100,'%')}</div><label className="text-xs font-bold text-white/70">Styl tekstu<select className={field} value={selectedConfig?.style?.fontStyle||selected.style.fontStyle||'normal'} onFocus={beginEdit} onChange={e=>updateStyleLive('fontStyle',e.target.value)}><option value="normal">Normalny</option><option value="italic">Kursywa</option></select></label><label className="text-xs font-bold text-white/70">Dekoracja tekstu<select className={field} value={selectedConfig?.style?.textDecoration||selected.style.textDecoration||'none'} onFocus={beginEdit} onChange={e=>updateStyleLive('textDecoration',e.target.value)}><option value="none">Brak</option><option value="underline">Podkreślenie</option><option value="line-through">Przekreślenie</option><option value="overline">Nadkreślenie</option></select></label><label className="text-xs font-bold text-white/70">Wielkość liter<select className={field} value={selectedConfig?.style?.textTransform||selected.style.textTransform||'none'} onFocus={beginEdit} onChange={e=>updateStyleLive('textTransform',e.target.value)}><option value="none">Bez zmian</option><option value="uppercase">WIELKIE</option><option value="lowercase">małe</option><option value="capitalize">Pierwsze litery</option></select></label><label className="text-xs font-bold text-white/70">Krój pisma<select className={field} value={selectedConfig?.style?.fontFamily||selected.style.fontFamily||'inherit'} onFocus={beginEdit} onChange={e=>updateStyleLive('fontFamily',e.target.value)}><option value="inherit">Domyślny</option><option value="Arial, sans-serif">Arial</option><option value="Georgia, serif">Georgia</option><option value="Impact, sans-serif">Impact</option><option value="monospace">Monospace</option></select></label><label className="col-span-2 text-xs font-bold text-white/70">Cień tekstu<input className={field} value={selectedConfig?.style?.textShadow||''} placeholder="0 2px 6px #0008" onFocus={beginEdit} onChange={e=>updateStyleLive('textShadow',e.target.value)}/></label><label className="col-span-2 text-xs font-bold text-white/70">Cień elementu<input className={field} value={selectedConfig?.style?.boxShadow||''} placeholder="0 8px 24px #0006" onFocus={beginEdit} onChange={e=>updateStyleLive('boxShadow',e.target.value)}/></label></div>}
       {activeTool==='image'&&<div className="space-y-3"><label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-cyan-300/40 bg-cyan-400/5 text-sm font-bold">📷 Wczytaj / podmień grafikę<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" onChange={e=>{upload(e.target.files?.[0]);e.currentTarget.value=''}}/></label>{selected.image&&<img src={selected.image} alt="" className="max-h-24 w-full rounded-lg object-contain"/>}<label className="block text-xs font-bold text-white/70">Kadrowanie<select className={field} value={selectedConfig?.style?.objectFit||crop} onFocus={beginEdit} onChange={e=>{setCrop(e.target.value);updateStyleLive('objectFit',e.target.value)}}><option value="contain">Cała grafika</option><option value="cover">Wypełnij i przytnij</option><option value="fill">Rozciągnij</option></select></label><label className="block text-xs font-bold text-white/70">Pozycja kadru<select className={field} value={selectedConfig?.style?.objectPosition||'center'} onFocus={beginEdit} onChange={e=>updateStyleLive('objectPosition',e.target.value)}><option>center</option><option>top</option><option>bottom</option><option>left</option><option>right</option></select></label></div>}
       {activeTool==='size'&&<div className="space-y-3"><p className="text-xs text-white/55">Przesuwaj palcem po elemencie. Zmiana rozmiaru działa uchwytami zaznaczenia.</p>{range('Szerokość','width',8,1600,'px')}{range('Wysokość','height',8,1600,'px')}{range('Obrót','rotate',-180,180,'deg')}<button className="rounded-xl border border-white/15 px-3 py-2 text-xs" onClick={()=>patch(selected.id,{style:{...(selectedConfig?.style||{}),translate:'0px 0px',rotate:'0deg',scale:'1'}})}>🔄 Reset transformacji</button></div>}
-      {activeTool==='action'&&<label className="block text-xs font-bold text-white/70">Adres docelowy<input className={field} value={selectedConfig?.created?.href??selectedConfig?.href??selected.href} placeholder="/missions lub https://" onFocus={beginEdit} onChange={e=>changeHref(e.target.value)}/></label>}
+      {activeTool==='action'&&<div className="space-y-3">
+        <label className="block text-xs font-bold text-white/70">Działanie po kliknięciu<select className={field} value={selectedConfig?.action||'navigate'} onFocus={beginEdit} onChange={e=>{const value=e.target.value;if(value==='navigate')patch(selected.id,{action:undefined,targetId:undefined});else{patch(selected.id,{action:value as 'open'|'close'|'toggle'});if((value==='open'||value==='toggle')&&selectedConfig?.targetId)patch(selectedConfig.targetId,{hidden:true})}}}><option value="navigate">Otwórz adres / normalna funkcja</option><option value="open">Otwórz wybrany element</option><option value="close">Zamknij wybrany element</option><option value="toggle">Przełącz widoczność elementu</option></select></label>
+        {selectedConfig?.action&&<>
+          <label className="block text-xs font-bold text-white/70">Element, którym ten przycisk steruje<select className={field} value={selectedConfig.targetId||''} onFocus={beginEdit} onChange={e=>{const id=e.target.value;patch(selected.id,{targetId:id});if(id&&(selectedConfig.action==='open'||selectedConfig.action==='toggle'))patch(id,{hidden:true})}}><option value="">Wybierz element ze strony…</option>{pageElements.filter(item=>item.id!==selected.id).map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
+          <label className="block text-xs font-bold text-white/70">Animacja otwierania<select className={field} value={selectedConfig.openAnimation||'fade'} onFocus={beginEdit} onChange={e=>patch(selected.id,{openAnimation:e.target.value as 'fade'|'slide-up'|'zoom'|'none'})}><option value="fade">Płynne pojawienie</option><option value="slide-up">Wysunięcie od dołu</option><option value="zoom">Powiększenie</option><option value="none">Bez animacji</option></select></label>
+          <label className="block text-xs font-bold text-white/70">Animacja kliknięcia przycisku<select className={field} value={selectedConfig.clickAnimation||'press'} onFocus={beginEdit} onChange={e=>patch(selected.id,{clickAnimation:e.target.value as 'press'|'pulse'|'none'})}><option value="press">Delikatne wciśnięcie</option><option value="pulse">Krótki puls</option><option value="none">Bez animacji</option></select></label>
+          <p className="text-[11px] leading-relaxed text-white/55">Wybrany element zostanie ukryty w edytorze i na stronie. Przycisk otworzy go dopiero po kliknięciu; możesz dodać drugi przycisk z akcją „Zamknij”, wskazujący to samo okno.</p>
+        </>}
+        {!selectedConfig?.action&&<label className="block text-xs font-bold text-white/70">Adres docelowy<input className={field} value={selectedConfig?.created?.href??selectedConfig?.href??selected.href} placeholder="/missions lub https://" onFocus={beginEdit} onChange={e=>changeHref(e.target.value)}/></label>}
+      </div>}
       {!activeTool&&<p className="text-xs text-white/60">Wybierz kategorię z paska emoji.</p>}
       </section>:<div className="col-start-1 row-start-2 min-w-0 truncate px-2 py-1 text-center text-[10px] text-white/55">{note}</div>}
     </div>
