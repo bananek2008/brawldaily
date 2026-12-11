@@ -308,6 +308,29 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       box.style.display='block';box.style.left=r.left+'px';box.style.top=r.top+'px';box.style.width=Math.max(1,r.width)+'px';box.style.height=Math.max(1,r.height)+'px'
     }
     const parseTranslate=(v:string)=>{const m=v.match(/(-?[\d.]+)px\s+(-?[\d.]+)px/);return m?{x:Number(m[1]),y:Number(m[2])}:{x:0,y:0}}
+    let centerGuides:{vertical:HTMLDivElement;horizontal:HTMLDivElement}|null=null
+    const ensureCenterGuides=()=>{
+      if(centerGuides)return centerGuides
+      const make=(axis:'vertical'|'horizontal')=>{
+        const line=document.createElement('div')
+        line.dataset.bdEditorUi='true'
+        line.style.cssText=axis==='vertical'
+          ? 'position:fixed;left:50%;top:0;bottom:0;width:1px;display:none;pointer-events:none;z-index:2147483646;background:rgba(34,211,238,.95);box-shadow:0 0 3px rgba(34,211,238,.8);transform:translateX(-.5px)'
+          : 'position:fixed;top:50%;left:0;right:0;height:1px;display:none;pointer-events:none;z-index:2147483646;background:rgba(34,211,238,.95);box-shadow:0 0 3px rgba(34,211,238,.8);transform:translateY(-.5px)'
+        body.appendChild(line)
+        return line
+      }
+      centerGuides={vertical:make('vertical'),horizontal:make('horizontal')}
+      return centerGuides
+    }
+    const hideCenterGuides=()=>{
+      if(centerGuides){centerGuides.vertical.style.display='none';centerGuides.horizontal.style.display='none'}
+    }
+    const updateCenterGuides=(vertical:boolean,horizontal:boolean)=>{
+      const guides=ensureCenterGuides()
+      guides.vertical.style.display=vertical?'block':'none'
+      guides.horizontal.style.display=horizontal?'block':'none'
+    }
     const onPointerDown=(e:PointerEvent)=>{
       const target=e.target as HTMLElement|null
       if(!target)return
@@ -335,12 +358,25 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       e.preventDefault()
       const d=activeDrag,dx=e.clientX-d.startX,dy=e.clientY-d.startY
       if(Math.hypot(dx,dy)>3)suppressClick=true
-      if(d.mode==='move')selectedNode.style.translate=(d.left+dx)+'px '+(d.top+dy)+'px'
+      if(d.mode==='move'){
+        selectedNode.style.translate=(d.left+dx)+'px '+(d.top+dy)+'px'
+        const threshold=9
+        let rect=selectedNode.getBoundingClientRect()
+        const viewportCenterX=window.innerWidth/2,viewportCenterY=window.innerHeight/2
+        const deltaX=viewportCenterX-(rect.left+rect.width/2)
+        const deltaY=viewportCenterY-(rect.top+rect.height/2)
+        const snapX=Math.abs(deltaX)<=threshold,snapY=Math.abs(deltaY)<=threshold
+        if(snapX||snapY){
+          const current=parseTranslate(selectedNode.style.translate)
+          selectedNode.style.translate=(current.x+(snapX?deltaX:0))+'px '+(current.y+(snapY?deltaY:0))+'px'
+        }
+        updateCenterGuides(snapX,snapY)
+      }
       else if(d.mode==='rotate'){const angle=Math.atan2(e.clientY-d.centerY,e.clientX-d.centerX)*180/Math.PI;selectedNode.style.rotate=(d.angle+angle-d.startAngle)+'deg'}
       else{let w=d.width,h=d.height;if(d.mode.includes('e'))w=Math.max(8,d.width+dx);if(d.mode.includes('w'))w=Math.max(8,d.width-dx);if(d.mode.includes('s'))h=Math.max(8,d.height+dy);if(d.mode.includes('n'))h=Math.max(8,d.height-dy);const hasDirectText=Array.from(selectedNode.childNodes).some(n=>n.nodeType===Node.TEXT_NODE&&(n.textContent||'').trim());if(hasDirectText&&!(selectedNode instanceof HTMLImageElement)){const base=parseFloat(getComputedStyle(selectedNode).fontSize)||16;const factor=Math.max(w/d.width,h/d.height);selectedNode.style.setProperty('font-size',Math.max(6,base*factor)+'px','important')}else{selectedNode.style.setProperty('width',w+'px','important');selectedNode.style.setProperty('height',h+'px','important');selectedNode.style.setProperty('max-width','none','important');selectedNode.style.setProperty('max-height','none','important');selectedNode.style.setProperty('min-width','0','important');selectedNode.style.setProperty('min-height','0','important');selectedNode.style.setProperty('box-sizing','border-box','important');if(selectedNode instanceof HTMLImageElement){selectedNode.style.setProperty('object-fit',selectedNode.style.objectFit||'contain');selectedNode.style.setProperty('flex','none','important')}else{const imgs=selectedNode.querySelectorAll<HTMLImageElement>('img');if(imgs.length===1&&selectedNode.children.length===1){const img=imgs[0];img.style.setProperty('width','100%','important');img.style.setProperty('height','100%','important');img.style.setProperty('max-width','none','important');img.style.setProperty('max-height','none','important');img.style.setProperty('object-fit',img.style.objectFit||'contain')}}}}
       updateBox()
     }
-    const stopDrag=()=>{if(activeDrag&&selectedNode&&suppressClick){const d=activeDrag;const style={translate:selectedNode.style.translate,rotate:selectedNode.style.rotate,width:selectedNode.style.width,height:selectedNode.style.height,fontSize:selectedNode.style.fontSize,boxSizing:selectedNode.style.boxSizing};window.parent.postMessage({type:'bd-editor-transform',id:d.id,style},'*')}activeDrag=null;updateBox()}
+    const stopDrag=()=>{hideCenterGuides();if(activeDrag&&selectedNode&&suppressClick){const d=activeDrag;const style={translate:selectedNode.style.translate,rotate:selectedNode.style.rotate,width:selectedNode.style.width,height:selectedNode.style.height,fontSize:selectedNode.style.fontSize,boxSizing:selectedNode.style.boxSizing};window.parent.postMessage({type:'bd-editor-transform',id:d.id,style},'*')}activeDrag=null;updateBox()}
     const onClick=(event:MouseEvent)=>{
       const target=event.target as HTMLElement|null;if(!target)return
       if(allowNextAction){allowNextAction=false;return}
