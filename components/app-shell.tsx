@@ -199,7 +199,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
           if (created.type === 'panel') { node.textContent = created.text || 'Nowy panel'; node.style.cssText += 'border:1px solid #ffffff35;border-radius:18px;background:#171421;padding:16px;color:white' }
           if (created.type === 'shape') node.style.cssText += 'border-radius:16px;background:#7c3aed'
           if (created.type === 'image') { node.setAttribute('alt', created.text || 'Nowa grafika'); node.style.objectFit = 'contain'; if (created.image) node.setAttribute('src', created.image) }
-          const root = document.querySelector<HTMLElement>('#content main') || document.querySelector<HTMLElement>('main') || document.body
+          const root = (created.parentId ? document.querySelector<HTMLElement>('[data-editor-id="' + CSS.escape(created.parentId) + '"]') : null) || document.querySelector<HTMLElement>('#content main') || document.querySelector<HTMLElement>('main') || document.body
           if (getComputedStyle(root).position === 'static') root.style.position = 'relative'
           root.appendChild(node)
         }
