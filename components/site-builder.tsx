@@ -48,7 +48,7 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
     if(!d)return []
     return Array.from(d.querySelectorAll<HTMLElement>('[data-editor-id]'))
       .filter(node=>node.dataset.bdEditorUi!=='true'&&!!node.dataset.editorId)
-      .map(node=>({id:node.dataset.editorId!,label:((node.innerText||node.getAttribute('aria-label')||node.tagName.toLowerCase()).replace(/\\s+/g,' ').trim().slice(0,48)||node.tagName.toLowerCase())+' · '+node.tagName.toLowerCase()}))
+      .map(node=>({id:node.dataset.editorId!,label:((node.innerText||node.getAttribute('aria-label')||node.tagName.toLowerCase()).replace(/\s+/g,' ').trim().slice(0,48)||node.tagName.toLowerCase())+' · '+node.tagName.toLowerCase()}))
   },[])
   const send=useCallback((message:unknown)=>frame.current?.contentWindow?.postMessage(message,location.origin),[])
   const remember=useCallback((next:DocumentModel)=>{setHistory(old=>[...old.slice(-79),doc]);setFuture([]);setDoc(next)},[doc])
