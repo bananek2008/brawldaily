@@ -385,16 +385,21 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       const countdownNode=target.closest<HTMLElement>('[data-editor-countdown="true"]')
       if(countdownNode)node=countdownNode
       if(!node||node.dataset.bdEditorUi==='true'||node===body)return
-      // Double tap toggles element selection; normal actions require the editor's unlock control.
+      // A single tap selects immediately. A quick second tap clears selection.
+      // All page actions stay blocked in editor mode; use the 🔑 control to activate them.
       const now=Date.now()
-      tapCount=lastTapNode===node&&now-lastTapAt<480?tapCount+1:1
+      const isQuickSecondTap=selectedNode===node&&lastTapNode===node&&now-lastTapAt<480
       lastTapNode=node
       lastTapAt=now
       event.preventDefault();event.stopPropagation()
-      if(tapCount===2){
-        tapCount=0;lastTapNode=null
-        if(selectedNode===node){selectedNode=null;if(selectionBox)selectionBox.style.display='none';window.parent.postMessage({type:'bd-editor-clear'},'*')}
-        else sendSelect(node)
+      if(isQuickSecondTap){
+        tapCount=0;lastTapNode=null;lastTapAt=0
+        selectedNode=null
+        if(selectionBox)selectionBox.style.display='none'
+        window.parent.postMessage({type:'bd-editor-clear'},'*')
+      }else{
+        tapCount=1
+        sendSelect(node)
       }
     }
     const onMessage=(event:MessageEvent)=>{
