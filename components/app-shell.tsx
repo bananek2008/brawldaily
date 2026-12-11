@@ -159,11 +159,14 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       }
       Array.from(body.children).forEach(child => { if (child instanceof HTMLElement) walk(child) })
     }
+    const isProtectedNavigationNode = (node: HTMLElement, id: string) =>
+      id.startsWith('menu.') || !!node.closest('header, nav, [data-bd-protected-nav]')
+
     const applyConfig = () => {
       assignEditorIds()
       for (const [id, config] of Object.entries(pageEditorData?.elements ?? {})) {
         const node = Array.from(document.querySelectorAll<HTMLElement>('[data-editor-id]')).find(el => el.dataset.editorId === id)
-        if (!node) continue
+        if (!node || isProtectedNavigationNode(node, id)) continue
         if (config.action && config.targetId) {
           node.dataset.siteBuilderAction = config.action
           node.dataset.siteBuilderTarget = config.targetId
@@ -187,6 +190,12 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       }
       for (const [id, config] of Object.entries(siteBuilderData?.document?.elements ?? {})) {
         let node = document.querySelector<HTMLElement>('[data-editor-id="' + CSS.escape(id) + '"]')
+        if (node && isProtectedNavigationNode(node, id)) {
+          // Navigation and account controls must never be hidden or removed by page-builder data.
+          node.hidden = false
+          node.removeAttribute('hidden')
+          continue
+        }
         if (config.deleted) { node?.remove(); continue }
         if (!node && config.created) {
           const created = config.created
@@ -407,14 +416,16 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       }
     }
     const onPointerMove=(e:PointerEvent)=>{
-      if(!activeDrag||!selectedNode)return
-      e.preventDefault()
+      if(!activeDrag)return
       const d=activeDrag,dx=e.clientX-d.startX,dy=e.clientY-d.startY
       if(Math.hypot(dx,dy)>3)suppressClick=true
       if(d.mode==='pan'){
+        e.preventDefault()
         window.scrollTo({left:Math.max(0,(d.scrollX||0)-dx),top:Math.max(0,(d.scrollY||0)-dy),behavior:'instant'})
         updateBox();return
       }
+      if(!selectedNode)return
+      e.preventDefault()
       if(d.mode==='move'){
         selectedNode.style.translate=(d.left+dx)+'px '+(d.top+dy)+'px'
         const threshold=9
