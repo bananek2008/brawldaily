@@ -52,6 +52,7 @@ function cleanDocument(value: any) {
         text: typeof data.created.text === 'string' ? data.created.text.slice(0, 10000) : '',
         image: typeof data.created.image === 'string' && /^data:image\/(?:png|jpeg|webp|gif);base64,/.test(data.created.image) && data.created.image.length <= 3700000 ? data.created.image : null,
         href: typeof data.created.href === 'string' && (data.created.href.startsWith('/') || /^https:\/\//.test(data.created.href)) ? data.created.href.slice(0,500) : '',
+        parentId: typeof data.created.parentId === 'string' && /^(?:dom:[0-9.]+|home\.[a-zA-Z0-9_.-]+|menu\.[a-zA-Z0-9_.:/-]+|builder:[a-zA-Z0-9-]+)$/.test(data.created.parentId) ? data.created.parentId : undefined,
         x: Number.isFinite(data.created.x) ? Math.max(-10000, Math.min(10000, data.created.x)) : 24,
         y: Number.isFinite(data.created.y) ? Math.max(-10000, Math.min(10000, data.created.y)) : 24,
         width: Number.isFinite(data.created.width) ? Math.max(24, Math.min(2400, data.created.width)) : 220,
