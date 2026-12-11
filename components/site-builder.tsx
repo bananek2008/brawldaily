@@ -137,7 +137,7 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
   },[doc,savedDoc,isEditorOpen,busy,save])
   const add=(type:'text'|'image'|'button'|'panel'|'shape')=>{
     const id='builder:'+crypto.randomUUID()
-    const parentId=selectedConfig?.created?.type==='panel'?selected.id:undefined
+    const parentId=selectedConfig?.created?.type==='panel'?selected?.id:undefined
     const c={type,text:type==='text'?'Nowy tekst':type==='button'?'Nowy przycisk':type==='panel'?'Nowy panel':'',image:null,href:'/',x:parentId?12:32+Object.keys(doc.elements).length*12,y:parentId?12:32+Object.keys(doc.elements).length*12,width:type==='shape'?150:type==='image'?240:220,height:type==='text'?54:type==='shape'?120:type==='image'?160:76,parentId}
     const next={...doc,elements:{...doc.elements,[id]:{created:c,style:{},hidden:false}}}
     remember(next)
