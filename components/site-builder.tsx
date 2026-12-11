@@ -34,6 +34,9 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
   const [history,setHistory]=useState<DocumentModel[]>([])
   const [future,setFuture]=useState<DocumentModel[]>([])
   const [crop,setCrop]=useState('cover')
+  const saveInFlight=useRef(false)
+  const latestDoc=useRef(doc)
+  useEffect(()=>{latestDoc.current=doc},[doc])
 
   const send=useCallback((message:unknown)=>frame.current?.contentWindow?.postMessage(message,location.origin),[])
   const remember=useCallback((next:DocumentModel)=>{setHistory(old=>[...old.slice(-79),doc]);setFuture([]);setDoc(next)},[doc])
@@ -98,16 +101,28 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
     return()=>removeEventListener('message',onMessage)
   },[selected,doc,savedDoc,send])
   useEffect(()=>{if(frame.current?.contentDocument?.readyState==='complete')applyDocument(doc)},[doc,applyDocument])
-  const save=async()=>{
+  const save=useCallback(async()=>{
+    if(saveInFlight.current)return
+    saveInFlight.current=true
+    const snapshot=doc
+    const serialized=JSON.stringify(snapshot)
     setBusy(true);setNote('Zapisywanie…')
     try{
-      const response=await fetch('/api/site-builder',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({path:page,document:doc})})
-      const data=await response.json()
-      if(response.ok){setSavedDoc(doc);setHistory([]);setFuture([]);setNote('Zapisano '+data.count+' zmian na '+page+'.')}
-      else setNote('Nie udało się zapisać: '+(data.error||response.status))
-    }catch{setNote('Błąd połączenia podczas zapisywania.')}
-    finally{setBusy(false)}
-  }
+      const response=await fetch('/api/site-builder',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({path:page,document:snapshot})})
+      const data=await response.json().catch(()=>({}))
+      if(response.ok){
+        setSavedDoc(snapshot)
+        if(JSON.stringify(latestDoc.current)===serialized){setHistory([]);setFuture([]);setNote('Zapisano '+(data.count??Object.keys(snapshot.elements).length)+' zmian na '+page+'.')}
+        else setNote('Zapisano poprzednią wersję. Nowsze zmiany czekają na automatyczny zapis.')
+      }else setNote('Nie udało się zapisać: '+(data.error||response.status))
+    }catch{setNote('Błąd połączenia podczas zapisywania. Zmiany pozostają w edytorze — spróbuj ponownie.')}
+    finally{saveInFlight.current=false;setBusy(false)}
+  },[doc,page])
+  useEffect(()=>{
+    if(!isEditorOpen||JSON.stringify(doc)===JSON.stringify(savedDoc)||busy)return
+    const timeout=window.setTimeout(()=>{void save()},1200)
+    return()=>window.clearTimeout(timeout)
+  },[doc,savedDoc,isEditorOpen,busy,save])
   const add=(type:'text'|'image'|'button'|'panel'|'shape')=>{
     const id='builder:'+crypto.randomUUID()
     const c={type,text:type==='text'?'Nowy tekst':type==='button'?'Nowy przycisk':type==='panel'?'Nowy panel':'',image:null,href:'/',x:32+Object.keys(doc.elements).length*12,y:32+Object.keys(doc.elements).length*12,width:type==='shape'?150:type==='image'?240:220,height:type==='text'?54:type==='shape'?120:type==='image'?160:76}
