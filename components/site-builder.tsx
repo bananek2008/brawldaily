@@ -15,7 +15,7 @@ type BuilderElement = {
   openAnimation?: 'fade'|'slide-up'|'zoom'|'none'
   clickAnimation?: 'press'|'pulse'|'none'
   style?: Record<string,string>
-  created?: { type:'text'|'image'|'button'|'panel'|'shape'; text:string; image:string|null; href:string; x:number; y:number; width:number; height:number }
+  created?: { type:'text'|'image'|'button'|'panel'|'shape'; text:string; image:string|null; href:string; x:number; y:number; width:number; height:number; parentId?:string }
 }
 type DocumentModel = { elements:Record<string,BuilderElement> }
 type Selected = { id:string; tag:string; text:string; href:string; image:string; hidden:boolean; width:number; height:number; style:Record<string,string>; canEditText:boolean; countdown?:boolean; ancestors?:{id:string;tag:string}[] }
@@ -66,7 +66,7 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
         if(c.type==='panel'){node.textContent=c.text||'Nowy panel';node.style.cssText+='border:1px solid #ffffff35;border-radius:18px;background:#171421;padding:16px;color:white'}
         if(c.type==='shape')node.style.cssText+='border-radius:16px;background:#7c3aed'
         if(c.type==='image'){node.setAttribute('src',c.image||'');node.setAttribute('alt',c.text||'Nowa grafika');node.style.objectFit='contain'}
-        const root=d.querySelector('main')||d.body
+        const root=(c.parentId?d.querySelector<HTMLElement>('[data-editor-id="'+CSS.escape(c.parentId)+'"]'):null)||d.querySelector<HTMLElement>('main')||d.body
         if(getComputedStyle(root).position==='static')root.style.position='relative'
         root.appendChild(node)
       }
@@ -137,12 +137,13 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
   },[doc,savedDoc,isEditorOpen,busy,save])
   const add=(type:'text'|'image'|'button'|'panel'|'shape')=>{
     const id='builder:'+crypto.randomUUID()
-    const c={type,text:type==='text'?'Nowy tekst':type==='button'?'Nowy przycisk':type==='panel'?'Nowy panel':'',image:null,href:'/',x:32+Object.keys(doc.elements).length*12,y:32+Object.keys(doc.elements).length*12,width:type==='shape'?150:type==='image'?240:220,height:type==='text'?54:type==='shape'?120:type==='image'?160:76}
+    const parentId=selectedConfig?.created?.type==='panel'?selected.id:undefined
+    const c={type,text:type==='text'?'Nowy tekst':type==='button'?'Nowy przycisk':type==='panel'?'Nowy panel':'',image:null,href:'/',x:parentId?12:32+Object.keys(doc.elements).length*12,y:parentId?12:32+Object.keys(doc.elements).length*12,width:type==='shape'?150:type==='image'?240:220,height:type==='text'?54:type==='shape'?120:type==='image'?160:76,parentId}
     const next={...doc,elements:{...doc.elements,[id]:{created:c,style:{},hidden:false}}}
     remember(next)
     const d=frame.current?.contentDocument
     if(d){
-      const root=d.querySelector('main')||d.body
+      const root=(parentId?d.querySelector<HTMLElement>('[data-editor-id="'+CSS.escape(parentId)+'"]'):null)||d.querySelector<HTMLElement>('main')||d.body
       if(getComputedStyle(root).position==='static')root.style.position='relative'
       const node=d.createElement(type==='button'?'a':type==='image'?'img':'div')
       node.dataset.editorId=id;node.dataset.builderCreated='true'
