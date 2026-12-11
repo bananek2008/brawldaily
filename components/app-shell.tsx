@@ -289,7 +289,8 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
     const body=document.body
     let selectedNode:HTMLElement|null=null
     let selectionBox:HTMLDivElement|null=null
-    let activeDrag:{mode:string;startX:number;startY:number;left:number;top:number;width:number;height:number;angle:number;centerX:number;centerY:number;startAngle:number;id:string}|null=null
+    let activeDrag:{mode:string;startX:number;startY:number;left:number;top:number;width:number;height:number;angle:number;centerX:number;centerY:number;startAngle:number;id:string;scrollX?:number;scrollY?:number}|null=null
+    const activePointers=new Map<number,{x:number;y:number}>()
     let suppressClick=false
     let allowNextAction=false
     let lastTapAt=0
@@ -372,6 +373,17 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
     const onPointerDown=(e:PointerEvent)=>{
       const target=e.target as HTMLElement|null
       if(!target)return
+      if(e.pointerType==='touch'){
+        activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+        if(activePointers.size>=2){
+          const first=activePointers.values().next().value as {x:number;y:number}|undefined
+          const point=first||{x:e.clientX,y:e.clientY}
+          activeDrag={mode:'pan',startX:e.clientX,startY:e.clientY,left:0,top:0,width:0,height:0,angle:0,centerX:0,centerY:0,startAngle:0,id:'',scrollX:window.scrollX,scrollY:window.scrollY}
+          suppressClick=true;e.preventDefault();e.stopPropagation()
+          try{target.setPointerCapture(e.pointerId)}catch{}
+          return
+        }
+      }
       const handle=target.closest<HTMLElement>('[data-bd-editor-handle]')
       if(handle&&selectedNode){
         e.preventDefault();e.stopPropagation()
@@ -383,7 +395,10 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
         return
       }
       const node=target.closest<HTMLElement>('[data-editor-id]')
-      if(!node||node.dataset.bdEditorUi==='true'||node===body||node.dataset.editorAction)return
+      if(!node||node.dataset.bdEditorUi==='true'||node===body||node.dataset.editorAction){
+        if(!activeDrag){activeDrag={mode:'pan',startX:e.clientX,startY:e.clientY,left:0,top:0,width:0,height:0,angle:0,centerX:0,centerY:0,startAngle:0,id:'',scrollX:window.scrollX,scrollY:window.scrollY};suppressClick=true;try{target.setPointerCapture(e.pointerId)}catch{}}
+        return
+      }
       if(selectedNode===node){
         e.preventDefault();e.stopPropagation();suppressClick=false
         const rect=selectedNode.getBoundingClientRect(),t=parseTranslate(selectedNode.style.translate)
@@ -396,6 +411,10 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       e.preventDefault()
       const d=activeDrag,dx=e.clientX-d.startX,dy=e.clientY-d.startY
       if(Math.hypot(dx,dy)>3)suppressClick=true
+      if(d.mode==='pan'){
+        window.scrollTo({left:Math.max(0,(d.scrollX||0)-dx),top:Math.max(0,(d.scrollY||0)-dy),behavior:'instant'})
+        updateBox();return
+      }
       if(d.mode==='move'){
         selectedNode.style.translate=(d.left+dx)+'px '+(d.top+dy)+'px'
         const threshold=9
@@ -414,7 +433,7 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       else{let w=d.width,h=d.height;if(d.mode.includes('e'))w=Math.max(8,d.width+dx);if(d.mode.includes('w'))w=Math.max(8,d.width-dx);if(d.mode.includes('s'))h=Math.max(8,d.height+dy);if(d.mode.includes('n'))h=Math.max(8,d.height-dy);const hasDirectText=Array.from(selectedNode.childNodes).some(n=>n.nodeType===Node.TEXT_NODE&&(n.textContent||'').trim());if(hasDirectText&&!(selectedNode instanceof HTMLImageElement)){const base=parseFloat(getComputedStyle(selectedNode).fontSize)||16;const factor=Math.max(w/d.width,h/d.height);selectedNode.style.setProperty('font-size',Math.max(6,base*factor)+'px','important')}else{selectedNode.style.setProperty('width',w+'px','important');selectedNode.style.setProperty('height',h+'px','important');selectedNode.style.setProperty('max-width','none','important');selectedNode.style.setProperty('max-height','none','important');selectedNode.style.setProperty('min-width','0','important');selectedNode.style.setProperty('min-height','0','important');selectedNode.style.setProperty('box-sizing','border-box','important');if(selectedNode instanceof HTMLImageElement){selectedNode.style.setProperty('object-fit',selectedNode.style.objectFit||'contain');selectedNode.style.setProperty('flex','none','important')}else{const imgs=selectedNode.querySelectorAll<HTMLImageElement>('img');if(imgs.length===1&&selectedNode.children.length===1){const img=imgs[0];img.style.setProperty('width','100%','important');img.style.setProperty('height','100%','important');img.style.setProperty('max-width','none','important');img.style.setProperty('max-height','none','important');img.style.setProperty('object-fit',img.style.objectFit||'contain')}}}}
       updateBox()
     }
-    const stopDrag=()=>{hideCenterGuides();if(activeDrag&&selectedNode&&suppressClick){const d=activeDrag;const style={translate:selectedNode.style.translate,rotate:selectedNode.style.rotate,width:selectedNode.style.width,height:selectedNode.style.height,fontSize:selectedNode.style.fontSize,boxSizing:selectedNode.style.boxSizing};window.parent.postMessage({type:'bd-editor-transform',id:d.id,style},'*')}activeDrag=null;updateBox()}
+    const stopDrag=(event?:PointerEvent)=>{if(event&&event.pointerType==='touch')activePointers.delete(event.pointerId);hideCenterGuides();if(activeDrag&&activeDrag.mode!=='pan'&&selectedNode&&suppressClick){const d=activeDrag;const style={translate:selectedNode.style.translate,rotate:selectedNode.style.rotate,width:selectedNode.style.width,height:selectedNode.style.height,fontSize:selectedNode.style.fontSize,boxSizing:selectedNode.style.boxSizing};window.parent.postMessage({type:'bd-editor-transform',id:d.id,style},'*')}activeDrag=null;updateBox()}
     const onClick=(event:MouseEvent)=>{
       const target=event.target as HTMLElement|null;if(!target)return
       if(allowNextAction){allowNextAction=false;return}
