@@ -50,6 +50,14 @@
 }
 
 
+/* Keep translated/resized editor elements from widening the live document viewport. */
+html, body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+body { min-width: 0; }
+
 :root {
   color-scheme: dark;
   --background: #100b19;
