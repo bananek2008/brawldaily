@@ -7,10 +7,10 @@ import { CurrencyMark } from './currency-mark'
 
 export function PageHeader({ title, lead, children }: { title: string; lead?: string; children?: React.ReactNode }) {
   return (
-    <div className="rise mb-7 flex flex-col gap-2.5">
+    <div data-editor-key="page.heading" className="rise mb-7 flex flex-col gap-2.5">
       <BackButton />
-      <h1 className="font-heading text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{title}</h1>
-      {lead && <p className="max-w-2xl leading-relaxed text-pretty text-muted-foreground">{lead}</p>}
+      <h1 data-editor-key="page.title" className="font-heading text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{title}</h1>
+      {lead && <p data-editor-key="page.lead" className="max-w-2xl leading-relaxed text-pretty text-muted-foreground">{lead}</p>}
       {children}
     </div>
   )

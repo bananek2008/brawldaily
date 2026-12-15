@@ -1,5 +1,6 @@
 'use client'
 
+import { applyEditorImage } from '@/lib/editor-image'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 type BuilderElement = {
@@ -37,9 +38,10 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
   const [note,setNote]=useState('Dwuklik zaznacza element. 🔑 uruchamia jego normalną funkcję. Dwuklik zaznaczonego elementu odznacza go.')
   const [history,setHistory]=useState<DocumentModel[]>([])
   const [future,setFuture]=useState<DocumentModel[]>([])
-  const [crop,setCrop]=useState('cover')
+  const crop='cover'
   const [pageElements,setPageElements]=useState<{id:string;label:string}[]>([])
   const saveInFlight=useRef(false)
+  const lastAttempt=useRef<DocumentModel|null>(null)
   const latestDoc=useRef(doc)
   useEffect(()=>{latestDoc.current=doc},[doc])
 
@@ -71,8 +73,8 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
         root.appendChild(node)
       }
       const node=d.querySelector<HTMLElement>('[data-editor-id="'+CSS.escape(id)+'"]')
-      if(!node)continue
-      if(item.deleted){node.remove();continue}
+      if(!node||node.closest('header, nav, [data-bd-protected-nav]')||id.startsWith('menu.'))continue
+      if(item.deleted){node.hidden=true;continue}
       if(item.countdown===true)node.dataset.editorCountdown='true';else if(item.countdown===false&&node.dataset.builderCreated==='true')delete node.dataset.editorCountdown
       if(item.countdownEnd)node.dataset.editorCountdownEnd=item.countdownEnd
       if(item.hidden!=null)node.hidden=item.hidden
@@ -82,23 +84,30 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
         else if(node.children.length===0)node.textContent=item.text
       }
       if(item.style)for(const [key,value] of Object.entries(item.style))node.style.setProperty(key.replace(/[A-Z]/g,m=>'-'+m.toLowerCase()),value,'important')
-      if(item.image){if(node instanceof HTMLImageElement)node.src=item.image;else{const image=node.querySelector('img');if(image)image.src=item.image;else node.style.backgroundImage='url("'+item.image+'")'}}
+      if(item.image)applyEditorImage(node,item.image,item.style)
       if(item.href&&node instanceof HTMLAnchorElement)node.href=item.href
     }
   },[])
+  const [loadedPage,setLoadedPage]=useState('')
+  const revision=useRef<string|null>(null)
+  const loadEpoch=useRef(0)
   const load=useCallback(async(target:string)=>{
-    setSelected(null);setActiveTool(null);setHistory([]);setFuture([]);setNote('Wczytywanie strony…')
+    const epoch=++loadEpoch.current
+    setLoadedPage('');setSelected(null);setActiveTool(null);setHistory([]);setFuture([]);setNote('Wczytywanie strony…')
     try{
       const response=await fetch('/api/site-builder?path='+encodeURIComponent(target),{cache:'no-store'})
       const data=await response.json()
-      const next=data.document||initial
+      if(epoch!==loadEpoch.current)return
+      if(!response.ok||!data.document?.elements)throw new Error('load')
+      const next=data.document
+      revision.current=data.revision;setLoadedPage(target)
       setDoc(next);setSavedDoc(next);setNote('Strona gotowa. Zmiany zapisują się automatycznie po chwili; 💾 zapisuje natychmiast.')
-    }catch{setDoc(initial);setSavedDoc(initial);setNote('Nie udało się wczytać dokumentu strony.')}
+    }catch{if(epoch===loadEpoch.current)setNote('Nie udało się wczytać dokumentu. Zapis zablokowany, aby chronić poprzednią wersję.')}
   },[])
   useEffect(()=>{void load(page)},[page,load])
   useEffect(()=>{
     const onMessage=(event:MessageEvent)=>{
-      if(event.origin!==location.origin)return
+      if(event.origin!==location.origin||event.source!==frame.current?.contentWindow)return
       if(event.data?.type==='bd-editor-route'&&typeof event.data.path==='string'&&event.data.path.startsWith('/')&&event.data.path!==page){setPage(event.data.path)}
       if(event.data?.type==='bd-editor-navigate'&&typeof event.data.href==='string'){try{const destination=new URL(event.data.href,location.origin);if(destination.origin===location.origin){if(JSON.stringify(doc)!==JSON.stringify(savedDoc)&&!confirm('Masz niezapisane zmiany. Odrzucić je i przejść do kolejnej zakładki?'))return;send({type:'bd-editor-go',href:destination.pathname+destination.search+destination.hash})}}catch{setNote('Nieprawidłowy adres docelowy.')}}
       if(event.data?.type==='bd-editor-select'){setSelected(event.data as Selected);setActiveTool('content');setShowAdd(false);setPageElements(readPageElements())}
@@ -114,24 +123,29 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
   },[selected,doc,savedDoc,send,readPageElements])
   useEffect(()=>{if(frame.current?.contentDocument?.readyState==='complete')applyDocument(doc)},[doc,applyDocument])
   const save=useCallback(async()=>{
-    if(saveInFlight.current)return
+    if(saveInFlight.current||loadedPage!==page)return
+    const epoch=loadEpoch.current
     saveInFlight.current=true
     const snapshot=doc
+    lastAttempt.current=snapshot
     const serialized=JSON.stringify(snapshot)
     setBusy(true);setNote('Zapisywanie…')
     try{
-      const response=await fetch('/api/site-builder',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({path:page,document:snapshot})})
+      const response=await fetch('/api/site-builder',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({path:page,document:snapshot,revision:revision.current})})
       const data=await response.json().catch(()=>({}))
+      if(epoch!==loadEpoch.current)return
+      if(response.status===409){setLoadedPage('');setNote('Strona została zmieniona w innej sesji. Nie nadpisano zmian. Odśwież edytor przed kolejnym zapisem.');return}
       if(response.ok){
+        revision.current=data.revision
         setSavedDoc(snapshot)
-        if(JSON.stringify(latestDoc.current)===serialized){setHistory([]);setFuture([]);setNote('Zapisano '+(data.count??Object.keys(snapshot.elements).length)+' zmian na '+page+'.')}
+        if(JSON.stringify(latestDoc.current)===serialized){setNote('Zapisano '+(data.count??Object.keys(snapshot.elements).length)+' zmian na '+page+'.')}
         else setNote('Zapisano poprzednią wersję. Nowsze zmiany czekają na automatyczny zapis.')
       }else setNote('Nie udało się zapisać: '+(data.error||response.status))
     }catch{setNote('Błąd połączenia podczas zapisywania. Zmiany pozostają w edytorze — spróbuj ponownie.')}
     finally{saveInFlight.current=false;setBusy(false)}
-  },[doc,page])
+  },[doc,page,loadedPage])
   useEffect(()=>{
-    if(!isEditorOpen||JSON.stringify(doc)===JSON.stringify(savedDoc)||busy)return
+    if(!isEditorOpen||lastAttempt.current===doc||JSON.stringify(doc)===JSON.stringify(savedDoc)||busy)return
     const timeout=window.setTimeout(()=>{void save()},1200)
     return()=>window.clearTimeout(timeout)
   },[doc,savedDoc,isEditorOpen,busy,save])
@@ -179,12 +193,21 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
     setDoc(next);send({type:'bd-editor-preview',id,config:next.elements[id]})
   }
   const updateStyleLive=(key:string,value:string)=>{if(selected){const style={...(selectedConfig?.style||{}),[key]:value};if(key==='width')Object.assign(style,{maxWidth:'none',minWidth:'0',boxSizing:'border-box'});if(key==='height')Object.assign(style,{maxHeight:'none',minHeight:'0',boxSizing:'border-box'});if(key==='borderWidth'&&Number.parseFloat(value)>0)style.borderStyle='solid';patchLive(selected.id,{style})}}
-  const upload=(file?:File)=>{
-    if(!file||!selected)return
-    if(!/^image\/(png|jpeg|webp|gif)$/.test(file.type)||file.size>2.5*1024*1024){setNote('Wybierz PNG, JPG, WebP lub GIF do 2,5 MB, aby zmieścić się w limicie zapisu.');return}
-    const reader=new FileReader()
-    reader.onload=()=>{if(typeof reader.result!=='string')return;patch(selected.id,{image:reader.result});setNote('Grafika podmieniona. Zmiana zapisze się automatycznie.')}
-    reader.readAsDataURL(file)
+  const uploadSequence=useRef(0)
+  const upload=async(file?:File)=>{
+    if(!file||!selected||loadedPage!==page)return
+    if(!/^image\/(png|jpeg|webp|gif)$/.test(file.type)||!file.size||file.size>2621440){setNote('Wybierz PNG, JPG, WebP lub GIF do 2,5 MB.');return}
+    const id=selected.id, epoch=loadEpoch.current, seq=++uploadSequence.current, before=latestDoc.current
+    setNote('Przesyłanie grafiki…')
+    try{
+      const response=await fetch('/api/editor-media',{method:'POST',headers:{'x-editor-upload':'1','content-type':file.type},body:file})
+      if(!response.ok)throw new Error('upload')
+      const {image}=await response.json()
+      if(!/^\/api\/editor-media\/[a-f0-9]{64}$/.test(image))throw new Error('image')
+      if(epoch!==loadEpoch.current||seq!==uploadSequence.current)return
+      if(before!==latestDoc.current){setNote('Podczas przesyłania dokument się zmienił. Wybierz plik ponownie; nie nadpisano zmian.');return}
+      patch(id,{image});setNote('Przesłano grafikę. Zmiana zapisze się automatycznie.')
+    }catch{if(epoch===loadEpoch.current&&seq===uploadSequence.current)setNote('Nie przesłano grafiki. Dotychczasowy obraz pozostał bez zmian.')}
   }
   const deleteSelected=()=>{if(!selected)return;patch(selected.id,{deleted:true});setSelected(null);setActiveTool(null);setNote('Element usunięty. Możesz cofnąć ↶; usunięcie zapisze się automatycznie.')}
   const changeText=(value:string)=>{
@@ -215,9 +238,9 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
             <button className="pointer-events-auto rounded-xl border border-white/10 bg-white/5 p-2 text-left text-sm" onClick={()=>add('panel')}>▣ Dodaj okno / panel</button>
           </div>}
         </div>
-        <button className="pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border border-emerald-300/30 bg-emerald-500/10 text-lg shadow-lg disabled:opacity-35 sm:size-11" title="Zapisz zmiany" aria-label="Zapisz zmiany" disabled={busy} onClick={()=>void save()}>{busy?'⏳':'💾'}</button>
+        <button className="pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border border-emerald-300/30 bg-emerald-500/10 text-lg shadow-lg disabled:opacity-35 sm:size-11" title="Zapisz zmiany" aria-label="Zapisz zmiany" disabled={busy||loadedPage!==page} onClick={()=>void save()}>{busy?'⏳':'💾'}</button>
         <div className="pointer-events-none flex-1"/>
-        <button className="pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#191c28] text-lg shadow-lg sm:size-11" title="Zamknij edytor" aria-label="Zamknij edytor" onClick={()=>setIsEditorOpen(false)}>🚪</button>
+        <button className="pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#191c28] text-lg shadow-lg sm:size-11" title="Zamknij edytor" aria-label="Zamknij edytor" onClick={()=>{if(busy)return;if(doc!==savedDoc&& !confirm('Zamknąć edytor bez zapisywania ostatnich zmian?'))return;setIsEditorOpen(false)}}>🚪</button>
       </aside>
 
       <main className="relative col-start-1 row-start-1 min-h-0 min-w-0 overflow-hidden rounded-xl border border-white/20 bg-white shadow-[0_12px_42px_rgba(0,0,0,.4)]">
@@ -240,7 +263,7 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
         <div className="mb-2 flex items-center justify-between gap-2"><div className="truncate text-xs font-black">✏️ {selected.tag.toUpperCase()} · {tools.find(([, ,tool])=>tool===activeTool)?.[1]}</div><button className="rounded-full border border-white/15 px-2 py-1 text-xs" onClick={()=>setActiveTool(null)}>Zwiń ✕</button></div>
               {activeTool==='content'&&<div className="space-y-3">{selectedConfig?.created?.type==='text'&&<label className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-3 text-xs font-bold"><input type="checkbox" checked={!!selectedConfig?.countdown} onChange={e=>patch(selected.id,{countdown:e.target.checked,countdownEnd:e.target.checked?(selectedConfig?.countdownEnd||new Date(Date.now()+3600000).toISOString()):undefined})}/>⏳ Ten tekst ma być odliczaniem</label>}{(selected.countdown||selectedConfig?.countdown)?<label className="block text-xs font-bold text-white/75">🗓️ Data i godzina zakończenia odliczania<input className={field} type="datetime-local" value={selectedConfig?.countdownEnd?new Date(new Date(selectedConfig.countdownEnd).getTime()-new Date(selectedConfig.countdownEnd).getTimezoneOffset()*60000).toISOString().slice(0,16):''} onFocus={beginEdit} onChange={e=>patchLive(selected.id,{countdownEnd:e.target.value?new Date(e.target.value).toISOString():undefined})}/><span className="mt-1 block text-[10px] text-white/45">Odliczanie aktualizuje się automatycznie. Edytujesz datę i godzinę końcową, nie wyświetlany tekst.</span></label>:selected.canEditText||selectedConfig?.created?<label className="block text-xs font-bold text-white/70">Tekst<textarea className="mt-1 min-h-20 w-full rounded-xl border border-white/15 bg-[#191c28] p-3 text-sm text-white" value={selectedConfig?.created?.text??selectedConfig?.text??selected.text} onFocus={beginEdit} onChange={e=>changeText(e.target.value)}/></label>:<p className="text-xs text-white/60">Ten element nie zawiera własnego tekstu. Wybierz dwukrotnym kliknięciem konkretny napis wewnątrz.</p>}</div>}
       {activeTool==='appearance'&&<div className="grid grid-cols-2 gap-3"><label className="text-xs font-bold text-white/70">Kolor tekstu<input className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#191c28] p-1" type="color" value={selectedConfig?.style?.color||selected.style.color||'#ffffff'} onPointerDown={beginEdit} onChange={e=>updateStyleLive('color',e.target.value)}/></label><label className="text-xs font-bold text-white/70">Kolor tła<input className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#191c28] p-1" type="color" value={selectedConfig?.style?.backgroundColor||selected.style.backgroundColor||'#171421'} onPointerDown={beginEdit} onChange={e=>updateStyleLive('backgroundColor',e.target.value)}/></label><label className="text-xs font-bold text-white/70">Kolor obramowania<input className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#191c28] p-1" type="color" value={selectedConfig?.style?.borderColor||selected.style.borderColor||'#ffffff'} onPointerDown={beginEdit} onChange={e=>updateStyleLive('borderColor',e.target.value)}/></label><label className="text-xs font-bold text-white/70">Grubość obramowania<div className="mt-2">{range('','borderWidth',0,12,'px')}</div></label><div className="col-span-2">{range('Rozmiar tekstu','fontSize',8,96,'px')}</div><label className="text-xs font-bold text-white/70">Grubość tekstu<select className={field} value={selectedConfig?.style?.fontWeight||selected.style.fontWeight||'400'} onFocus={beginEdit} onChange={e=>updateStyleLive('fontWeight',e.target.value)}><option value="300">Lekki</option><option value="400">Normalny</option><option value="600">Półgruby</option><option value="700">Gruby</option><option value="900">Bardzo gruby</option></select></label><label className="text-xs font-bold text-white/70">Wyrównanie tekstu<select className={field} value={selectedConfig?.style?.textAlign||selected.style.textAlign||'left'} onFocus={beginEdit} onChange={e=>updateStyleLive('textAlign',e.target.value)}><option value="left">Do lewej</option><option value="center">Środek</option><option value="right">Do prawej</option><option value="justify">Wyjustuj</option></select></label><div className="col-span-2">{range('Zaokrąglenie','borderRadius',0,100,'px')}</div><div className="col-span-2">{range('Przezroczystość','opacity',0,100,'%')}</div><label className="text-xs font-bold text-white/70">Styl tekstu<select className={field} value={selectedConfig?.style?.fontStyle||selected.style.fontStyle||'normal'} onFocus={beginEdit} onChange={e=>updateStyleLive('fontStyle',e.target.value)}><option value="normal">Normalny</option><option value="italic">Kursywa</option></select></label><label className="text-xs font-bold text-white/70">Dekoracja tekstu<select className={field} value={selectedConfig?.style?.textDecoration||selected.style.textDecoration||'none'} onFocus={beginEdit} onChange={e=>updateStyleLive('textDecoration',e.target.value)}><option value="none">Brak</option><option value="underline">Podkreślenie</option><option value="line-through">Przekreślenie</option><option value="overline">Nadkreślenie</option></select></label><label className="text-xs font-bold text-white/70">Wielkość liter<select className={field} value={selectedConfig?.style?.textTransform||selected.style.textTransform||'none'} onFocus={beginEdit} onChange={e=>updateStyleLive('textTransform',e.target.value)}><option value="none">Bez zmian</option><option value="uppercase">WIELKIE</option><option value="lowercase">małe</option><option value="capitalize">Pierwsze litery</option></select></label><label className="text-xs font-bold text-white/70">Krój pisma<select className={field} value={selectedConfig?.style?.fontFamily||selected.style.fontFamily||'inherit'} onFocus={beginEdit} onChange={e=>updateStyleLive('fontFamily',e.target.value)}><option value="inherit">Domyślny</option><option value="Arial, sans-serif">Arial</option><option value="Georgia, serif">Georgia</option><option value="Impact, sans-serif">Impact</option><option value="monospace">Monospace</option></select></label><label className="col-span-2 text-xs font-bold text-white/70">Cień tekstu<input className={field} value={selectedConfig?.style?.textShadow||''} placeholder="0 2px 6px #0008" onFocus={beginEdit} onChange={e=>updateStyleLive('textShadow',e.target.value)}/></label><label className="col-span-2 text-xs font-bold text-white/70">Cień elementu<input className={field} value={selectedConfig?.style?.boxShadow||''} placeholder="0 8px 24px #0006" onFocus={beginEdit} onChange={e=>updateStyleLive('boxShadow',e.target.value)}/></label></div>}
-      {activeTool==='image'&&<div className="space-y-3"><label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-cyan-300/40 bg-cyan-400/5 text-sm font-bold">📷 Wczytaj / podmień grafikę<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" onChange={e=>{upload(e.target.files?.[0]);e.currentTarget.value=''}}/></label>{selected.image&&<img src={selected.image} alt="" className="max-h-24 w-full rounded-lg object-contain"/>}<label className="block text-xs font-bold text-white/70">Kadrowanie<select className={field} value={selectedConfig?.style?.objectFit||crop} onFocus={beginEdit} onChange={e=>{setCrop(e.target.value);updateStyleLive('objectFit',e.target.value)}}><option value="contain">Cała grafika</option><option value="cover">Wypełnij i przytnij</option><option value="fill">Rozciągnij</option></select></label><label className="block text-xs font-bold text-white/70">Pozycja kadru<select className={field} value={selectedConfig?.style?.objectPosition||'center'} onFocus={beginEdit} onChange={e=>updateStyleLive('objectPosition',e.target.value)}><option>center</option><option>top</option><option>bottom</option><option>left</option><option>right</option></select></label></div>}
+      {activeTool==='image'&&<div className="space-y-3"><label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-cyan-300/40 bg-cyan-400/5 text-sm font-bold">📷 Wczytaj / podmień grafikę<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" onChange={e=>{upload(e.target.files?.[0]);e.currentTarget.value=''}}/></label>{selected.image&&<img src={selected.image} alt="" className="max-h-24 w-full rounded-lg object-contain"/>}<label className="block text-xs font-bold text-white/70">Kadrowanie<select className={field} value={selectedConfig?.style?.objectFit||crop} onFocus={beginEdit} onChange={e=>{updateStyleLive('objectFit',e.target.value)}}><option value="contain">Cała grafika</option><option value="cover">Wypełnij i przytnij</option><option value="fill">Rozciągnij</option></select></label><label className="block text-xs font-bold text-white/70">Pozycja kadru<select className={field} value={selectedConfig?.style?.objectPosition||'center'} onFocus={beginEdit} onChange={e=>updateStyleLive('objectPosition',e.target.value)}><option>center</option><option>top</option><option>bottom</option><option>left</option><option>right</option></select></label></div>}
       {activeTool==='size'&&<div className="space-y-3"><p className="text-xs text-white/55">Przesuwaj palcem po elemencie. Zmiana rozmiaru działa uchwytami zaznaczenia.</p>{range('Szerokość','width',8,1600,'px')}{range('Wysokość','height',8,1600,'px')}{range('Obrót','rotate',-180,180,'deg')}<button className="rounded-xl border border-white/15 px-3 py-2 text-xs" onClick={()=>patch(selected.id,{style:{...(selectedConfig?.style||{}),translate:'0px 0px',rotate:'0deg',scale:'1'}})}>🔄 Reset transformacji</button></div>}
       {activeTool==='action'&&<div className="space-y-3">
         <label className="block text-xs font-bold text-white/70">Działanie po kliknięciu<select className={field} value={selectedConfig?.action||'navigate'} onFocus={beginEdit} onChange={e=>{const value=e.target.value;if(value==='navigate')patch(selected.id,{action:undefined,targetId:undefined});else patchMany([{id:selected.id,value:{action:value as 'open'|'close'|'toggle'}},...((value==='open'||value==='toggle')&&selectedConfig?.targetId?[{id:selectedConfig.targetId,value:{hidden:true}}]:[])])}}><option value="navigate">Otwórz adres / normalna funkcja</option><option value="open">Otwórz wybrany element</option><option value="close">Zamknij wybrany element</option><option value="toggle">Przełącz widoczność elementu</option></select></label>
@@ -252,7 +275,7 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
         </>}
         {!selectedConfig?.action&&<label className="block text-xs font-bold text-white/70">Adres docelowy<input className={field} value={selectedConfig?.created?.href??selectedConfig?.href??selected.href} placeholder="/missions lub https://" onFocus={beginEdit} onChange={e=>changeHref(e.target.value)}/></label>}
       </div>}
-      {!activeTool&&<p className="text-xs text-white/60">Wybierz kategorię z paska emoji.</p>}
+      <p role="status" className="mt-2 text-sm text-white/75">{note}</p>
       </section>:<div className="col-start-1 row-start-2 min-w-0 truncate px-2 py-1 text-center text-[10px] text-white/55">{note}</div>}
     </div>
   </div>

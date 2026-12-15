@@ -1,12 +1,7 @@
 import { pool } from '@/lib/db'
 import { body, json } from '@/lib/server/api'
 import { auth } from '@/lib/auth'
-import { audit, ensureTesterSchema, getUser, isAdminEmail } from '@/lib/server/session'
-
-async function admin() {
-  const user = await getUser()
-  return user && isAdminEmail(user.email) ? user : null
-}
+import { audit, ensureTesterSchema, getAdmin as admin, isAdminEmail } from '@/lib/server/session'
 
 export async function GET() {
   const user = await admin()

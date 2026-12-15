@@ -43,6 +43,11 @@ export async function getUser(): Promise<SessionUser | null> {
   return tester.tester ? user : null
 }
 
+export async function getAdmin() {
+  const user = await getUser()
+  return user && isAdminEmail(user.email) ? user : null
+}
+
 function slugify(s: string) {
   return (s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/gi, 'l').toLowerCase()
     .replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 20) || 'gracz')

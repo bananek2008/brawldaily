@@ -1,13 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
-import { pool } from '@/lib/db'
-import { ensureTesterSchema, isAdminEmail } from '@/lib/server/session'
-
-const RELEASE_AT = Date.parse('2027-01-01T00:00:00+01:00')
+import { isPrelaunch, isTesterUser, isAdminEmail } from '@/lib/server/session'
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname
-  const beforeLaunch = Date.now() < RELEASE_AT
+  const beforeLaunch = isPrelaunch()
 
   if (beforeLaunch && path === '/sign-up') {
     return NextResponse.redirect(new URL('/sign-in', request.url))
@@ -25,9 +22,7 @@ export async function proxy(request: NextRequest) {
   }
 
   const admin = isAdminEmail(current.user.email)
-  await ensureTesterSchema()
-  const tester = await pool.query('SELECT 1 FROM tester_accounts WHERE user_id=$1', [current.user.id])
-  const isTester = Boolean(tester.rowCount)
+  const {tester:isTester} = await isTesterUser(current.user.id)
 
   if (beforeLaunch && !admin && !isTester) {
     if (path.startsWith('/api/')) return NextResponse.json({ error: 'prelaunch_access_restricted' }, { status: 403 })

@@ -39,6 +39,7 @@ export async function lookupPlayer(rawTag: string): Promise<LookupResult> {
       return { ok: false, reason: 'unavailable' }
     }
     const data = await res.json()
+    if (!data || typeof data.tag !== 'string' || normalizeTag(data.tag)!==tag || typeof data.name!=='string' || !Number.isSafeInteger(data.trophies) || data.trophies<0 || !Number.isSafeInteger(data.expLevel) || data.expLevel<0) return {ok:false,reason:'unavailable'}
     return {
       ok: true,
       player: {
