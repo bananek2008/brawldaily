@@ -193,12 +193,21 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
     setDoc(next);send({type:'bd-editor-preview',id,config:next.elements[id]})
   }
   const updateStyleLive=(key:string,value:string)=>{if(selected){const style={...(selectedConfig?.style||{}),[key]:value};if(key==='width')Object.assign(style,{maxWidth:'none',minWidth:'0',boxSizing:'border-box'});if(key==='height')Object.assign(style,{maxHeight:'none',minHeight:'0',boxSizing:'border-box'});if(key==='borderWidth'&&Number.parseFloat(value)>0)style.borderStyle='solid';patchLive(selected.id,{style})}}
-  const upload=(file?:File)=>{
-    if(!file||!selected)return
-    if(!/^image\/(png|jpeg|webp|gif)$/.test(file.type)||file.size>2.5*1024*1024){setNote('Wybierz PNG, JPG, WebP lub GIF do 2,5 MB, aby zmieścić się w limicie zapisu.');return}
-    const reader=new FileReader()
-    reader.onload=()=>{if(typeof reader.result!=='string')return;patch(selected.id,{image:reader.result});setNote('Grafika podmieniona. Zmiana zapisze się automatycznie.')}
-    reader.readAsDataURL(file)
+  const uploadSequence=useRef(0)
+  const upload=async(file?:File)=>{
+    if(!file||!selected||loadedPage!==page)return
+    if(!/^image\/(png|jpeg|webp|gif)$/.test(file.type)||!file.size||file.size>2621440){setNote('Wybierz PNG, JPG, WebP lub GIF do 2,5 MB.');return}
+    const id=selected.id, epoch=loadEpoch.current, seq=++uploadSequence.current, before=latestDoc.current
+    setNote('Przesyłanie grafiki…')
+    try{
+      const response=await fetch('/api/editor-media',{method:'POST',headers:{'x-editor-upload':'1','content-type':file.type},body:file})
+      if(!response.ok)throw new Error('upload')
+      const {image}=await response.json()
+      if(!/^\/api\/editor-media\/[a-f0-9]{64}$/.test(image))throw new Error('image')
+      if(epoch!==loadEpoch.current||seq!==uploadSequence.current)return
+      if(before!==latestDoc.current){setNote('Podczas przesyłania dokument się zmienił. Wybierz plik ponownie; nie nadpisano zmian.');return}
+      patch(id,{image});setNote('Przesłano grafikę. Zmiana zapisze się automatycznie.')
+    }catch{if(epoch===loadEpoch.current&&seq===uploadSequence.current)setNote('Nie przesłano grafiki. Dotychczasowy obraz pozostał bez zmian.')}
   }
   const deleteSelected=()=>{if(!selected)return;patch(selected.id,{deleted:true});setSelected(null);setActiveTool(null);setNote('Element usunięty. Możesz cofnąć ↶; usunięcie zapisze się automatycznie.')}
   const changeText=(value:string)=>{
