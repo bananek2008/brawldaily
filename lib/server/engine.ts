@@ -415,7 +415,9 @@ export async function syncAccount(userId: string, force = false) {
   const tag = normalizeTag(row.tag)
   const [p, b] = await Promise.all([bsFetch(`/players/%23${tag}`), bsFetch(`/players/%23${tag}/battlelog`)])
   if (!p.ok) return { error: p.status === 429 ? ('rate_limited' as const) : ('unavailable' as const) }
+  if (!b.ok) return {error:b.status===429?'rate_limited' as const:'unavailable' as const}
   const d = p.data
+  if (!Array.isArray(b.data?.items) || typeof d?.tag!=='string' || normalizeTag(d.tag)!==tag || typeof d.name!=='string' || !['trophies','highestTrophies','expPoints','expLevel','3vs3Victories','soloVictories','duoVictories'].every(k=>Number.isSafeInteger(d[k])&&d[k]>=0)) return {error:'unavailable' as const}
   const victories = Number(d['3vs3Victories'] ?? 0) + Number(d.soloVictories ?? 0) + Number(d.duoVictories ?? 0)
   await pool.query(
     `INSERT INTO snapshots (user_id, tag, trophies, highest_trophies, exp_points, victories) VALUES ($1,$2,$3,$4,$5,$6)`,
