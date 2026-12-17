@@ -448,25 +448,30 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
     const onClick=(event:MouseEvent)=>{
       const target=event.target as HTMLElement|null;if(!target)return
       if(allowNextAction){allowNextAction=false;return}
-      if(suppressClick){event.preventDefault();event.stopPropagation();suppressClick=false;return}
+      if(suppressClick){event.preventDefault();event.stopPropagation();suppressClick=false;lastTapNode=null;lastTapAt=0;return}
       let node=target.closest<HTMLElement>('[data-editor-id]')
       const countdownNode=target.closest<HTMLElement>('[data-editor-countdown="true"]')
       if(countdownNode)node=countdownNode
       if(!node||node.dataset.bdEditorUi==='true'||node===body)return
-      // A single tap selects immediately. A quick second tap clears selection.
-      // All page actions stay blocked in editor mode; use the 🔑 control to activate them.
+      // Selection is deliberately a double-tap gesture; a second double tap deselects.
+      // Single taps never activate page navigation or controls while the editor is open.
       const now=Date.now()
-      const isQuickSecondTap=selectedNode===node&&lastTapNode===node&&now-lastTapAt<480
-      lastTapNode=node
-      lastTapAt=now
+      const isSecondTap=lastTapNode===node&&now-lastTapAt<520
       event.preventDefault();event.stopPropagation()
-      if(isQuickSecondTap){
-        tapCount=0;lastTapNode=null;lastTapAt=0
+      if(!isSecondTap){
+        lastTapNode=node
+        lastTapAt=now
+        tapCount=1
+        return
+      }
+      lastTapNode=null
+      lastTapAt=0
+      tapCount=0
+      if(selectedNode===node){
         selectedNode=null
         if(selectionBox)selectionBox.style.display='none'
         window.parent.postMessage({type:'bd-editor-clear'},'*')
       }else{
-        tapCount=1
         sendSelect(node)
       }
     }
