@@ -41,7 +41,7 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
   const [pageElements,setPageElements]=useState<{id:string;label:string}[]>([])
   const saveInFlight=useRef(false)
   const latestDoc=useRef(doc)
-  useEffect(()=>{latestDoc.current=doc},[doc])
+  latestDoc.current=doc
 
   const readPageElements=useCallback(()=>{
     const d=frame.current?.contentDocument
@@ -113,8 +113,8 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
     return()=>removeEventListener('message',onMessage)
   },[selected,doc,savedDoc,send,readPageElements])
   useEffect(()=>{if(frame.current?.contentDocument?.readyState==='complete')applyDocument(doc)},[doc,applyDocument])
-  const save=useCallback(async()=>{
-    if(saveInFlight.current)return
+  const save=useCallback(async():Promise<boolean>=>{
+    if(saveInFlight.current){setNote('Zapis już trwa. Poczekaj na jego zakończenie.');return false}
     saveInFlight.current=true
     const snapshot=doc
     const serialized=JSON.stringify(snapshot)
@@ -126,10 +126,29 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
         setSavedDoc(snapshot)
         if(JSON.stringify(latestDoc.current)===serialized){setHistory([]);setFuture([]);setNote('Zapisano '+(data.count??Object.keys(snapshot.elements).length)+' zmian na '+page+'.')}
         else setNote('Zapisano poprzednią wersję. Nowsze zmiany czekają na automatyczny zapis.')
-      }else setNote('Nie udało się zapisać: '+(data.error||response.status))
-    }catch{setNote('Błąd połączenia podczas zapisywania. Zmiany pozostają w edytorze — spróbuj ponownie.')}
-    finally{saveInFlight.current=false;setBusy(false)}
+        return true
+      }
+      setNote('Nie udało się zapisać: '+(data.error||response.status))
+      return false
+    }catch{
+      setNote('Błąd połączenia podczas zapisywania. Zmiany pozostają w edytorze — spróbuj ponownie.')
+      return false
+    }finally{saveInFlight.current=false;setBusy(false)}
   },[doc,page])
+  const exitEditor=useCallback(async()=>{
+    if(busy){setNote('Zapis trwa. Poczekaj, aż się zakończy, a potem zamknij edytor.');return}
+    const hasChanges=JSON.stringify(latestDoc.current)!==JSON.stringify(savedDoc)
+    if(hasChanges){
+      if(!confirm('Masz niezapisane zmiany. Zapisać je przed wyjściem z edytora?'))return
+      const ok=await save()
+      if(!ok)return
+      if(JSON.stringify(latestDoc.current)!==JSON.stringify(doc)){
+        setNote('Podczas zapisu pojawiły się kolejne zmiany. Zapisz je przed wyjściem.')
+        return
+      }
+    }
+    setIsEditorOpen(false)
+  },[busy,doc,savedDoc,save])
   useEffect(()=>{
     if(!isEditorOpen||JSON.stringify(doc)===JSON.stringify(savedDoc)||busy)return
     const timeout=window.setTimeout(()=>{void save()},1200)
@@ -199,7 +218,7 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
   }
   const range=(label:string,key:string,min:number,max:number,suffix='')=><label className="block text-xs font-bold text-white/75">{label}<input className="mt-2 w-full accent-cyan-300" type="range" min={min} max={max} value={Math.max(min,Math.min(max,key==='opacity'?(parseFloat(selectedConfig?.style?.[key]||selected?.style?.[key]||'1')||0)*100:(parseFloat(selectedConfig?.style?.[key]||selected?.style?.[key]||'0')||0)))} onPointerDown={beginEdit} onKeyDown={beginEdit} onChange={e=>updateStyleLive(key,key==='opacity'?String(Number(e.target.value)/100):e.target.value+suffix)}/></label>
   const tools:[string,string,Tool][]=[['✏️','Treść','content'],['🎨','Wygląd','appearance'],['🖼️','Grafika','image'],['📏','Rozmiar','size'],['⚙️','Akcja','action']]
-  if(!isEditorOpen)return <div className="mx-auto flex min-h-[60vh] w-full max-w-3xl flex-col gap-5 rounded-3xl border border-border bg-card p-5 sm:p-7"><div className="text-center"><div className="text-4xl">🧰</div><h2 className="mt-2 text-xl font-black">Edytor strony BrawlDaily</h2><p className="mt-2 text-sm text-muted-foreground">Najpierw poznaj skróty. Edytor uruchomisz dopiero przyciskiem poniżej.</p></div><div className="grid gap-3 sm:grid-cols-2">{[['🖱️','Zaznaczanie','Kliknij element raz, aby go zaznaczyć. Szybkie drugie kliknięcie odznacza go; przeciągaj zaznaczony element, aby go przesunąć.'],['🔑','Uruchom funkcję','Zaznacz element, a potem użyj 🔑. Otworzy link, menu lub inną przypisaną funkcję.'],['✏️','Treść','Zmień tekst zaznaczonego elementu.'],['🎨','Wygląd','Kolor tekstu i tła, obramowanie, grubość, wyrównanie, cień i przezroczystość.'],['🖼️','Grafika','Podmień obraz, ustaw kadrowanie i pozycję grafiki.'],['📏','Rozmiar','Zmieniaj wymiary, obrót i położenie uchwytami zaznaczenia.'],['⚙️','Akcja','Wybierz adres albo połącz przycisk z oknem/panelem na stronie. Ustaw otwieranie, zamykanie i animacje.'],['↶ / ↷','Historia','Cofnij lub ponów zmianę. Zmiany zapisują się automatycznie; 💾 zapisuje od razu, ⟲ odrzuca niezapisane zmiany.'],['⏳','Odliczanie','Dodaj tekst, zaznacz go, włącz „Ten tekst ma być odliczaniem” i ustaw datę oraz godzinę końcową.'],['➕','Dodawanie','Dodawaj tekst, grafiki, przyciski i okna/panele. Potem łącz elementy akcjami z listy.'],['🚪','Wyjście','Zamknij edytor. Układ narzędzi możesz zresetować poza edytorem.']].map(([emoji,title,desc])=><div key={title} className="flex gap-3 rounded-2xl border border-border bg-secondary/40 p-3"><span className="text-2xl">{emoji}</span><div><div className="text-sm font-extrabold">{title}</div><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{desc}</p></div></div>)}</div><div className="flex flex-wrap justify-center gap-2"><button className="rounded-xl bg-primary px-5 py-3 text-sm font-black text-primary-foreground" onClick={()=>setIsEditorOpen(true)}>🚀 Wejdź do edytora</button></div></div>
+  if(!isEditorOpen)return <div className="mx-auto flex min-h-[60vh] w-full max-w-3xl flex-col gap-5 rounded-3xl border border-border bg-card p-5 sm:p-7"><div className="text-center"><div className="text-4xl">🧰</div><h2 className="mt-2 text-xl font-black">Edytor strony BrawlDaily</h2><p className="mt-2 text-sm text-muted-foreground">Najpierw poznaj skróty. Edytor uruchomisz dopiero przyciskiem poniżej.</p></div><div className="grid gap-3 sm:grid-cols-2">{[['🖱️','Zaznaczanie','Stuknij element dwa razy, aby go zaznaczyć. Dwukrotne stuknięcie zaznaczonego elementu go odznacza. Zaznaczony element możesz przeciągać.'],['🔑','Uruchom funkcję','Zaznacz element, a potem użyj 🔑. Otworzy link, menu lub inną przypisaną funkcję.'],['✏️','Treść','Zmień tekst zaznaczonego elementu.'],['🎨','Wygląd','Kolor tekstu i tła, obramowanie, grubość, wyrównanie, cień i przezroczystość.'],['🖼️','Grafika','Podmień obraz, ustaw kadrowanie i pozycję grafiki.'],['📏','Rozmiar','Zmieniaj wymiary, obrót i położenie uchwytami zaznaczenia.'],['⚙️','Akcja','Wybierz adres albo połącz przycisk z oknem/panelem na stronie. Ustaw otwieranie, zamykanie i animacje.'],['↶ / ↷','Historia','Cofnij lub ponów zmianę. Zmiany zapisują się automatycznie; 💾 zapisuje od razu, ⟲ odrzuca niezapisane zmiany.'],['⏳','Odliczanie','Dodaj tekst, zaznacz go, włącz „Ten tekst ma być odliczaniem” i ustaw datę oraz godzinę końcową.'],['➕','Dodawanie','Dodawaj tekst, grafiki, przyciski i okna/panele. Potem łącz elementy akcjami z listy.'],['🚪','Wyjście','Zamknij edytor. Układ narzędzi możesz zresetować poza edytorem.']].map(([emoji,title,desc])=><div key={title} className="flex gap-3 rounded-2xl border border-border bg-secondary/40 p-3"><span className="text-2xl">{emoji}</span><div><div className="text-sm font-extrabold">{title}</div><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{desc}</p></div></div>)}</div><div className="flex flex-wrap justify-center gap-2"><button className="rounded-xl bg-primary px-5 py-3 text-sm font-black text-primary-foreground" onClick={()=>setIsEditorOpen(true)}>🚀 Wejdź do edytora</button></div></div>
   return <div className="fixed inset-0 z-[9999] overflow-hidden bg-[#080a12] text-white" style={{height:'100dvh',width:'100%',overscrollBehavior:'none',touchAction:'pan-y'}}>
     <div className="relative grid h-full w-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] gap-1.5 py-1.5 sm:gap-2 sm:py-2">
       <aside className="pointer-events-auto absolute inset-y-2 left-1 z-[10005] flex min-h-0 flex-col items-center gap-2 py-1 sm:left-2 select-none" aria-label="Narzędzia główne">
@@ -217,7 +236,7 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
         </div>
         <button className="pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border border-emerald-300/30 bg-emerald-500/10 text-lg shadow-lg disabled:opacity-35 sm:size-11" title="Zapisz zmiany" aria-label="Zapisz zmiany" disabled={busy} onClick={()=>void save()}>{busy?'⏳':'💾'}</button>
         <div className="pointer-events-none flex-1"/>
-        <button className="pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#191c28] text-lg shadow-lg sm:size-11" title="Zamknij edytor" aria-label="Zamknij edytor" onClick={()=>setIsEditorOpen(false)}>🚪</button>
+        <button className="pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#191c28] text-lg shadow-lg sm:size-11" title="Zamknij edytor" aria-label="Zamknij edytor" disabled={busy} onClick={()=>void exitEditor()}>🚪</button>
       </aside>
 
       <main className="relative col-start-1 row-start-1 min-h-0 min-w-0 overflow-hidden rounded-xl border border-white/20 bg-white shadow-[0_12px_42px_rgba(0,0,0,.4)]">
