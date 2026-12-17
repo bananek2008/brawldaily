@@ -19,7 +19,7 @@ type BuilderElement = {
 }
 type DocumentModel = { elements:Record<string,BuilderElement> }
 type Selected = { id:string; tag:string; text:string; href:string; image:string; hidden:boolean; width:number; height:number; style:Record<string,string>; canEditText:boolean; countdown?:boolean; ancestors?:{id:string;tag:string}[] }
-type Tool = 'content'|'appearance'|'image'|'size'|'action'
+type Tool = 'content'|'appearance'|'image'|'size'|'action'|'layers'
 const initial:DocumentModel={elements:{}}
 const field='mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#171923] px-3 text-sm text-white outline-none focus:border-cyan-400'
 
@@ -39,6 +39,7 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
   const [future,setFuture]=useState<DocumentModel[]>([])
   const [crop,setCrop]=useState('cover')
   const [pageElements,setPageElements]=useState<{id:string;label:string}[]>([])
+  const [layerQuery,setLayerQuery]=useState('')
   const saveInFlight=useRef(false)
   const latestDoc=useRef(doc)
   latestDoc.current=doc
@@ -47,8 +48,8 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
     const d=frame.current?.contentDocument
     if(!d)return []
     return Array.from(d.querySelectorAll<HTMLElement>('[data-editor-id]'))
-      .filter(node=>node.dataset.bdEditorUi!=='true'&&!!node.dataset.editorId)
-      .map(node=>({id:node.dataset.editorId!,label:((node.innerText||node.getAttribute('aria-label')||node.tagName.toLowerCase()).replace(/\s+/g,' ').trim().slice(0,48)||node.tagName.toLowerCase())+' · '+node.tagName.toLowerCase()}))
+      .filter(node=>node.dataset.bdEditorUi!=='true'&&!!node.dataset.editorId&&!node.dataset.editorId.startsWith('menu.')&&!node.closest('header,nav,[data-bd-protected-nav]'))
+      .map(node=>({id:node.dataset.editorId!,label:((node.innerText||node.getAttribute('aria-label')||node.getAttribute('alt')||node.getAttribute('title')||node.tagName.toLowerCase()).replace(/\s+/g,' ').trim().slice(0,48)||node.tagName.toLowerCase())+' · '+node.tagName.toLowerCase()}))
   },[])
   const send=useCallback((message:unknown)=>frame.current?.contentWindow?.postMessage(message,location.origin),[])
   const remember=useCallback((next:DocumentModel)=>{setHistory(old=>[...old.slice(-79),doc]);setFuture([]);setDoc(next)},[doc])
@@ -101,7 +102,7 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
       if(event.origin!==location.origin)return
       if(event.data?.type==='bd-editor-route'&&typeof event.data.path==='string'&&event.data.path.startsWith('/')&&event.data.path!==page){setPage(event.data.path)}
       if(event.data?.type==='bd-editor-navigate'&&typeof event.data.href==='string'){try{const destination=new URL(event.data.href,location.origin);if(destination.origin===location.origin){if(JSON.stringify(doc)!==JSON.stringify(savedDoc)&&!confirm('Masz niezapisane zmiany. Odrzucić je i przejść do kolejnej zakładki?'))return;send({type:'bd-editor-go',href:destination.pathname+destination.search+destination.hash})}}catch{setNote('Nieprawidłowy adres docelowy.')}}
-      if(event.data?.type==='bd-editor-select'){setSelected(event.data as Selected);setActiveTool('content');setShowAdd(false);setPageElements(readPageElements())}
+      if(event.data?.type==='bd-editor-select'){setSelected(event.data as Selected);setActiveTool(current=>current==='layers'?'layers':'content');setShowAdd(false);setPageElements(readPageElements())}
       if(event.data?.type==='bd-editor-clear'){setSelected(null);setActiveTool(null)}
       if(event.data?.type==='bd-editor-open-admin'){onExit?.()}
       if(event.data?.type==='bd-editor-transform'&&selected&&event.data.id===selected.id){
@@ -217,6 +218,7 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
     else patchLive(selected.id,{href:value})
   }
   const range=(label:string,key:string,min:number,max:number,suffix='')=><label className="block text-xs font-bold text-white/75">{label}<input className="mt-2 w-full accent-cyan-300" type="range" min={min} max={max} value={Math.max(min,Math.min(max,key==='opacity'?(parseFloat(selectedConfig?.style?.[key]||selected?.style?.[key]||'1')||0)*100:(parseFloat(selectedConfig?.style?.[key]||selected?.style?.[key]||'0')||0)))} onPointerDown={beginEdit} onKeyDown={beginEdit} onChange={e=>updateStyleLive(key,key==='opacity'?String(Number(e.target.value)/100):e.target.value+suffix)}/></label>
+  const visiblePageElements=pageElements.filter(item=>item.label.toLowerCase().includes(layerQuery.trim().toLowerCase())).slice(0,100)
   const tools:[string,string,Tool][]=[['✏️','Treść','content'],['🎨','Wygląd','appearance'],['🖼️','Grafika','image'],['📏','Rozmiar','size'],['⚙️','Akcja','action']]
   if(!isEditorOpen)return <div className="mx-auto flex min-h-[60vh] w-full max-w-3xl flex-col gap-5 rounded-3xl border border-border bg-card p-5 sm:p-7"><div className="text-center"><div className="text-4xl">🧰</div><h2 className="mt-2 text-xl font-black">Edytor strony BrawlDaily</h2><p className="mt-2 text-sm text-muted-foreground">Najpierw poznaj skróty. Edytor uruchomisz dopiero przyciskiem poniżej.</p></div><div className="grid gap-3 sm:grid-cols-2">{[['🖱️','Zaznaczanie','Stuknij element dwa razy, aby go zaznaczyć. Dwukrotne stuknięcie zaznaczonego elementu go odznacza. Zaznaczony element możesz przeciągać.'],['🔑','Uruchom funkcję','Zaznacz element, a potem użyj 🔑. Otworzy link, menu lub inną przypisaną funkcję.'],['✏️','Treść','Zmień tekst zaznaczonego elementu.'],['🎨','Wygląd','Kolor tekstu i tła, obramowanie, grubość, wyrównanie, cień i przezroczystość.'],['🖼️','Grafika','Podmień obraz, ustaw kadrowanie i pozycję grafiki.'],['📏','Rozmiar','Zmieniaj wymiary, obrót i położenie uchwytami zaznaczenia.'],['⚙️','Akcja','Wybierz adres albo połącz przycisk z oknem/panelem na stronie. Ustaw otwieranie, zamykanie i animacje.'],['↶ / ↷','Historia','Cofnij lub ponów zmianę. Zmiany zapisują się automatycznie; 💾 zapisuje od razu, ⟲ odrzuca niezapisane zmiany.'],['⏳','Odliczanie','Dodaj tekst, zaznacz go, włącz „Ten tekst ma być odliczaniem” i ustaw datę oraz godzinę końcową.'],['➕','Dodawanie','Dodawaj tekst, grafiki, przyciski i okna/panele. Potem łącz elementy akcjami z listy.'],['🚪','Wyjście','Zamknij edytor. Układ narzędzi możesz zresetować poza edytorem.']].map(([emoji,title,desc])=><div key={title} className="flex gap-3 rounded-2xl border border-border bg-secondary/40 p-3"><span className="text-2xl">{emoji}</span><div><div className="text-sm font-extrabold">{title}</div><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{desc}</p></div></div>)}</div><div className="flex flex-wrap justify-center gap-2"><button className="rounded-xl bg-primary px-5 py-3 text-sm font-black text-primary-foreground" onClick={()=>setIsEditorOpen(true)}>🚀 Wejdź do edytora</button></div></div>
   return <div className="fixed inset-0 z-[9999] overflow-hidden bg-[#080a12] text-white" style={{height:'100dvh',width:'100%',overscrollBehavior:'none',touchAction:'pan-y'}}>
@@ -245,6 +247,7 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
       </main>
 
       <aside className="pointer-events-auto absolute inset-y-2 right-1 z-[10005] flex min-h-0 flex-col items-center gap-2 overflow-y-auto py-1 sm:right-2 select-none" aria-label="Narzędzia zaznaczonego elementu">
+        <button className={"pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border text-lg shadow-lg sm:size-11 "+(activeTool==="layers"?"border-cyan-300 bg-cyan-950":"border-white/15 bg-[#191c28]")} title="Lista elementów i warstwy" aria-label="Lista elementów i warstwy" onClick={()=>{setActiveTool(activeTool==="layers"?null:"layers");setShowAdd(false);setPageElements(readPageElements())}}>🗂️</button>
         {selected&&<>
           <button className="pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#191c28] text-lg shadow-lg sm:size-11" title="Ukryj lub pokaż element" onClick={()=>patch(selected.id,{hidden:!selectedConfig?.hidden})}>{selectedConfig?.hidden?'👁️‍🗨️':'👁️'}</button>
           <button className="pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border border-red-400/30 bg-red-500/10 text-lg shadow-lg sm:size-11" title="Usuń zaznaczony element" onClick={deleteSelected}>🗑️</button>
