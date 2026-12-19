@@ -397,7 +397,9 @@ public final class MainActivity extends Activity {
         }
         card.addView(actionButton("Zaloguj się", () -> signIn(email.getText().toString().trim(), password.getText().toString())),
                 new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
-        TextView note = text("Logowanie korzysta z istniejącego systemu kont BrawlDaily.", 11, MUTED, false);
+        card.addView(actionButton("Utwórz nowe konto", () -> showSignUp(null)),
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
+        TextView note = text("Logowanie i rejestracja korzystają z tych samych kont BrawlDaily.", 11, MUTED, false);
         note.setPadding(0, dp(14), 0, 0);
         card.addView(note);
         content.addView(card, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -408,6 +410,84 @@ public final class MainActivity extends Activity {
         content.addView(footer);
         scroll.addView(content);
         setContentView(scroll);
+    }
+
+    private void showSignUp(String message) {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        LinearLayout content = vertical();
+        content.setGravity(Gravity.CENTER_VERTICAL);
+        TextView mark = text("✦", 62, ACCENT, true);
+        mark.setGravity(Gravity.CENTER);
+        content.addView(mark);
+        TextView title = text("Utwórz konto BrawlDaily", 25, WHITE, true);
+        title.setGravity(Gravity.CENTER);
+        content.addView(title);
+        TextView subtitle = text("Jedno konto do misji, nagród, BrawlCoins i całego ekosystemu BrawlDaily.", 13, MUTED, false);
+        subtitle.setGravity(Gravity.CENTER);
+        subtitle.setPadding(0, dp(8), 0, dp(22));
+        content.addView(subtitle);
+
+        LinearLayout panel = card();
+        EditText name = input("Nazwa wyświetlana", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        EditText email = input("Adres e-mail", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        EditText password = input("Hasło (minimum 8 znaków)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        panel.addView(text("Nazwa", 11, MUTED, true));
+        panel.addView(name);
+        panel.addView(text("Adres e-mail", 11, MUTED, true));
+        panel.addView(email);
+        panel.addView(text("Hasło", 11, MUTED, true));
+        panel.addView(password);
+        if (message != null && !message.isEmpty()) {
+            TextView error = text(message, 12, Color.rgb(255, 139, 139), false);
+            error.setPadding(0, dp(12), 0, 0);
+            panel.addView(error);
+        }
+        panel.addView(actionButton("Utwórz konto", () -> signUp(
+                name.getText().toString().trim(), email.getText().toString().trim(), password.getText().toString())),
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+        panel.addView(actionButton("Mam już konto — zaloguj się", () -> showLogin(null)),
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
+        content.addView(panel);
+        TextView note = text("Twoje dane są zapisywane w tym samym systemie kont i bazie danych, z których korzysta BrawlDaily.", 11, MUTED, false);
+        note.setGravity(Gravity.CENTER);
+        note.setPadding(dp(16), dp(18), dp(16), dp(12));
+        content.addView(note);
+        scroll.addView(content);
+        setContentView(scroll);
+    }
+
+    private void signUp(String name, String email, String password) {
+        if (requestInProgress) return;
+        if (name.isEmpty() || email.isEmpty() || password.length() < 8) {
+            Toast.makeText(this, "Uzupełnij nazwę, prawidłowy e-mail i hasło (minimum 8 znaków).", Toast.LENGTH_LONG).show();
+            return;
+        }
+        requestInProgress = true;
+        showLoading("Tworzenie konta BrawlDaily…");
+        io.execute(() -> {
+            try {
+                JSONObject payload = new JSONObject();
+                payload.put("name", name);
+                payload.put("email", email);
+                payload.put("password", password);
+                api.post("/api/auth/sign-up/email", payload);
+                JSONObject me = api.get("/api/me");
+                if (!me.optBoolean("authenticated")) throw new IOException("Konto utworzono, ale nie udało się potwierdzić sesji. Zaloguj się ponownie.");
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    currentMe = me;
+                    Toast.makeText(this, "Konto BrawlDaily zostało utworzone.", Toast.LENGTH_SHORT).show();
+                    continueAfterAuthentication();
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    String message = error.getMessage() == null ? "Nie udało się utworzyć konta." : error.getMessage();
+                    showSignUp(message);
+                });
+            }
+        });
     }
 
     private EditText input(String hint, int inputType) {
