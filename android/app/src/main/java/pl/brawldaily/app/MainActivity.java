@@ -448,15 +448,27 @@ public final class MainActivity extends Activity {
 
     private void loadModule(Module module) {
         setStatus("Pobieranie: " + module.title + "…");
+        pageContent.removeAllViews();
         addTextCard("Wczytywanie danych…", MUTED);
         io.execute(() -> {
             try {
                 JSONObject data = api.get(module.route);
+                JSONObject catalog = null;
+                if ("missions".equals(module.id) || "achievements".equals(module.id)) {
+                    catalog = api.get("/api/native/catalog");
+                }
+                JSONObject finalCatalog = catalog;
                 runOnUiThread(() -> {
                     pageContent.removeAllViews();
                     if ("market".equals(module.id)) renderMarket(data);
+                    else if ("missions".equals(module.id)) renderMissions(data, finalCatalog);
+                    else if ("achievements".equals(module.id)) renderAchievements(data, finalCatalog);
+                    else if ("wallet".equals(module.id)) renderWallet(data);
+                    else if ("rewards".equals(module.id)) renderRewards(data);
+                    else if ("inventory".equals(module.id)) renderInventory(data);
+                    else if ("admin".equals(module.id)) renderAdmin(data);
                     else renderJson(data, module.title);
-                    setStatus("Dane pobrane bezpośrednio z API BrawlDaily.");
+                    setStatus("Dane pobrane z istniejącego API BrawlDaily.");
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> {
