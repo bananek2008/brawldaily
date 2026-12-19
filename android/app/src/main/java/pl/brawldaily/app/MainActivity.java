@@ -9,6 +9,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.CountDownTimer;
 import android.util.Base64;
 import android.text.InputType;
 import android.view.Gravity;
@@ -34,7 +35,9 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Instant;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -63,6 +66,7 @@ public final class MainActivity extends Activity {
     private FrameLayout nativeEditorCanvas;
     private JSONObject nativeHomeElements = new JSONObject();
     private final Map<String, View> nativeHomeElementViews = new HashMap<>();
+    private final Map<String, CountDownTimer> nativeCountdownTimers = new HashMap<>();
     private String pendingScreenLockImageDataUri = null;
     private String pendingRewardItemId = null;
     private String pendingRewardEmoji = "🎁";
@@ -3358,6 +3362,17 @@ public final class MainActivity extends Activity {
         panel.addView(text("Animacja kliknięcia", 11, MUTED, true));
         panel.addView(clickAnimation);
 
+        CheckBox countdownEnabled = new CheckBox(this);
+        countdownEnabled.setText("Ten element ma być odliczaniem");
+        countdownEnabled.setTextColor(WHITE);
+        countdownEnabled.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        countdownEnabled.setChecked(item.optBoolean("countdown"));
+        EditText countdownEnd = input("2027-01-01T22:00:00Z", InputType.TYPE_CLASS_TEXT);
+        countdownEnd.setText(item.optString("countdownEnd", ""));
+        panel.addView(countdownEnabled);
+        panel.addView(text("Koniec odliczania (data ISO 8601)", 11, MUTED, true));
+        panel.addView(countdownEnd);
+
         EditText position = input("x,y", InputType.TYPE_CLASS_TEXT);
         position.setText(created.optInt("x", 24) + "," + created.optInt("y", 24));
         panel.addView(text("Pozycja na planszy (X,Y)", 11, MUTED, true));
@@ -3393,6 +3408,8 @@ public final class MainActivity extends Activity {
                 String targetValue = targetId.getText().toString().trim();
                 String openAnimationValue = openAnimation.getText().toString().trim().toLowerCase();
                 String clickAnimationValue = clickAnimation.getText().toString().trim().toLowerCase();
+                String countdownEndValue = countdownEnd.getText().toString().trim();
+                boolean countdownEnabledValue = countdownEnabled.isChecked();
                 if (!actionValue.matches("none|open|close|toggle")) {
                     Toast.makeText(this, "Działanie musi mieć wartość none, open, close albo toggle.", Toast.LENGTH_LONG).show();
                     return;
@@ -3411,6 +3428,14 @@ public final class MainActivity extends Activity {
                         return;
                     }
                 }
+                Instant countdownInstant = null;
+                if (countdownEnabledValue) {
+                    countdownInstant = Instant.parse(countdownEndValue);
+                    if (countdownInstant.toEpochMilli() <= System.currentTimeMillis()) {
+                        Toast.makeText(this, "Data końcowa odliczania musi być w przyszłości.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                }
                 String[] xy = position.getText().toString().split(",");
                 String[] wh = size.getText().toString().split(",");
                 if (xy.length != 2 || wh.length != 2) throw new NumberFormatException("Wpisz dwie liczby w polach X,Y i szerokość,wysokość.");
@@ -3425,6 +3450,9 @@ public final class MainActivity extends Activity {
                 }
                 current.put("openAnimation", openAnimationValue);
                 current.put("clickAnimation", clickAnimationValue);
+                current.put("countdown", countdownEnabledValue);
+                if (countdownEnabledValue) current.put("countdownEnd", countdownInstant.toString());
+                else current.remove("countdownEnd");
                 config.put("x", Math.max(-1000, Math.min(1000, Integer.parseInt(xy[0].trim()))));
                 config.put("y", Math.max(-1000, Math.min(1800, Integer.parseInt(xy[1].trim()))));
                 config.put("width", Math.max(24, Math.min(1000, Integer.parseInt(wh[0].trim()))));
@@ -3510,6 +3538,8 @@ public final class MainActivity extends Activity {
 
     private void renderNativeHomeElements(JSONObject elements) {
         if (elements == null) return;
+        for (CountDownTimer timer : nativeCountdownTimers.values()) timer.cancel();
+        nativeCountdownTimers.clear();
         nativeHomeElements = elements;
         nativeHomeElementViews.clear();
         JSONArray names = elements.names();
@@ -3536,11 +3566,52 @@ public final class MainActivity extends Activity {
             layout.addView(view, params);
             view.setVisibility(item.optBoolean("hidden") ? View.GONE : View.VISIBLE);
             nativeHomeElementViews.put(id, view);
+            if (item.optBoolean("countdown") && view instanceof TextView) {
+                startNativeCountdown(id, item, (TextView) view);
+            }
         }
         if (any) {
             layout.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(maxHeight)));
             addCard(layout);
         }
+    }
+
+    private void startNativeCountdown(String id, JSONObject item, TextView view) {
+        String endValue = item.optString("countdownEnd", "");
+        if (endValue.isEmpty()) return;
+        final long endMillis;
+        try {
+            endMillis = Instant.parse(endValue).toEpochMilli();
+        } catch (Exception error) {
+            view.setText("Nieprawidłowa data odliczania");
+            return;
+        }
+        JSONObject created = item.optJSONObject("created");
+        String label = created == null ? "" : created.optString("text", "").trim();
+        long remaining = Math.max(0L, endMillis - System.currentTimeMillis());
+        view.setText(countdownLabel(label, remaining));
+        CountDownTimer timer = new CountDownTimer(remaining, 1000L) {
+            @Override public void onTick(long millisUntilFinished) {
+                view.setText(countdownLabel(label, millisUntilFinished));
+            }
+            @Override public void onFinish() {
+                view.setText(countdownLabel(label, 0L));
+                nativeCountdownTimers.remove(id);
+            }
+        };
+        nativeCountdownTimers.put(id, timer);
+        timer.start();
+    }
+
+    private String countdownLabel(String label, long remainingMillis) {
+        long seconds = Math.max(0L, remainingMillis / 1000L);
+        long days = seconds / 86400L;
+        long hours = (seconds % 86400L) / 3600L;
+        long minutes = (seconds % 3600L) / 60L;
+        long rest = seconds % 60L;
+        String clock = String.format(Locale.ROOT, "%02d:%02d:%02d", hours, minutes, rest);
+        String value = days > 0 ? days + "d " + clock : clock;
+        return label.isEmpty() ? value : label + "  " + value;
     }
 
     private void performNativeElementAction(String elementId, JSONObject element, String href) {
@@ -3714,6 +3785,8 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         super.onDestroy();
+        for (CountDownTimer timer : nativeCountdownTimers.values()) timer.cancel();
+        nativeCountdownTimers.clear();
         io.shutdownNow();
     }
 }
