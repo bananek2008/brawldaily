@@ -54,6 +54,8 @@ public final class MainActivity extends Activity {
     private JSONObject currentMe = new JSONObject();
     private boolean requestInProgress = false;
     private boolean screenLockActive = false;
+    private JSONObject adminSeasonsCache = new JSONObject();
+    private String selectedAdminSeasonId = "";
     private JSONObject nativeEditorElements = new JSONObject();
     private String selectedNativeElementId = null;
     private FrameLayout nativeEditorCanvas;
@@ -779,6 +781,497 @@ public final class MainActivity extends Activity {
                 });
             }
         });
+    }
+
+    private void renderAdminMarket(JSONObject data) {
+        pageContent.removeAllViews();
+        addTextCard("Zarządzaj przedmiotami Marketu. Zmiany trafiają do istniejącej bazy i od razu wpływają na katalog.", MUTED);
+        addCard(actionButton("+ Dodaj przedmiot do Marketu", () -> showMarketItemDialog(null)));
+        JSONArray items = data.optJSONArray("items");
+        if (items == null || items.length() == 0) {
+            addTextCard("Brak przedmiotów w tej kategorii.", MUTED);
+            return;
+        }
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.optJSONObject(i);
+            if (item == null) continue;
+            LinearLayout panel = card();
+            panel.addView(text(item.optString("emoji", "✦") + "  " + item.optString("name", "Przedmiot"), 14, WHITE, true));
+            panel.addView(text(item.optString("category") + " · " + item.optString("rarity") +
+                    " · " + item.optString("price") + " BC", 11, ACCENT, true));
+            panel.addView(text(item.optString("description", ""), 11, MUTED, false));
+            panel.addView(actionButton("Edytuj", () -> showMarketItemDialog(item)));
+            panel.addView(actionButton("Archiwizuj", () -> archiveMarketItem(item.optString("id"))));
+            addCard(panel);
+        }
+    }
+
+    private void showMarketItemDialog(JSONObject item) {
+        boolean editing = item != null;
+        JSONObject current = item == null ? new JSONObject() : item;
+        LinearLayout form = vertical();
+        EditText name = input("Nazwa przedmiotu", InputType.TYPE_CLASS_TEXT);
+        EditText description = input("Opis przedmiotu", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        description.setSingleLine(false);
+        description.setMinLines(2);
+        EditText category = input("pin / spray / profile_icon / title / profile_theme", InputType.TYPE_CLASS_TEXT);
+        EditText rarity = input("common / rare / epic / mythic / legendary / limited", InputType.TYPE_CLASS_TEXT);
+        EditText offer = input("standard / new / featured / limited / seasonal / rotating", InputType.TYPE_CLASS_TEXT);
+        EditText price = input("Cena w BC", InputType.TYPE_CLASS_NUMBER);
+        EditText emoji = input("Emoji", InputType.TYPE_CLASS_TEXT);
+        EditText imageUrl = input("Adres HTTPS grafiki (opcjonalnie)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        name.setText(current.optString("name", ""));
+        description.setText(current.optString("description", ""));
+        category.setText(current.optString("category", "pin"));
+        rarity.setText(current.optString("rarity", "rare"));
+        offer.setText(current.optString("offer_type", "standard"));
+        price.setText(current.has("price") ? current.optString("price") : "100");
+        emoji.setText(current.optString("emoji", "✦"));
+        imageUrl.setText(current.optString("image_url", ""));
+        form.addView(text(editing ? "Edytuj przedmiot" : "Nowy przedmiot", 17, ACCENT, true));
+        form.addView(name);
+        form.addView(description);
+        form.addView(category);
+        form.addView(rarity);
+        form.addView(offer);
+        form.addView(price);
+        form.addView(emoji);
+        form.addView(imageUrl);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(editing ? "Edytuj Market" : "Nowy element Marketu")
+                .setView(form)
+                .setNegativeButton("Anuluj", null)
+                .setPositiveButton("Zapisz", (dialog, which) -> saveMarketItem(
+                        current.optString("id", ""), name.getText().toString(), description.getText().toString(),
+                        category.getText().toString(), rarity.getText().toString(), offer.getText().toString(),
+                        price.getText().toString(), emoji.getText().toString(), imageUrl.getText().toString()))
+                .show();
+    }
+
+    private void saveMarketItem(String id, String name, String description, String category,
+                                String rarity, String offer, String price, String emoji, String imageUrl) {
+        if (requestInProgress) return;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("action", "save");
+            if (id != null && !id.isEmpty()) body.put("id", id);
+            body.put("name", name.trim());
+            body.put("description", description.trim());
+            body.put("category", category.trim().toLowerCase());
+            body.put("rarity", rarity.trim().toLowerCase());
+            body.put("offerType", offer.trim().toLowerCase());
+            body.put("price", Integer.parseInt(price.trim()));
+            body.put("emoji", emoji.trim());
+            body.put("imageUrl", imageUrl.trim().isEmpty() ? JSONObject.NULL : imageUrl.trim());
+            body.put("featured", "featured".equals(offer.trim().toLowerCase()));
+            body.put("bonusConfig", new JSONObject());
+            requestInProgress = true;
+            io.execute(() -> {
+                try {
+                    api.post("/api/admin/market", body);
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, "Zapisano przedmiot Marketu.", Toast.LENGTH_SHORT).show();
+                        loadModule(findModule("admin-market"));
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                    });
+                }
+            });
+        } catch (Exception error) {
+            Toast.makeText(this, "Sprawdź cenę przedmiotu. " + error.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void archiveMarketItem(String id) {
+        if (requestInProgress || id == null || id.isEmpty()) return;
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Archiwizować przedmiot?")
+                .setMessage("Przedmiot zostanie ukryty dla nowych zakupów. Istniejące zakupy pozostaną w historii.")
+                .setNegativeButton("Anuluj", null)
+                .setPositiveButton("Archiwizuj", (dialog, which) -> {
+                    requestInProgress = true;
+                    io.execute(() -> {
+                        try {
+                            JSONObject body = new JSONObject();
+                            body.put("action", "archive");
+                            body.put("id", id);
+                            api.post("/api/admin/market", body);
+                            runOnUiThread(() -> {
+                                requestInProgress = false;
+                                Toast.makeText(this, "Zarchiwizowano przedmiot.", Toast.LENGTH_SHORT).show();
+                                loadModule(findModule("admin-market"));
+                            });
+                        } catch (Exception error) {
+                            runOnUiThread(() -> {
+                                requestInProgress = false;
+                                Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                            });
+                        }
+                    });
+                }).show();
+    }
+
+    private void renderAdminRewards(JSONObject data) {
+        pageContent.removeAllViews();
+        addTextCard("Pełna konfiguracja programu nagród BrawlDaily. Edytujesz strukturę JSON walidowaną przez serwer. Przed zapisem sprawdź nazwy pól i odwołania do przedmiotów Marketu.", MUTED);
+        JSONObject config = data.optJSONObject("config");
+        if (config == null) {
+            addTextCard("Serwer nie zwrócił konfiguracji nagród.", Color.rgb(255, 139, 139));
+            return;
+        }
+        EditText editor = input("Konfiguracja JSON", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        editor.setSingleLine(false);
+        editor.setMinLines(18);
+        try {
+            editor.setText(config.toString(2));
+        } catch (JSONException error) {
+            editor.setText(config.toString());
+        }
+        LinearLayout panel = card();
+        panel.addView(text("Edytor konfiguracji JSON", 16, ACCENT, true));
+        panel.addView(editor, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(520)));
+        panel.addView(actionButton("Zapisz konfigurację programu nagród", () -> saveAdminRewards(editor.getText().toString())),
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+        addCard(panel);
+    }
+
+    private void saveAdminRewards(String json) {
+        if (requestInProgress) return;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("config", new JSONObject(json));
+            requestInProgress = true;
+            io.execute(() -> {
+                try {
+                    api.post("/api/admin/rewards", body);
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, "Zapisano konfigurację programu nagród.", Toast.LENGTH_SHORT).show();
+                        loadModule(findModule("admin-rewards"));
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                    });
+                }
+            });
+        } catch (JSONException error) {
+            Toast.makeText(this, "Nieprawidłowy JSON. Popraw składnię przed zapisem.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void renderSeasonAdmin(JSONObject data) {
+        adminSeasonsCache = data == null ? new JSONObject() : data;
+        pageContent.removeAllViews();
+        addTextCard("Panel sezonów. Zarządzaj sezonami, publikacją, pauzą i zawartością poziomów. Zmiany są sprawdzane przez API administratora.", MUTED);
+        addCard(actionButton("+ Utwórz nowy sezon", this::showCreateSeasonDialog));
+        JSONArray seasons = data.optJSONArray("seasons");
+        JSONArray levels = data.optJSONArray("levels");
+        if (seasons == null || seasons.length() == 0) {
+            addTextCard("Brak zdefiniowanych sezonów.", MUTED);
+            return;
+        }
+        if (selectedAdminSeasonId.isEmpty()) selectedAdminSeasonId = seasons.optJSONObject(0).optString("id");
+        JSONObject selected = null;
+        for (int i = 0; i < seasons.length(); i++) {
+            JSONObject season = seasons.optJSONObject(i);
+            if (season == null) continue;
+            String id = season.optString("id");
+            if (id.equals(selectedAdminSeasonId)) selected = season;
+            LinearLayout panel = card();
+            panel.addView(text(season.optString("name", id), 15, WHITE, true));
+            panel.addView(text(id + "  ·  " + season.optString("starts_at") + " → " + season.optString("ends_at"), 10, MUTED, false));
+            panel.addView(text("Poziomy: " + season.optString("level_count") + "  ·  Premium: " +
+                    season.optString("premium_price") + " BC  ·  Publikacja: " +
+                    (season.optBoolean("published") ? "opublikowany" : "szkic") + "  ·  " +
+                    (season.optBoolean("paused") ? "wstrzymany" : "aktywny"), 11, ACCENT, true));
+            if (id.equals(selectedAdminSeasonId)) {
+                panel.addView(text("Wybrany sezon", 10, Color.rgb(134, 218, 172), true));
+            } else {
+                panel.addView(actionButton("Wybierz sezon", () -> {
+                    selectedAdminSeasonId = id;
+                    renderSeasonAdmin(adminSeasonsCache);
+                }));
+            }
+            panel.addView(actionButton(season.optBoolean("published") ? "Cofnij publikację" : "Opublikuj sezon",
+                    () -> updateAdminSeasonPublication(id, !season.optBoolean("published"))));
+            panel.addView(actionButton(season.optBoolean("paused") ? "Wznów sezon" : "Wstrzymaj sezon",
+                    () -> updateAdminSeasonPause(id, !season.optBoolean("paused"))));
+            panel.addView(actionButton("Utwórz kopię na inny miesiąc", () -> showDuplicateSeasonDialog(id)));
+            addCard(panel);
+        }
+
+        if (selected != null) {
+            TextView title = text("Poziomy sezonu: " + selected.optString("name"), 18, ACCENT, true);
+            title.setPadding(0, dp(16), 0, dp(8));
+            addCard(title);
+            if (levels != null) {
+                for (int i = 0; i < levels.length(); i++) {
+                    JSONObject level = levels.optJSONObject(i);
+                    if (level == null || !selectedAdminSeasonId.equals(level.optString("season_id"))) continue;
+                    int number = level.optInt("level");
+                    LinearLayout panel = card();
+                    panel.addView(text("Poziom " + number + " · " + level.optString("xp_required") + " XP", 14, WHITE, true));
+                    panel.addView(text("Darmowa: " + compactReward(level.optJSONObject("free_reward")), 10, MUTED, false));
+                    panel.addView(text("Premium: " + compactReward(level.optJSONObject("premium_reward")), 10, ACCENT, false));
+                    panel.addView(actionButton("Edytuj darmową nagrodę", () ->
+                            showSeasonLevelDialog(selectedAdminSeasonId, number, "free", level)));
+                    panel.addView(actionButton("Edytuj nagrodę Premium", () ->
+                            showSeasonLevelDialog(selectedAdminSeasonId, number, "premium", level)));
+                    panel.addView(actionButton("Przesuń nagrody w górę", () ->
+                            swapSeasonLevelRewards(selectedAdminSeasonId, number, "up")));
+                    panel.addView(actionButton("Przesuń nagrody w dół", () ->
+                            swapSeasonLevelRewards(selectedAdminSeasonId, number, "down")));
+                    addCard(panel);
+                }
+            }
+        }
+        JSONObject economy = data.optJSONObject("economy");
+        if (economy != null) {
+            TextView title = text("Kontrola ekonomii sezonu", 17, ACCENT, true);
+            title.setPadding(0, dp(14), 0, dp(6));
+            addCard(title);
+            addTextCard("Cena Premium: " + economy.optString("premium_price") + " BC  ·  Wartość BC w darmowej ścieżce: " +
+                    economy.optString("free_brawlcoins") + "  ·  W Premium: " + economy.optString("premium_brawlcoins") +
+                    "  ·  Zwrot Premium: " + economy.optString("premium_return_percent") + "%", MUTED);
+            JSONArray warnings = economy.optJSONArray("warnings");
+            if (warnings != null) for (int i = 0; i < warnings.length(); i++)
+                addTextCard("Ostrzeżenie: " + warnings.optString(i), Color.rgb(255, 190, 110));
+        }
+    }
+
+    private String compactReward(JSONObject reward) {
+        if (reward == null) return "Brak";
+        String value = reward.optString("name", reward.optString("type", "Nagroda"));
+        if ("brawlcoins".equals(reward.optString("type"))) value += " · " + reward.optString("amount", "0") + " BC";
+        return value;
+    }
+
+    private void updateAdminSeasonPublication(String id, boolean published) {
+        adminSeasonAction("publish", id, "published", published);
+    }
+
+    private void updateAdminSeasonPause(String id, boolean paused) {
+        adminSeasonAction("pause", id, "paused", paused);
+    }
+
+    private void adminSeasonAction(String action, String id, String key, boolean value) {
+        if (requestInProgress) return;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("action", action);
+            body.put("id", id);
+            body.put(key, value);
+            requestInProgress = true;
+            io.execute(() -> {
+                try {
+                    api.post("/api/admin/seasons", body);
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, "Zaktualizowano sezon.", Toast.LENGTH_SHORT).show();
+                        loadModule(findModule("admin-seasons"));
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                    });
+                }
+            });
+        } catch (JSONException error) {
+            setStatus("Nie udało się przygotować zmiany sezonu.");
+        }
+    }
+
+    private void swapSeasonLevelRewards(String id, int level, String direction) {
+        if (requestInProgress) return;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("action", "swap_level_rewards");
+            body.put("id", id);
+            body.put("level", level);
+            body.put("direction", direction);
+            requestInProgress = true;
+            io.execute(() -> {
+                try {
+                    api.post("/api/admin/seasons", body);
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, "Zmieniono kolejność nagród.", Toast.LENGTH_SHORT).show();
+                        loadModule(findModule("admin-seasons"));
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                    });
+                }
+            });
+        } catch (JSONException error) {
+            setStatus("Nie udało się przygotować zmiany nagrody.");
+        }
+    }
+
+    private void showSeasonLevelDialog(String seasonId, int level, String track, JSONObject row) {
+        JSONObject reward = row.optJSONObject("premium".equals(track) ? "premium_reward" : "free_reward");
+        EditText xp = input("XP wymagane do poziomu", InputType.TYPE_CLASS_NUMBER);
+        xp.setText(row.optString("xp_required", "0"));
+        EditText rewardJson = input("Obiekt nagrody JSON", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        rewardJson.setSingleLine(false);
+        rewardJson.setMinLines(8);
+        try { rewardJson.setText(reward == null ? "{}" : reward.toString(2)); }
+        catch (JSONException error) { rewardJson.setText(reward == null ? "{}" : reward.toString()); }
+        LinearLayout form = vertical();
+        form.addView(text("Poziom " + level + " · " + ("premium".equals(track) ? "Premium" : "Darmowa"), 16, ACCENT, true));
+        form.addView(text("Wymagany XP", 11, MUTED, true));
+        form.addView(xp);
+        form.addView(text("Nagroda jako JSON", 11, MUTED, true));
+        form.addView(rewardJson, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(320)));
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Edytuj nagrodę poziomu")
+                .setView(form)
+                .setNegativeButton("Anuluj", null)
+                .setPositiveButton("Zapisz", (dialog, which) ->
+                        saveSeasonLevel(seasonId, level, track, xp.getText().toString(), rewardJson.getText().toString()))
+                .show();
+    }
+
+    private void saveSeasonLevel(String seasonId, int level, String track, String xpValue, String rewardValue) {
+        if (requestInProgress) return;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("action", "update_level");
+            body.put("id", seasonId);
+            body.put("level", level);
+            body.put("track", track);
+            body.put("xp_required", Integer.parseInt(xpValue.trim()));
+            body.put("reward", new JSONObject(rewardValue));
+            requestInProgress = true;
+            io.execute(() -> {
+                try {
+                    api.post("/api/admin/seasons", body);
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, "Zapisano nagrodę sezonową.", Toast.LENGTH_SHORT).show();
+                        loadModule(findModule("admin-seasons"));
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                    });
+                }
+            });
+        } catch (Exception error) {
+            Toast.makeText(this, "Nieprawidłowa wartość XP lub JSON nagrody: " + error.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void showCreateSeasonDialog() {
+        EditText month = input("YYYY-MM", InputType.TYPE_CLASS_TEXT);
+        month.setText("2027-01");
+        EditText name = input("Nazwa sezonu", InputType.TYPE_CLASS_TEXT);
+        EditText subtitle = input("Podtytuł", InputType.TYPE_CLASS_TEXT);
+        EditText theme = input("Motyw", InputType.TYPE_CLASS_TEXT);
+        theme.setText("neon-frontier");
+        EditText accent = input("#8b5cf6", InputType.TYPE_CLASS_TEXT);
+        accent.setText("#8b5cf6");
+        EditText start = input("Data rozpoczęcia ISO", InputType.TYPE_CLASS_TEXT);
+        start.setText("2027-01-01T00:00:00+01:00");
+        EditText end = input("Data zakończenia ISO", InputType.TYPE_CLASS_TEXT);
+        end.setText("2027-02-01T00:00:00+01:00");
+        EditText price = input("Cena Premium BC", InputType.TYPE_CLASS_NUMBER);
+        price.setText("2100");
+        EditText count = input("Liczba poziomów", InputType.TYPE_CLASS_NUMBER);
+        count.setText("35");
+        LinearLayout form = vertical();
+        form.addView(month); form.addView(name); form.addView(subtitle); form.addView(theme); form.addView(accent);
+        form.addView(start); form.addView(end); form.addView(price); form.addView(count);
+        new android.app.AlertDialog.Builder(this).setTitle("Utwórz sezon").setView(form)
+                .setNegativeButton("Anuluj", null)
+                .setPositiveButton("Utwórz szkic", (dialog, which) ->
+                        createAdminSeason(month.getText().toString(), name.getText().toString(),
+                                subtitle.getText().toString(), theme.getText().toString(), accent.getText().toString(),
+                                start.getText().toString(), end.getText().toString(), price.getText().toString(),
+                                count.getText().toString())).show();
+    }
+
+    private void createAdminSeason(String month, String name, String subtitle, String theme, String accent,
+                                   String start, String end, String price, String count) {
+        if (requestInProgress) return;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("action", "create");
+            body.put("month", month.trim());
+            body.put("name", name.trim());
+            body.put("subtitle", subtitle.trim());
+            body.put("theme", theme.trim());
+            body.put("accent", accent.trim());
+            body.put("starts_at", start.trim());
+            body.put("ends_at", end.trim());
+            body.put("premium_price", Integer.parseInt(price.trim()));
+            body.put("level_count", Integer.parseInt(count.trim()));
+            requestInProgress = true;
+            io.execute(() -> {
+                try {
+                    JSONObject result = api.post("/api/admin/seasons", body);
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        selectedAdminSeasonId = result.optString("id");
+                        Toast.makeText(this, "Utworzono szkic sezonu.", Toast.LENGTH_SHORT).show();
+                        loadModule(findModule("admin-seasons"));
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                    });
+                }
+            });
+        } catch (Exception error) {
+            Toast.makeText(this, "Sprawdź daty, cenę i liczbę poziomów.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void showDuplicateSeasonDialog(String sourceId) {
+        EditText month = input("Miesiąc docelowy YYYY-MM", InputType.TYPE_CLASS_TEXT);
+        month.setText("2027-02");
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Duplikuj sezon")
+                .setMessage("Zostanie utworzony nowy szkic z kopiami poziomów, nagród, zadań i kosmetyków.")
+                .setView(month)
+                .setNegativeButton("Anuluj", null)
+                .setPositiveButton("Utwórz kopię", (dialog, which) -> {
+                    try {
+                        JSONObject body = new JSONObject();
+                        body.put("action", "duplicate");
+                        body.put("id", sourceId);
+                        body.put("month", month.getText().toString().trim());
+                        requestInProgress = true;
+                        io.execute(() -> {
+                            try {
+                                api.post("/api/admin/seasons", body);
+                                runOnUiThread(() -> {
+                                    requestInProgress = false;
+                                    Toast.makeText(this, "Utworzono kopię sezonu.", Toast.LENGTH_SHORT).show();
+                                    loadModule(findModule("admin-seasons"));
+                                });
+                            } catch (Exception error) {
+                                runOnUiThread(() -> {
+                                    requestInProgress = false;
+                                    Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                                });
+                            }
+                        });
+                    } catch (JSONException error) {
+                        Toast.makeText(this, "Nieprawidłowy miesiąc.", Toast.LENGTH_SHORT).show();
+                    }
+                }).show();
     }
 
     private void renderTesters(JSONObject data) {
