@@ -64,6 +64,7 @@ public final class MainActivity extends Activity {
     private String pendingRewardEmoji = "🎁";
     private String pendingRewardLabel = "";
     private String pendingSiteAssetKey = null;
+    private String pendingSeasonAssetName = null;
     private CheckBox screenLockEnabledCheck;
     private EditText screenLockHeadingInput;
     private EditText screenLockMessageInput;
@@ -73,6 +74,7 @@ public final class MainActivity extends Activity {
     private static final int PICK_SCREEN_LOCK_IMAGE = 4108;
     private static final int PICK_REWARD_IMAGE = 4110;
     private static final int PICK_SITE_ASSET_IMAGE = 4111;
+    private static final int PICK_SEASON_ASSET_IMAGE = 4112;
 
     private static final class Module {
         final String id, title, route;
@@ -3458,7 +3460,8 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if ((requestCode != PICK_NATIVE_IMAGE && requestCode != PICK_SCREEN_LOCK_IMAGE &&
-                requestCode != PICK_REWARD_IMAGE && requestCode != PICK_SITE_ASSET_IMAGE) ||
+                requestCode != PICK_REWARD_IMAGE && requestCode != PICK_SITE_ASSET_IMAGE &&
+                requestCode != PICK_SEASON_ASSET_IMAGE) ||
                 resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         try (InputStream input = getContentResolver().openInputStream(uri);
@@ -3472,8 +3475,27 @@ public final class MainActivity extends Activity {
                 if ((requestCode == PICK_REWARD_IMAGE || requestCode == PICK_SITE_ASSET_IMAGE) && total > 900000) {
                     throw new IOException("Grafika jest za duża. Wybierz obraz do 900 KB.");
                 }
+                if (requestCode == PICK_SEASON_ASSET_IMAGE && total > 5000000) {
+                    throw new IOException("Obraz jest za duży do konwersji. Maksymalny rozmiar wejściowy to 5 MB.");
+                }
                 if (total > 2500000) throw new IOException("Grafika jest za duża. Maksymalny rozmiar to 2,5 MB.");
                 output.write(buffer, 0, read);
+            }
+            if (requestCode == PICK_SEASON_ASSET_IMAGE) {
+                Bitmap bitmap = BitmapFactory.decodeByteArray(output.toByteArray(), 0, output.size());
+                if (bitmap == null) throw new IOException("Nie udało się odczytać obrazu.");
+                ByteArrayOutputStream webpOutput = new ByteArrayOutputStream();
+                if (!bitmap.compress(Bitmap.CompressFormat.WEBP, 86, webpOutput)) {
+                    throw new IOException("Nie udało się przekonwertować obrazu do WebP.");
+                }
+                if (webpOutput.size() > 700000) {
+                    throw new IOException("Grafika WebP przekracza limit serwera. Wybierz mniejszy obraz.");
+                }
+                String webp = "data:image/webp;base64," + Base64.encodeToString(webpOutput.toByteArray(), Base64.NO_WRAP);
+                String assetName = pendingSeasonAssetName;
+                pendingSeasonAssetName = null;
+                saveSeasonAssetImage(assetName, webp);
+                return;
             }
             String mime = getContentResolver().getType(uri);
             if ((requestCode == PICK_REWARD_IMAGE || requestCode == PICK_SITE_ASSET_IMAGE) &&
