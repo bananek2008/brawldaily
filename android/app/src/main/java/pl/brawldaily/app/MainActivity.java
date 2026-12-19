@@ -35,6 +35,7 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -74,6 +75,7 @@ public final class MainActivity extends Activity {
     private String pendingRewardLabel = "";
     private String pendingSiteAssetKey = null;
     private String pendingSeasonAssetName = null;
+    private String pendingExportJson = null;
     private CheckBox screenLockEnabledCheck;
     private EditText screenLockHeadingInput;
     private EditText screenLockMessageInput;
@@ -84,6 +86,7 @@ public final class MainActivity extends Activity {
     private static final int PICK_REWARD_IMAGE = 4110;
     private static final int PICK_SITE_ASSET_IMAGE = 4111;
     private static final int PICK_SEASON_ASSET_IMAGE = 4112;
+    private static final int SAVE_DATA_EXPORT = 4113;
 
     private static final class Module {
         final String id, title, route;
@@ -96,6 +99,7 @@ public final class MainActivity extends Activity {
 
     private final Module[] modules = new Module[] {
         new Module("connect", "Konto Brawl Stars", "/api/connect"),
+        new Module("data-export", "Eksport danych konta", "/api/export"),
         new Module("missions", "Misje", "/api/missions/progress"),
         new Module("achievements", "Osiągnięcia", "/api/achievements"),
         new Module("rewards", "Dropy i Boxy", "/api/rewards"),
@@ -671,7 +675,8 @@ public final class MainActivity extends Activity {
                 JSONObject finalEndedSeason = endedSeason;
                 runOnUiThread(() -> {
                     pageContent.removeAllViews();
-                    if ("connect".equals(module.id)) renderConnect(data);
+                    if ("data-export".equals(module.id)) renderDataExport(data);
+                    else if ("connect".equals(module.id)) renderConnect(data);
                     else if ("market".equals(module.id)) renderMarket(data);
                     else if ("seasons".equals(module.id)) renderSeasons(data, finalSeasonTasks, finalSeasonCosmetics, finalEndedSeason);
                     else if ("missions".equals(module.id)) renderMissions(data, finalCatalog);
@@ -705,6 +710,67 @@ public final class MainActivity extends Activity {
                 });
             }
         });
+    }
+
+    private void renderDataExport(JSONObject data) {
+        pageContent.removeAllViews();
+        pendingExportJson = null;
+        addHero("Eksport danych BrawlDaily",
+                "Pobierz kopię danych przypisanych do Twojego konta. Plik JSON zawiera profil, połączone konto, historię BrawlCoins, misje, osiągnięcia, statystyki, znajomych, ulubione i zgłoszenia.");
+        JSONObject profile = data.optJSONArray("profile") == null ? null : data.optJSONArray("profile").optJSONObject(0);
+        JSONObject linked = data.optJSONArray("linkedAccount") == null ? null : data.optJSONArray("linkedAccount").optJSONObject(0);
+        addMetric("Profil", profile == null ? "Brak" : "Dostępny", "Dane profilu użytkownika.");
+        addMetric("Konto Brawl Stars", linked == null ? "Niepołączone" : linked.optString("name", linked.optString("tag")),
+                "Informacje o powiązanym koncie.");
+        addMetric("Transakcje BrawlCoins", String.valueOf(data.optJSONArray("ledger") == null ? 0 : data.optJSONArray("ledger").length()),
+                "Historia wszystkich zapisanych transakcji.");
+        addMetric("Odebrane misje", String.valueOf(data.optJSONArray("missionClaims") == null ? 0 : data.optJSONArray("missionClaims").length()),
+                "Historia odebranych nagród za misje.");
+        addMetric("Osiągnięcia", String.valueOf(data.optJSONArray("achievements") == null ? 0 : data.optJSONArray("achievements").length()),
+                "Odblokowane i odebrane osiągnięcia.");
+        addMetric("Bitwy i migawki", String.valueOf(data.optJSONArray("battles") == null ? 0 : data.optJSONArray("battles").length()) +
+                " / " + String.valueOf(data.optJSONArray("snapshots") == null ? 0 : data.optJSONArray("snapshots").length()),
+                "Zapisane statystyki i historia bitew.");
+        try {
+            pendingExportJson = data.toString(2);
+        } catch (JSONException error) {
+            pendingExportJson = data.toString();
+        }
+        final int exportLength = pendingExportJson.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+        addTextCard("Plik zostanie zapisany lokalnie jako brawldaily-export.json. Rozmiar kopii: " +
+                String.format(Locale.ROOT, "%.1f KB", exportLength / 1024.0), MUTED);
+        addCard(actionButton("Zapisz eksport JSON na telefonie", this::chooseExportDestination),
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)));
+        addTextCard("Eksport zawiera prywatne dane konta. Zapisz plik w bezpiecznym miejscu i nie udostępniaj go publicznie.", Color.rgb(255, 190, 110));
+    }
+
+    private void chooseExportDestination() {
+        if (pendingExportJson == null || pendingExportJson.isEmpty()) {
+            Toast.makeText(this, "Najpierw pobierz dane do eksportu.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/json");
+        intent.putExtra(Intent.EXTRA_TITLE, "brawldaily-export.json");
+        try {
+            startActivityForResult(intent, SAVE_DATA_EXPORT);
+        } catch (Exception error) {
+            Toast.makeText(this, "Nie udało się otworzyć wyboru miejsca zapisu.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void writeDataExport(Uri uri) {
+        if (pendingExportJson == null || uri == null) return;
+        try (OutputStream output = getContentResolver().openOutputStream(uri, "w")) {
+            if (output == null) throw new IOException("Nie udało się otworzyć pliku do zapisu.");
+            output.write(pendingExportJson.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            output.flush();
+            Toast.makeText(this, "Eksport BrawlDaily zapisany na telefonie.", Toast.LENGTH_LONG).show();
+            pendingExportJson = null;
+        } catch (Exception error) {
+            Toast.makeText(this, "Nie udało się zapisać eksportu: " + error.getMessage(), Toast.LENGTH_LONG).show();
+        }
     }
 
     private void renderConnect(JSONObject data) {
@@ -4194,6 +4260,11 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == SAVE_DATA_EXPORT) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) writeDataExport(data.getData());
+            else pendingExportJson = null;
+            return;
+        }
         if ((requestCode != PICK_NATIVE_IMAGE && requestCode != PICK_SCREEN_LOCK_IMAGE &&
                 requestCode != PICK_REWARD_IMAGE && requestCode != PICK_SITE_ASSET_IMAGE &&
                 requestCode != PICK_SEASON_ASSET_IMAGE) ||
