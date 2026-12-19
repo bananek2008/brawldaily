@@ -34,3 +34,42 @@ jobs:
 
       - name: Deploy
         run: vercel deploy --prebuilt --prod --archive=tgz --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Verify API-only production rollout
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_URL="https://brawldaily-pl.vercel.app"
+
+          # The old browser UI must be hidden after deployment.
+          for attempt in 1 2 3 4 5; do
+            ROOT_STATUS="$(curl --silent --show-error --location --output /dev/null --write-out '%{http_code}' --max-time 25 "$BASE_URL/")"
+            if [ "$ROOT_STATUS" = "404" ]; then break; fi
+            sleep 5
+          done
+          if [ "$ROOT_STATUS" != "404" ]; then
+            echo "Expected the legacy homepage to return HTTP 404; got $ROOT_STATUS."
+            exit 1
+          fi
+          echo "PASS: / returns HTTP 404 (legacy browser UI is disabled)."
+
+          # /api/me must remain reachable without a session and return
+          # authenticated:false rather than being hidden by API-only mode.
+          ME_STATUS="$(curl --silent --show-error --location --output /tmp/brawldaily-me.json --write-out '%{http_code}' --max-time 25 "$BASE_URL/api/me")"
+          if [ "$ME_STATUS" != "200" ]; then
+            echo "Expected /api/me to return HTTP 200; got $ME_STATUS."
+            cat /tmp/brawldaily-me.json
+            exit 1
+          fi
+          grep -q '"authenticated":false' /tmp/brawldaily-me.json
+          echo "PASS: /api/me remains reachable and reports an unauthenticated session."
+
+          # This route requires authentication; HTTP 401 proves that the
+          # proxy allowed /api/* through and the route's auth guard responded.
+          CATALOG_STATUS="$(curl --silent --show-error --location --output /tmp/brawldaily-catalog.json --write-out '%{http_code}' --max-time 25 "$BASE_URL/api/native/catalog")"
+          if [ "$CATALOG_STATUS" != "401" ]; then
+            echo "Expected the protected catalog API to return HTTP 401 without a session; got $CATALOG_STATUS."
+            cat /tmp/brawldaily-catalog.json
+            exit 1
+          fi
+          echo "PASS: /api/native/catalog remains reachable and enforces authentication."
