@@ -814,21 +814,17 @@ public final class MainActivity extends Activity {
                 linked.optString("lastSyncAt", "Jeszcze nie synchronizowano")), MUTED);
 
         if ("verified".equals(status)) {
-            addCard(actionButton("Synchronizuj konto teraz", this::syncBrawlStarsAccount),
-                    new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+            addCard(actionButton("Synchronizuj konto teraz", this::syncBrawlStarsAccount));
             addTextCard("Konto jest zweryfikowane. BrawlDaily może korzystać z zsynchronizowanych statystyk do naliczania postępu misji i osiągnięć.", Color.rgb(134, 218, 172));
         } else if ("pending".equals(status)) {
             addTextCard("1. Otwórz Brawl Stars i zmień ikonę profilu na inną.\n2. Wróć do BrawlDaily.\n3. Naciśnij „Sprawdź zmianę ikony”.\n\nNie przywracaj poprzedniej ikony przed zakończeniem weryfikacji.", Color.rgb(255, 190, 110));
-            addCard(actionButton("Sprawdź zmianę ikony", () -> verifyBrawlStarsAccount("check")),
-                    new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+            addCard(actionButton("Sprawdź zmianę ikony", () -> verifyBrawlStarsAccount("check")));
         } else {
             addTextCard("Aby potwierdzić, że jesteś właścicielem konta: rozpocznij weryfikację, zmień ikonę profilu w grze na inną, a następnie wróć tutaj i sprawdź zmianę.", MUTED);
-            addCard(actionButton("Rozpocznij weryfikację", () -> verifyBrawlStarsAccount("start")),
-                    new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+            addCard(actionButton("Rozpocznij weryfikację", () -> verifyBrawlStarsAccount("start")));
         }
 
-        addCard(actionButton("Rozłącz konto Brawl Stars", this::unlinkBrawlStarsAccount),
-                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
+        addCard(actionButton("Rozłącz konto Brawl Stars", this::unlinkBrawlStarsAccount));
     }
 
     private void linkBrawlStarsAccount(String rawTag) {
@@ -3904,7 +3900,7 @@ public final class MainActivity extends Activity {
             if (candidates != null) {
                 for (int i = 0; i < candidates.length(); i++) {
                     String id = candidates.optString(i);
-                    if (id.equals(selectedId)) continue;
+                    if (id.equals(selectedNativeElementId)) continue;
                     JSONObject candidate = nativeEditorElements.optJSONObject(id);
                     JSONObject candidateCreated = candidate == null ? null : candidate.optJSONObject("created");
                     if (candidateCreated == null || candidate.optBoolean("deleted")) continue;
