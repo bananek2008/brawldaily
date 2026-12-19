@@ -56,35 +56,84 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
   const applyDocument=useCallback((model:DocumentModel)=>{
     const d=frame.current?.contentDocument
     if(!d)return
+    const setDirectText=(node:HTMLElement,value:string)=>{
+      const texts=Array.from(node.childNodes).filter(child=>child.nodeType===Node.TEXT_NODE)
+      if(texts.length){
+        texts[0].textContent=value
+        texts.slice(1).forEach(child=>child.textContent='')
+      }else if(node.children.length===0){
+        node.textContent=value
+      }else if(value){
+        node.insertBefore(d.createTextNode(value),node.firstChild)
+      }
+    }
     for(const [id,item] of Object.entries(model.elements)){
-      if(item.created&&!d.querySelector('[data-editor-id="'+CSS.escape(id)+'"]')){
+      let node=d.querySelector<HTMLElement>('[data-editor-id="'+CSS.escape(id)+'"]')
+      if(item.deleted){node?.remove();continue}
+      if(item.created&&!node){
         const c=item.created
-        const node=d.createElement(c.type==='button'?'a':c.type==='image'?'img':'div')
-        node.dataset.editorId=id;node.dataset.builderCreated='true'
-        node.style.cssText='position:absolute;left:'+c.x+'px;top:'+c.y+'px;width:'+c.width+'px;height:'+c.height+'px;box-sizing:border-box;z-index:10;'
-        if(c.type==='text'){node.textContent=c.text;node.style.fontSize='20px'}
-        if(c.type==='button'){node.textContent=c.text||'Przycisk';node.setAttribute('href',c.href||'#');node.style.cssText+='display:flex;align-items:center;justify-content:center;border-radius:12px;background:#7c3aed;color:white;font-weight:700;text-decoration:none;padding:12px'}
-        if(c.type==='panel'){node.textContent=c.text||'Nowy panel';node.style.cssText+='border:1px solid #ffffff35;border-radius:18px;background:#171421;padding:16px;color:white'}
+        node=d.createElement(c.type==='button'?'a':c.type==='image'?'img':'div')
+        node.dataset.editorId=id
+        node.dataset.builderCreated='true'
+        node.style.boxSizing='border-box'
+        node.style.zIndex='10'
+        if(c.type==='text')node.style.fontSize='20px'
+        if(c.type==='button')node.style.cssText+='display:flex;align-items:center;justify-content:center;border-radius:12px;background:#7c3aed;color:white;font-weight:700;text-decoration:none;padding:12px'
+        if(c.type==='panel')node.style.cssText+='border:1px solid #ffffff35;border-radius:18px;background:#171421;padding:16px;color:white'
         if(c.type==='shape')node.style.cssText+='border-radius:16px;background:#7c3aed'
-        if(c.type==='image'){node.setAttribute('src',c.image||'');node.setAttribute('alt',c.text||'Nowa grafika');node.style.objectFit='contain'}
+        if(c.type==='image')node.style.objectFit='contain'
+      }
+      if(!node)continue
+
+      if(item.created){
+        const c=item.created
         const root=(c.parentId?d.querySelector<HTMLElement>('[data-editor-id="'+CSS.escape(c.parentId)+'"]'):null)||d.querySelector<HTMLElement>('main')||d.body
         if(getComputedStyle(root).position==='static')root.style.position='relative'
-        root.appendChild(node)
+        if(node.parentElement!==root)root.appendChild(node)
+        node.style.position='absolute'
+        node.style.left=c.x+'px'
+        node.style.top=c.y+'px'
+        node.style.width=c.width+'px'
+        node.style.height=c.height+'px'
+        node.style.boxSizing='border-box'
+        node.style.zIndex='10'
+        if(c.type==='text'||c.type==='button'||c.type==='panel')setDirectText(node,c.text|| (c.type==='button'?'Przycisk':c.type==='panel'?'Nowy panel':''))
+        if(c.type==='button'&&node instanceof HTMLAnchorElement)node.href=c.href||'#'
+        if(c.type==='image'&&node instanceof HTMLImageElement){
+          node.alt=c.text||'Nowa grafika'
+          node.src=c.image||item.image||''
+          node.style.objectFit='contain'
+        }
       }
-      const node=d.querySelector<HTMLElement>('[data-editor-id="'+CSS.escape(id)+'"]')
-      if(!node)continue
-      if(item.deleted){node.remove();continue}
-      if(item.countdown===true)node.dataset.editorCountdown='true';else if(item.countdown===false&&node.dataset.builderCreated==='true')delete node.dataset.editorCountdown
+
+      if(item.countdown===true)node.dataset.editorCountdown='true'
+      else if(item.countdown===false){
+        delete node.dataset.editorCountdown
+        delete node.dataset.editorCountdownEnd
+      }
       if(item.countdownEnd)node.dataset.editorCountdownEnd=item.countdownEnd
       if(item.hidden!=null)node.hidden=item.hidden
-      if(item.text!=null&&node.tagName!=='IMG'){
-        const texts=Array.from(node.childNodes).filter(n=>n.nodeType===Node.TEXT_NODE)
-        if(texts.length){texts[0].textContent=item.text;texts.slice(1).forEach(n=>n.textContent='')}
-        else if(node.children.length===0)node.textContent=item.text
+      if(item.text!=null&&node.tagName!=='IMG')setDirectText(node,item.text)
+
+      const oldKeys=(node.dataset.bdEditorAppliedStyles||'').split(',').filter(Boolean)
+      oldKeys.forEach(key=>node.style.removeProperty(key))
+      const appliedKeys:string[]=[]
+      if(item.style)for(const [key,value] of Object.entries(item.style)){
+        const cssKey=key.replace(/[A-Z]/g,match=>'-'+match.toLowerCase())
+        node.style.setProperty(cssKey,value,'important')
+        appliedKeys.push(cssKey)
       }
-      if(item.style)for(const [key,value] of Object.entries(item.style))node.style.setProperty(key.replace(/[A-Z]/g,m=>'-'+m.toLowerCase()),value,'important')
-      if(item.image){if(node instanceof HTMLImageElement)node.src=item.image;else{const image=node.querySelector('img');if(image)image.src=item.image;else node.style.backgroundImage='url("'+item.image+'")'}}
-      if(item.href&&node instanceof HTMLAnchorElement)node.href=item.href
+      node.dataset.bdEditorAppliedStyles=appliedKeys.join(',')
+
+      if(item.image){
+        if(node instanceof HTMLImageElement)node.src=item.image
+        else{
+          const image=node.querySelector('img')
+          if(image)image.src=item.image
+          else node.style.backgroundImage='url("'+item.image+'")'
+        }
+      }
+      if(item.href!=null&&node instanceof HTMLAnchorElement)node.href=item.href
     }
   },[])
   const load=useCallback(async(target:string)=>{
@@ -100,8 +149,21 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
   useEffect(()=>{
     const onMessage=(event:MessageEvent)=>{
       if(event.origin!==location.origin)return
-      if(event.data?.type==='bd-editor-route'&&typeof event.data.path==='string'&&event.data.path.startsWith('/')&&event.data.path!==page){setPage(event.data.path)}
-      if(event.data?.type==='bd-editor-navigate'&&typeof event.data.href==='string'){try{const destination=new URL(event.data.href,location.origin);if(destination.origin===location.origin){if(JSON.stringify(doc)!==JSON.stringify(savedDoc)&&!confirm('Masz niezapisane zmiany. Odrzucić je i przejść do kolejnej zakładki?'))return;send({type:'bd-editor-go',href:destination.pathname+destination.search+destination.hash})}}catch{setNote('Nieprawidłowy adres docelowy.')}}
+      if(event.data?.type==='bd-editor-route'&&typeof event.data.path==='string'&&event.data.path.startsWith('/')&&event.data.path!==page){
+        const nextPath=event.data.path
+        if(saveInFlight.current){
+          send({type:'bd-editor-go',href:page})
+          setNote('Trwa zapisywanie zmian. Zaczekaj, aż zapis się zakończy, przed zmianą zakładki.')
+          return
+        }
+        if(JSON.stringify(doc)!==JSON.stringify(savedDoc)&&!confirm('Masz niezapisane zmiany. Odrzucić je i przejść do kolejnej zakładki?')){
+          send({type:'bd-editor-go',href:page})
+          setNote('Pozostawiono bieżącą stronę. Najpierw zapisz zmiany.')
+          return
+        }
+        setPage(nextPath)
+      }
+      if(event.data?.type==='bd-editor-navigate'&&typeof event.data.href==='string'){try{const destination=new URL(event.data.href,location.origin);if(destination.origin===location.origin){if(saveInFlight.current){send({type:'bd-editor-go',href:page});setNote('Trwa zapisywanie zmian. Zaczekaj przed przejściem dalej.');return}if(JSON.stringify(doc)!==JSON.stringify(savedDoc)&&!confirm('Masz niezapisane zmiany. Odrzucić je i przejść do kolejnej zakładki?'))return;send({type:'bd-editor-go',href:destination.pathname+destination.search+destination.hash})}}catch{setNote('Nieprawidłowy adres docelowy.')}}
       if(event.data?.type==='bd-editor-select'){setSelected(event.data as Selected);setActiveTool(current=>current==='layers'?'layers':'content');setShowAdd(false);setPageElements(readPageElements())}
       if(event.data?.type==='bd-editor-clear'){setSelected(null);setActiveTool(null)}
       if(event.data?.type==='bd-editor-open-admin'){onExit?.()}
@@ -203,7 +265,16 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
     if(!file||!selected)return
     if(!/^image\/(png|jpeg|webp|gif)$/.test(file.type)||file.size>2.5*1024*1024){setNote('Wybierz PNG, JPG, WebP lub GIF do 2,5 MB, aby zmieścić się w limicie zapisu.');return}
     const reader=new FileReader()
-    reader.onload=()=>{if(typeof reader.result!=='string')return;patch(selected.id,{image:reader.result});setNote('Grafika podmieniona. Zmiana zapisze się automatycznie.')}
+    reader.onload=()=>{
+      if(typeof reader.result!=='string')return
+      const image=reader.result
+      const value:Partial<BuilderElement>=selectedConfig?.created
+        ?{image,created:{...selectedConfig.created,image}}
+        :{image}
+      patch(selected.id,value)
+      setSelected(current=>current?.id===selected.id?{...current,image}:current)
+      setNote('Grafika podmieniona. Podgląd, panel właściwości i zapis zostały zsynchronizowane.')
+    }
     reader.readAsDataURL(file)
   }
   const deleteSelected=()=>{if(!selected)return;patch(selected.id,{deleted:true});setSelected(null);setActiveTool(null);setNote('Element usunięty. Możesz cofnąć ↶; usunięcie zapisze się automatycznie.')}
@@ -261,11 +332,11 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
       {(activeTool==='layers'||(!!selected&&!!activeTool))?<section className="col-start-1 row-start-2 max-h-[28dvh] min-h-0 overflow-y-auto rounded-xl border border-white/15 bg-[#10131df5] p-2.5 shadow-2xl sm:p-3" style={{touchAction:'pan-y'}}>
         <div className="mb-2 flex items-center justify-between gap-2"><div className="truncate text-xs font-black">{activeTool==='layers'?'🗂️ WARSTWY I ELEMENTY':'✏️ '+(selected?.tag||'').toUpperCase()+' · '+(tools.find(([, ,tool])=>tool===activeTool)?.[1]||'')}</div><button className="rounded-full border border-white/15 px-2 py-1 text-xs" onClick={()=>setActiveTool(null)}>Zwiń ✕</button></div>
               {activeTool==='layers'&&<div className="space-y-2"><div className="flex items-center gap-2"><input className="h-9 min-w-0 flex-1 rounded-xl border border-white/15 bg-[#191c28] px-3 text-xs text-white outline-none focus:border-cyan-400" value={layerQuery} onChange={e=>setLayerQuery(e.target.value)} placeholder="Szukaj elementu na stronie…" aria-label="Szukaj elementu na stronie"/><button className="h-9 shrink-0 rounded-xl border border-white/15 px-3 text-xs" title="Odśwież listę" onClick={()=>setPageElements(readPageElements())}>↻</button><span className="shrink-0 text-[10px] text-white/50">{visiblePageElements.length}/{pageElements.length}</span></div>{visiblePageElements.length===0?<p className="rounded-xl bg-white/5 p-3 text-xs text-white/55">{pageElements.length?'Nie znaleziono pasujących elementów.':'Nie znaleziono edytowalnych elementów na tej stronie.'}</p>:<div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">{visiblePageElements.map(item=><button key={item.id} title={item.label} onClick={()=>send({type:'bd-editor-select-id',id:item.id})} className={'min-w-0 truncate rounded-xl border px-2.5 py-2 text-left text-[11px] transition '+(selected?.id===item.id?'border-cyan-300 bg-cyan-950/70 text-white':'border-white/10 bg-white/5 text-white/75 hover:border-cyan-300/50')}>{item.label}</button>)}</div>}{pageElements.length>100&&<p className="text-[10px] text-white/40">Lista pokazuje maksymalnie 100 dopasowań. Wpisz nazwę, aby zawęzić wyniki.</p>}</div>}
-              {activeTool==='content'&&<div className="space-y-3">{selectedConfig?.created?.type==='text'&&<label className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-3 text-xs font-bold"><input type="checkbox" checked={!!selectedConfig?.countdown} onChange={e=>patch(selected.id,{countdown:e.target.checked,countdownEnd:e.target.checked?(selectedConfig?.countdownEnd||new Date(Date.now()+3600000).toISOString()):undefined})}/>⏳ Ten tekst ma być odliczaniem</label>}{(selected.countdown||selectedConfig?.countdown)?<label className="block text-xs font-bold text-white/75">🗓️ Data i godzina zakończenia odliczania<input className={field} type="datetime-local" value={selectedConfig?.countdownEnd?new Date(new Date(selectedConfig.countdownEnd).getTime()-new Date(selectedConfig.countdownEnd).getTimezoneOffset()*60000).toISOString().slice(0,16):''} onFocus={beginEdit} onChange={e=>patchLive(selected.id,{countdownEnd:e.target.value?new Date(e.target.value).toISOString():undefined})}/><span className="mt-1 block text-[10px] text-white/45">Odliczanie aktualizuje się automatycznie. Edytujesz datę i godzinę końcową, nie wyświetlany tekst.</span></label>:selected.canEditText||selectedConfig?.created?<label className="block text-xs font-bold text-white/70">Tekst<textarea className="mt-1 min-h-20 w-full rounded-xl border border-white/15 bg-[#191c28] p-3 text-sm text-white" value={selectedConfig?.created?.text??selectedConfig?.text??selected.text} onFocus={beginEdit} onChange={e=>changeText(e.target.value)}/></label>:<p className="text-xs text-white/60">Ten element nie zawiera własnego tekstu. Wybierz dwukrotnym kliknięciem konkretny napis wewnątrz.</p>}</div>}
-      {activeTool==='appearance'&&<div className="grid grid-cols-2 gap-3"><label className="text-xs font-bold text-white/70">Kolor tekstu<input className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#191c28] p-1" type="color" value={selectedConfig?.style?.color||selected.style.color||'#ffffff'} onPointerDown={beginEdit} onChange={e=>updateStyleLive('color',e.target.value)}/></label><label className="text-xs font-bold text-white/70">Kolor tła<input className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#191c28] p-1" type="color" value={selectedConfig?.style?.backgroundColor||selected.style.backgroundColor||'#171421'} onPointerDown={beginEdit} onChange={e=>updateStyleLive('backgroundColor',e.target.value)}/></label><label className="text-xs font-bold text-white/70">Kolor obramowania<input className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#191c28] p-1" type="color" value={selectedConfig?.style?.borderColor||selected.style.borderColor||'#ffffff'} onPointerDown={beginEdit} onChange={e=>updateStyleLive('borderColor',e.target.value)}/></label><label className="text-xs font-bold text-white/70">Grubość obramowania<div className="mt-2">{range('','borderWidth',0,12,'px')}</div></label><div className="col-span-2">{range('Rozmiar tekstu','fontSize',8,96,'px')}</div><label className="text-xs font-bold text-white/70">Grubość tekstu<select className={field} value={selectedConfig?.style?.fontWeight||selected.style.fontWeight||'400'} onFocus={beginEdit} onChange={e=>updateStyleLive('fontWeight',e.target.value)}><option value="300">Lekki</option><option value="400">Normalny</option><option value="600">Półgruby</option><option value="700">Gruby</option><option value="900">Bardzo gruby</option></select></label><label className="text-xs font-bold text-white/70">Wyrównanie tekstu<select className={field} value={selectedConfig?.style?.textAlign||selected.style.textAlign||'left'} onFocus={beginEdit} onChange={e=>updateStyleLive('textAlign',e.target.value)}><option value="left">Do lewej</option><option value="center">Środek</option><option value="right">Do prawej</option><option value="justify">Wyjustuj</option></select></label><div className="col-span-2">{range('Zaokrąglenie','borderRadius',0,100,'px')}</div><div className="col-span-2">{range('Przezroczystość','opacity',0,100,'%')}</div><label className="text-xs font-bold text-white/70">Styl tekstu<select className={field} value={selectedConfig?.style?.fontStyle||selected.style.fontStyle||'normal'} onFocus={beginEdit} onChange={e=>updateStyleLive('fontStyle',e.target.value)}><option value="normal">Normalny</option><option value="italic">Kursywa</option></select></label><label className="text-xs font-bold text-white/70">Dekoracja tekstu<select className={field} value={selectedConfig?.style?.textDecoration||selected.style.textDecoration||'none'} onFocus={beginEdit} onChange={e=>updateStyleLive('textDecoration',e.target.value)}><option value="none">Brak</option><option value="underline">Podkreślenie</option><option value="line-through">Przekreślenie</option><option value="overline">Nadkreślenie</option></select></label><label className="text-xs font-bold text-white/70">Wielkość liter<select className={field} value={selectedConfig?.style?.textTransform||selected.style.textTransform||'none'} onFocus={beginEdit} onChange={e=>updateStyleLive('textTransform',e.target.value)}><option value="none">Bez zmian</option><option value="uppercase">WIELKIE</option><option value="lowercase">małe</option><option value="capitalize">Pierwsze litery</option></select></label><label className="text-xs font-bold text-white/70">Krój pisma<select className={field} value={selectedConfig?.style?.fontFamily||selected.style.fontFamily||'inherit'} onFocus={beginEdit} onChange={e=>updateStyleLive('fontFamily',e.target.value)}><option value="inherit">Domyślny</option><option value="Arial, sans-serif">Arial</option><option value="Georgia, serif">Georgia</option><option value="Impact, sans-serif">Impact</option><option value="monospace">Monospace</option></select></label><label className="col-span-2 text-xs font-bold text-white/70">Cień tekstu<input className={field} value={selectedConfig?.style?.textShadow||''} placeholder="0 2px 6px #0008" onFocus={beginEdit} onChange={e=>updateStyleLive('textShadow',e.target.value)}/></label><label className="col-span-2 text-xs font-bold text-white/70">Cień elementu<input className={field} value={selectedConfig?.style?.boxShadow||''} placeholder="0 8px 24px #0006" onFocus={beginEdit} onChange={e=>updateStyleLive('boxShadow',e.target.value)}/></label></div>}
-      {activeTool==='image'&&<div className="space-y-3"><label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-cyan-300/40 bg-cyan-400/5 text-sm font-bold">📷 Wczytaj / podmień grafikę<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" onChange={e=>{upload(e.target.files?.[0]);e.currentTarget.value=''}}/></label>{selected.image&&<img src={selected.image} alt="" className="max-h-24 w-full rounded-lg object-contain"/>}<label className="block text-xs font-bold text-white/70">Kadrowanie<select className={field} value={selectedConfig?.style?.objectFit||crop} onFocus={beginEdit} onChange={e=>{setCrop(e.target.value);updateStyleLive('objectFit',e.target.value)}}><option value="contain">Cała grafika</option><option value="cover">Wypełnij i przytnij</option><option value="fill">Rozciągnij</option></select></label><label className="block text-xs font-bold text-white/70">Pozycja kadru<select className={field} value={selectedConfig?.style?.objectPosition||'center'} onFocus={beginEdit} onChange={e=>updateStyleLive('objectPosition',e.target.value)}><option>center</option><option>top</option><option>bottom</option><option>left</option><option>right</option></select></label></div>}
-      {activeTool==='size'&&<div className="space-y-3"><p className="text-xs text-white/55">Przesuwaj palcem po elemencie. Zmiana rozmiaru działa uchwytami zaznaczenia.</p>{range('Szerokość','width',8,1600,'px')}{range('Wysokość','height',8,1600,'px')}{range('Obrót','rotate',-180,180,'deg')}<button className="rounded-xl border border-white/15 px-3 py-2 text-xs" onClick={()=>patch(selected.id,{style:{...(selectedConfig?.style||{}),translate:'0px 0px',rotate:'0deg',scale:'1'}})}>🔄 Reset transformacji</button></div>}
-      {activeTool==='action'&&<div className="space-y-3">
+              {selected&&activeTool==='content'&&<div className="space-y-3">{selectedConfig?.created?.type==='text'&&<label className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-3 text-xs font-bold"><input type="checkbox" checked={!!selectedConfig?.countdown} onChange={e=>patch(selected.id,{countdown:e.target.checked,countdownEnd:e.target.checked?(selectedConfig?.countdownEnd||new Date(Date.now()+3600000).toISOString()):undefined})}/>⏳ Ten tekst ma być odliczaniem</label>}{(selected.countdown||selectedConfig?.countdown)?<label className="block text-xs font-bold text-white/75">🗓️ Data i godzina zakończenia odliczania<input className={field} type="datetime-local" value={selectedConfig?.countdownEnd?new Date(new Date(selectedConfig.countdownEnd).getTime()-new Date(selectedConfig.countdownEnd).getTimezoneOffset()*60000).toISOString().slice(0,16):''} onFocus={beginEdit} onChange={e=>patchLive(selected.id,{countdownEnd:e.target.value?new Date(e.target.value).toISOString():undefined})}/><span className="mt-1 block text-[10px] text-white/45">Odliczanie aktualizuje się automatycznie. Edytujesz datę i godzinę końcową, nie wyświetlany tekst.</span></label>:selected.canEditText||selectedConfig?.created?<label className="block text-xs font-bold text-white/70">Tekst<textarea className="mt-1 min-h-20 w-full rounded-xl border border-white/15 bg-[#191c28] p-3 text-sm text-white" value={selectedConfig?.created?.text??selectedConfig?.text??selected.text} onFocus={beginEdit} onChange={e=>changeText(e.target.value)}/></label>:<p className="text-xs text-white/60">Ten element nie zawiera własnego tekstu. Wybierz dwukrotnym kliknięciem konkretny napis wewnątrz.</p>}</div>}
+      {selected&&activeTool==='appearance'&&<div className="grid grid-cols-2 gap-3"><label className="text-xs font-bold text-white/70">Kolor tekstu<input className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#191c28] p-1" type="color" value={selectedConfig?.style?.color||selected.style.color||'#ffffff'} onPointerDown={beginEdit} onChange={e=>updateStyleLive('color',e.target.value)}/></label><label className="text-xs font-bold text-white/70">Kolor tła<input className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#191c28] p-1" type="color" value={selectedConfig?.style?.backgroundColor||selected.style.backgroundColor||'#171421'} onPointerDown={beginEdit} onChange={e=>updateStyleLive('backgroundColor',e.target.value)}/></label><label className="text-xs font-bold text-white/70">Kolor obramowania<input className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#191c28] p-1" type="color" value={selectedConfig?.style?.borderColor||selected.style.borderColor||'#ffffff'} onPointerDown={beginEdit} onChange={e=>updateStyleLive('borderColor',e.target.value)}/></label><label className="text-xs font-bold text-white/70">Grubość obramowania<div className="mt-2">{range('','borderWidth',0,12,'px')}</div></label><div className="col-span-2">{range('Rozmiar tekstu','fontSize',8,96,'px')}</div><label className="text-xs font-bold text-white/70">Grubość tekstu<select className={field} value={selectedConfig?.style?.fontWeight||selected.style.fontWeight||'400'} onFocus={beginEdit} onChange={e=>updateStyleLive('fontWeight',e.target.value)}><option value="300">Lekki</option><option value="400">Normalny</option><option value="600">Półgruby</option><option value="700">Gruby</option><option value="900">Bardzo gruby</option></select></label><label className="text-xs font-bold text-white/70">Wyrównanie tekstu<select className={field} value={selectedConfig?.style?.textAlign||selected.style.textAlign||'left'} onFocus={beginEdit} onChange={e=>updateStyleLive('textAlign',e.target.value)}><option value="left">Do lewej</option><option value="center">Środek</option><option value="right">Do prawej</option><option value="justify">Wyjustuj</option></select></label><div className="col-span-2">{range('Zaokrąglenie','borderRadius',0,100,'px')}</div><div className="col-span-2">{range('Przezroczystość','opacity',0,100,'%')}</div><label className="text-xs font-bold text-white/70">Styl tekstu<select className={field} value={selectedConfig?.style?.fontStyle||selected.style.fontStyle||'normal'} onFocus={beginEdit} onChange={e=>updateStyleLive('fontStyle',e.target.value)}><option value="normal">Normalny</option><option value="italic">Kursywa</option></select></label><label className="text-xs font-bold text-white/70">Dekoracja tekstu<select className={field} value={selectedConfig?.style?.textDecoration||selected.style.textDecoration||'none'} onFocus={beginEdit} onChange={e=>updateStyleLive('textDecoration',e.target.value)}><option value="none">Brak</option><option value="underline">Podkreślenie</option><option value="line-through">Przekreślenie</option><option value="overline">Nadkreślenie</option></select></label><label className="text-xs font-bold text-white/70">Wielkość liter<select className={field} value={selectedConfig?.style?.textTransform||selected.style.textTransform||'none'} onFocus={beginEdit} onChange={e=>updateStyleLive('textTransform',e.target.value)}><option value="none">Bez zmian</option><option value="uppercase">WIELKIE</option><option value="lowercase">małe</option><option value="capitalize">Pierwsze litery</option></select></label><label className="text-xs font-bold text-white/70">Krój pisma<select className={field} value={selectedConfig?.style?.fontFamily||selected.style.fontFamily||'inherit'} onFocus={beginEdit} onChange={e=>updateStyleLive('fontFamily',e.target.value)}><option value="inherit">Domyślny</option><option value="Arial, sans-serif">Arial</option><option value="Georgia, serif">Georgia</option><option value="Impact, sans-serif">Impact</option><option value="monospace">Monospace</option></select></label><label className="col-span-2 text-xs font-bold text-white/70">Cień tekstu<input className={field} value={selectedConfig?.style?.textShadow||''} placeholder="0 2px 6px #0008" onFocus={beginEdit} onChange={e=>updateStyleLive('textShadow',e.target.value)}/></label><label className="col-span-2 text-xs font-bold text-white/70">Cień elementu<input className={field} value={selectedConfig?.style?.boxShadow||''} placeholder="0 8px 24px #0006" onFocus={beginEdit} onChange={e=>updateStyleLive('boxShadow',e.target.value)}/></label></div>}
+      {selected&&activeTool==='image'&&<div className="space-y-3"><label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-cyan-300/40 bg-cyan-400/5 text-sm font-bold">📷 Wczytaj / podmień grafikę<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" onChange={e=>{upload(e.target.files?.[0]);e.currentTarget.value=''}}/></label>{selected.image&&<img src={selected.image} alt="" className="max-h-24 w-full rounded-lg object-contain"/>}<label className="block text-xs font-bold text-white/70">Kadrowanie<select className={field} value={selectedConfig?.style?.objectFit||crop} onFocus={beginEdit} onChange={e=>{setCrop(e.target.value);updateStyleLive('objectFit',e.target.value)}}><option value="contain">Cała grafika</option><option value="cover">Wypełnij i przytnij</option><option value="fill">Rozciągnij</option></select></label><label className="block text-xs font-bold text-white/70">Pozycja kadru<select className={field} value={selectedConfig?.style?.objectPosition||'center'} onFocus={beginEdit} onChange={e=>updateStyleLive('objectPosition',e.target.value)}><option>center</option><option>top</option><option>bottom</option><option>left</option><option>right</option></select></label></div>}
+      {selected&&activeTool==='size'&&<div className="space-y-3"><p className="text-xs text-white/55">Przesuwaj palcem po elemencie. Zmiana rozmiaru działa uchwytami zaznaczenia.</p>{range('Szerokość','width',8,1600,'px')}{range('Wysokość','height',8,1600,'px')}{range('Obrót','rotate',-180,180,'deg')}<button className="rounded-xl border border-white/15 px-3 py-2 text-xs" onClick={()=>patch(selected.id,{style:{...(selectedConfig?.style||{}),translate:'0px 0px',rotate:'0deg',scale:'1'}})}>🔄 Reset transformacji</button></div>}
+      {selected&&activeTool==='action'&&<div className="space-y-3">
         <label className="block text-xs font-bold text-white/70">Działanie po kliknięciu<select className={field} value={selectedConfig?.action||'navigate'} onFocus={beginEdit} onChange={e=>{const value=e.target.value;if(value==='navigate')patch(selected.id,{action:undefined,targetId:undefined});else patchMany([{id:selected.id,value:{action:value as 'open'|'close'|'toggle'}},...((value==='open'||value==='toggle')&&selectedConfig?.targetId?[{id:selectedConfig.targetId,value:{hidden:true}}]:[])])}}><option value="navigate">Otwórz adres / normalna funkcja</option><option value="open">Otwórz wybrany element</option><option value="close">Zamknij wybrany element</option><option value="toggle">Przełącz widoczność elementu</option></select></label>
         {selectedConfig?.action&&<>
           <label className="block text-xs font-bold text-white/70">Element, którym ten przycisk steruje<select className={field} value={selectedConfig.targetId||''} onFocus={beginEdit} onChange={e=>{const id=e.target.value;patchMany([{id:selected.id,value:{targetId:id}},...(id&&(selectedConfig.action==='open'||selectedConfig.action==='toggle')?[{id,value:{hidden:true}}]:[])])}}><option value="">Wybierz element ze strony…</option>{pageElements.filter(item=>item.id!==selected.id).map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
