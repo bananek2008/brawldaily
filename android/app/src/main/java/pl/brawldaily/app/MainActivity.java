@@ -1932,8 +1932,16 @@ public final class MainActivity extends Activity {
             LinearLayout panel = card();
             panel.addView(text(item.optString("emoji", "🎁") + "  " +
                     item.optString("display_name", item.optString("item_id")), 14, WHITE, true));
+            String imageData = item.optString("image_data_url", "");
             panel.addView(text("ID: " + item.optString("item_id") + "  ·  " +
-                    (item.optString("image_data_url").isEmpty() ? "Brak grafiki" : "Grafika zapisana"), 10, MUTED, false));
+                    (imageData.isEmpty() ? "Brak grafiki" : "Grafika zapisana"), 10, MUTED, false));
+            Bitmap imagePreview = decodeEditorImage(imageData);
+            if (imagePreview != null) {
+                ImageView preview = new ImageView(this);
+                preview.setImageBitmap(imagePreview);
+                preview.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+                panel.addView(preview, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(110)));
+            }
             panel.addView(actionButton("Edytuj / podmień grafikę", () -> showRewardAssetDialog(item)));
             addCard(panel);
         }
