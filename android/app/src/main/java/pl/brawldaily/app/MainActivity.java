@@ -95,6 +95,7 @@ public final class MainActivity extends Activity {
     }
 
     private final Module[] modules = new Module[] {
+        new Module("connect", "Konto Brawl Stars", "/api/connect"),
         new Module("missions", "Misje", "/api/missions/progress"),
         new Module("achievements", "Osiągnięcia", "/api/achievements"),
         new Module("rewards", "Dropy i Boxy", "/api/rewards"),
@@ -524,6 +525,7 @@ public final class MainActivity extends Activity {
         nav.setPadding(dp(8), dp(9), dp(8), dp(12));
         nav.setBackgroundColor(Color.rgb(17, 13, 26));
         addNavButton(nav, "Start", "home");
+        addNavButton(nav, "Konto BS", "connect");
         addNavButton(nav, "Misje", "missions");
         addNavButton(nav, "Market", "market");
         addNavButton(nav, "BrawlCoins", "wallet");
@@ -635,6 +637,7 @@ public final class MainActivity extends Activity {
                 "Dane profilu są wczytywane z dotychczasowego konta.");
         addMetric("Saldo BrawlCoins", me.optString("balance", "0") + " BC",
                 "Otwórz portfel, aby zobaczyć pełną historię.");
+        addSectionCard("Konto Brawl Stars", "Połącz grę, zweryfikuj własność konta i synchronizuj postęp.", "connect");
         addSectionCard("Misje i osiągnięcia", "Sprawdź postęp i odbieraj nagrody za aktywność.", "missions");
         addSectionCard("Dropy i Boxy", "Otwórz dostępne nagrody i sprawdź stan programu.", "rewards");
         addSectionCard("Market i ekwipunek", "Przeglądaj przedmioty oraz wyposażenie.", "market");
@@ -665,7 +668,8 @@ public final class MainActivity extends Activity {
                 JSONObject finalSeasonCosmetics = seasonCosmetics;
                 runOnUiThread(() -> {
                     pageContent.removeAllViews();
-                    if ("market".equals(module.id)) renderMarket(data);
+                    if ("connect".equals(module.id)) renderConnect(data);
+                    else if ("market".equals(module.id)) renderMarket(data);
                     else if ("seasons".equals(module.id)) renderSeasons(data, finalSeasonTasks, finalSeasonCosmetics);
                     else if ("missions".equals(module.id)) renderMissions(data, finalCatalog);
                     else if ("achievements".equals(module.id)) renderAchievements(data, finalCatalog);
@@ -698,6 +702,187 @@ public final class MainActivity extends Activity {
                 });
             }
         });
+    }
+
+    private void renderConnect(JSONObject data) {
+        pageContent.removeAllViews();
+        if (!data.optBoolean("authenticated")) {
+            addTextCard("Zaloguj się, aby połączyć konto Brawl Stars.", Color.rgb(255, 139, 139));
+            return;
+        }
+        JSONObject linked = data.optJSONObject("linked");
+        if (linked == null || linked == JSONObject.NULL) {
+            addHero("Połącz konto Brawl Stars",
+                    "Wpisz swój tag gracza, aby BrawlDaily mogło pobierać prawdziwy postęp, statystyki i dane potrzebne do misji.");
+            LinearLayout form = card();
+            form.addView(text("Tag gracza", 13, ACCENT, true));
+            EditText tag = input("#ABC123XYZ", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+            tag.setSingleLine(true);
+            form.addView(tag);
+            form.addView(text("Znajdziesz go w swoim profilu Brawl Stars pod nazwą gracza. Znak # jest opcjonalny.", 11, MUTED, false));
+            form.addView(actionButton("Znajdź i połącz konto", () -> linkBrawlStarsAccount(tag.getText().toString().trim())),
+                    new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+            addCard(form);
+            addTextCard("Połączenie rozpocznie synchronizację konta. Następnie zweryfikujesz, że to naprawdę Twoje konto, zmieniając ikonę profilu w grze.", MUTED);
+            return;
+        }
+
+        String status = linked.optString("status", "unverified");
+        String statusLabel = "verified".equals(status) ? "Zweryfikowane" :
+                "pending".equals(status) ? "Oczekuje na zmianę ikony" : "Wymaga weryfikacji";
+        int statusColor = "verified".equals(status) ? Color.rgb(134, 218, 172) :
+                "pending".equals(status) ? Color.rgb(255, 190, 110) : ACCENT;
+        addHero(linked.optString("name", "Połączone konto"),
+                "Tag: #" + linked.optString("tag", "—") + "  ·  Status: " + statusLabel);
+        addMetric("Pucharki", linked.optString("trophies", "0"),
+                "Aktualne trofea pobrane z API Brawl Stars.");
+        addMetric("Poziom doświadczenia", linked.optString("expLevel", "0"),
+                "Poziom konta w Brawl Stars.");
+        addMetric("Klub", linked.optString("clubName", "").isEmpty() ? "Brak klubu" : linked.optString("clubName"),
+                "Dane powiązane z aktualnym tagiem.");
+        addTextCard("Status weryfikacji: " + statusLabel, statusColor);
+        addTextCard("Ostatnie odświeżenie: " + linked.optString("refreshedAt",
+                linked.optString("lastSyncAt", "Jeszcze nie synchronizowano")), MUTED);
+
+        if ("verified".equals(status)) {
+            addCard(actionButton("Synchronizuj konto teraz", this::syncBrawlStarsAccount),
+                    new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+            addTextCard("Konto jest zweryfikowane. BrawlDaily może korzystać z zsynchronizowanych statystyk do naliczania postępu misji i osiągnięć.", Color.rgb(134, 218, 172));
+        } else if ("pending".equals(status)) {
+            addTextCard("1. Otwórz Brawl Stars i zmień ikonę profilu na inną.\n2. Wróć do BrawlDaily.\n3. Naciśnij „Sprawdź zmianę ikony”.\n\nNie przywracaj poprzedniej ikony przed zakończeniem weryfikacji.", Color.rgb(255, 190, 110));
+            addCard(actionButton("Sprawdź zmianę ikony", () -> verifyBrawlStarsAccount("check")),
+                    new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+        } else {
+            addTextCard("Aby potwierdzić, że jesteś właścicielem konta: rozpocznij weryfikację, zmień ikonę profilu w grze na inną, a następnie wróć tutaj i sprawdź zmianę.", MUTED);
+            addCard(actionButton("Rozpocznij weryfikację", () -> verifyBrawlStarsAccount("start")),
+                    new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+        }
+
+        addCard(actionButton("Rozłącz konto Brawl Stars", this::unlinkBrawlStarsAccount),
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
+    }
+
+    private void linkBrawlStarsAccount(String rawTag) {
+        String tag = rawTag == null ? "" : rawTag.trim().toUpperCase().replace("#", "").replace("O", "0");
+        if (!tag.matches("[0289PYLQGRJCUV]{3,15}")) {
+            Toast.makeText(this, "Nieprawidłowy tag. Użyj 3–15 znaków z tagu Brawl Stars.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (requestInProgress) return;
+        requestInProgress = true;
+        setStatus("Wyszukiwanie konta Brawl Stars…");
+        io.execute(() -> {
+            try {
+                JSONObject payload = new JSONObject();
+                payload.put("tag", tag);
+                JSONObject response = api.post("/api/connect", payload);
+                JSONObject linked = response.optJSONObject("linked");
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, "Połączono z kontem " +
+                            (linked == null ? tag : linked.optString("name", tag)) + ".", Toast.LENGTH_SHORT).show();
+                    loadModule(findModule("connect"));
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, connectErrorMessage(error), Toast.LENGTH_LONG).show();
+                    setStatus("Nie udało się połączyć konta.");
+                });
+            }
+        });
+    }
+
+    private String connectErrorMessage(Exception error) {
+        String message = error.getMessage() == null ? "" : error.getMessage();
+        if (message.contains("invalid")) return "Tag jest nieprawidłowy. Sprawdź go i spróbuj ponownie.";
+        if (message.contains("not_found")) return "Nie znaleziono gracza o takim tagu.";
+        if (message.contains("rate_limited")) return "Limit zapytań do Brawl Stars. Spróbuj ponownie później.";
+        if (message.contains("unavailable")) return "API Brawl Stars jest chwilowo niedostępne.";
+        if (message.contains("tester_read_only")) return "Konta testerów mają obecnie tylko odczyt danych.";
+        return message.isEmpty() ? "Wystąpił błąd połączenia." : message;
+    }
+
+    private void verifyBrawlStarsAccount(String action) {
+        if (requestInProgress) return;
+        requestInProgress = true;
+        setStatus("Sprawdzanie weryfikacji konta…");
+        io.execute(() -> {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("action", action);
+                JSONObject response = api.post("/api/connect/verify", body);
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    if ("start".equals(action)) {
+                        new android.app.AlertDialog.Builder(this)
+                                .setTitle("Weryfikacja rozpoczęta")
+                                .setMessage("Otwórz Brawl Stars, zmień ikonę profilu na inną i wróć tutaj. Następnie naciśnij „Sprawdź zmianę ikony”.")
+                                .setPositiveButton("Rozumiem", (dialog, which) -> loadModule(findModule("connect")))
+                                .show();
+                    } else if (response.optBoolean("changed") || "verified".equals(response.optString("status"))) {
+                        Toast.makeText(this, "Konto Brawl Stars zostało zweryfikowane.", Toast.LENGTH_LONG).show();
+                        loadModule(findModule("connect"));
+                    } else {
+                        Toast.makeText(this, "Ikona jeszcze się nie zmieniła. Zmień ją w grze i sprawdź ponownie.", Toast.LENGTH_LONG).show();
+                    }
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, connectErrorMessage(error), Toast.LENGTH_LONG).show();
+                    setStatus("Nie udało się zweryfikować konta.");
+                });
+            }
+        });
+    }
+
+    private void syncBrawlStarsAccount() {
+        if (requestInProgress) return;
+        requestInProgress = true;
+        setStatus("Synchronizowanie danych Brawl Stars…");
+        io.execute(() -> {
+            try {
+                api.post("/api/sync", new JSONObject());
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, "Synchronizacja zakończona.", Toast.LENGTH_SHORT).show();
+                    loadModule(findModule("connect"));
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, connectErrorMessage(error), Toast.LENGTH_LONG).show();
+                    setStatus("Synchronizacja nie powiodła się.");
+                });
+            }
+        });
+    }
+
+    private void unlinkBrawlStarsAccount() {
+        if (requestInProgress) return;
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Rozłączyć konto Brawl Stars?")
+                .setMessage("Dane powiązanego konta zostaną odłączone. Historia BrawlDaily i saldo pozostaną na Twoim koncie.")
+                .setNegativeButton("Anuluj", null)
+                .setPositiveButton("Rozłącz", (dialog, which) -> {
+                    requestInProgress = true;
+                    io.execute(() -> {
+                        try {
+                            api.delete("/api/connect", new JSONObject());
+                            runOnUiThread(() -> {
+                                requestInProgress = false;
+                                Toast.makeText(this, "Rozłączono konto Brawl Stars.", Toast.LENGTH_SHORT).show();
+                                loadModule(findModule("connect"));
+                            });
+                        } catch (Exception error) {
+                            runOnUiThread(() -> {
+                                requestInProgress = false;
+                                Toast.makeText(this, connectErrorMessage(error), Toast.LENGTH_LONG).show();
+                            });
+                        }
+                    });
+                }).show();
     }
 
     private void renderMarket(JSONObject data) {
@@ -3796,7 +3981,8 @@ public final class MainActivity extends Activity {
         if (href == null || href.trim().isEmpty()) return;
         String path = href.trim();
         if (path.startsWith("/")) {
-            if (path.startsWith("/missions")) openSection("missions");
+            if (path.startsWith("/connect") || path.startsWith("/brawl-stars")) openSection("connect");
+            else if (path.startsWith("/missions")) openSection("missions");
             else if (path.startsWith("/achievements")) openSection("achievements");
             else if (path.startsWith("/rewards") || path.startsWith("/drops")) openSection("rewards");
             else if (path.startsWith("/market")) openSection("market");
