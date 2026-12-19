@@ -67,6 +67,9 @@ public final class MainActivity extends Activity {
     private String selectedAdminSeasonId = "";
     private JSONObject nativeEditorElements = new JSONObject();
     private String selectedNativeEditorPath = "/native-home";
+    private String nativeEditorSavedJson = "{}";
+    private boolean nativeEditorSaveInFlight = false;
+    private boolean allowEditorNavigationOnce = false;
     private String selectedNativeElementId = null;
     private FrameLayout nativeEditorCanvas;
     private JSONObject nativeHomeElements = new JSONObject();
@@ -535,6 +538,24 @@ public final class MainActivity extends Activity {
     }
 
     private void openSection(String id) {
+        if ("editor".equals(activeSection) && !"editor".equals(id)) {
+            if (nativeEditorSaveInFlight) {
+                Toast.makeText(this, "Trwa zapisywanie edytora. Poczekaj na zakończenie.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (!allowEditorNavigationOnce && nativeEditorHasUnsavedChanges()) {
+                new android.app.AlertDialog.Builder(this)
+                        .setTitle("Niezapisane zmiany w edytorze")
+                        .setMessage("Masz zmiany, których jeszcze nie zapisano. Odrzucić je i przejść do innej sekcji?")
+                        .setNegativeButton("Zostań w edytorze", null)
+                        .setPositiveButton("Odrzuć i przejdź", (dialog, which) -> {
+                            allowEditorNavigationOnce = true;
+                            openSection(id);
+                        }).show();
+                return;
+            }
+            allowEditorNavigationOnce = false;
+        }
         screenLockActive = false;
         activeSection = id;
         buildAppShell();
@@ -4187,6 +4208,33 @@ public final class MainActivity extends Activity {
                 "Znajomi", "Profil", "Ulubione", "Statystyki", "Zgłoszenia"};
     }
 
+    private boolean nativeEditorHasUnsavedChanges() {
+        return nativeEditorElements != null && !nativeEditorElements.toString().equals(nativeEditorSavedJson);
+    }
+
+    private void requestLoadEditorPath(String nextPath) {
+        if (nextPath == null || nextPath.trim().isEmpty()) return;
+        if (nativeEditorSaveInFlight) {
+            Toast.makeText(this, "Trwa zapisywanie edytora. Poczekaj na zakończenie.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Runnable load = () -> {
+            selectedNativeEditorPath = nextPath;
+            selectedNativeElementId = null;
+            loadEditor();
+        };
+        if (nativeEditorHasUnsavedChanges()) {
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("Niezapisane zmiany")
+                    .setMessage("Zmiany na bieżącym ekranie nie zostały zapisane. Odrzucić je i wczytać inną sekcję?")
+                    .setNegativeButton("Anuluj", null)
+                    .setPositiveButton("Odrzuć i wczytaj", (dialog, which) -> load.run())
+                    .show();
+        } else {
+            load.run();
+        }
+    }
+
     private void loadEditor() {
         if (!currentMe.optBoolean("isAdmin")) {
             addTextCard("Brak uprawnień administratora.", Color.rgb(255, 139, 139));
@@ -4200,7 +4248,12 @@ public final class MainActivity extends Activity {
                 JSONObject elements = doc == null ? new JSONObject() : doc.optJSONObject("elements");
                 if (elements == null) elements = new JSONObject();
                 JSONObject values = elements;
-                runOnUiThread(() -> renderNativeEditor(values));
+                runOnUiThread(() -> {
+                    nativeEditorElements = values;
+                    nativeEditorSavedJson = values.toString();
+                    nativeEditorSaveInFlight = false;
+                    renderNativeEditor(values);
+                });
             } catch (Exception error) {
                 runOnUiThread(() -> {
                     pageContent.removeAllViews();
@@ -4226,11 +4279,7 @@ public final class MainActivity extends Activity {
         pageSelectPanel.addView(pageSpinner);
         pageSelectPanel.addView(actionButton("Wczytaj wybraną sekcję", () -> {
             int index = pageSpinner.getSelectedItemPosition();
-            if (index >= 0 && index < pagePaths.length) {
-                if (!pagePaths[index].equals(selectedNativeEditorPath)) selectedNativeElementId = null;
-                selectedNativeEditorPath = pagePaths[index];
-                loadEditor();
-            }
+            if (index >= 0 && index < pagePaths.length) requestLoadEditorPath(pagePaths[index]);
         }));
         addCard(pageSelectPanel);
 
@@ -4269,7 +4318,7 @@ public final class MainActivity extends Activity {
         saveRow.setOrientation(LinearLayout.HORIZONTAL);
         saveRow.addView(actionButton("Zapisz wszystkie zmiany", this::saveNativeEditor),
                 new LinearLayout.LayoutParams(0, dp(52), 1));
-        saveRow.addView(actionButton("Odśwież", () -> loadEditor()),
+        saveRow.addView(actionButton("Odśwież", () -> requestLoadEditorPath(selectedNativeEditorPath)),
                 new LinearLayout.LayoutParams(dp(112), dp(52)));
         addCard(saveRow);
         setStatus("Edytor natywny gotowy. Zaznacz element na planszy, aby go edytować.");
@@ -4673,21 +4722,38 @@ public final class MainActivity extends Activity {
             return;
         }
         try {
+            if (nativeEditorSaveInFlight) {
+                Toast.makeText(this, "Zapis już trwa.", Toast.LENGTH_SHORT).show();
+                return;
+            }
             JSONObject document = new JSONObject();
             document.put("elements", nativeEditorElements);
             JSONObject payload = new JSONObject();
-            payload.put("path", selectedNativeEditorPath);
+            String savePath = selectedNativeEditorPath;
+            String savedSnapshot = nativeEditorElements.toString();
+            payload.put("path", savePath);
             payload.put("document", document);
+            nativeEditorSaveInFlight = true;
             setStatus("Zapisywanie projektu ekranu…");
             io.execute(() -> {
                 try {
                     api.post("/api/site-builder", payload);
                     runOnUiThread(() -> {
-                        setStatus("Zapisano elementy sekcji " + selectedNativeEditorPath + " w PostgreSQL.");
-                        Toast.makeText(this, "Zapisano wszystkie zmiany.", Toast.LENGTH_SHORT).show();
+                        nativeEditorSaveInFlight = false;
+                        nativeEditorSavedJson = savedSnapshot;
+                        boolean moreChanges = nativeEditorHasUnsavedChanges();
+                        setStatus(moreChanges
+                                ? "Zapisano poprzednią wersję. Masz jeszcze nowe, niezapisane zmiany."
+                                : "Zapisano elementy sekcji " + savePath + " w PostgreSQL.");
+                        Toast.makeText(this, moreChanges
+                                ? "Zapisano. Zostały nowe zmiany do zapisania."
+                                : "Zapisano wszystkie zmiany.", Toast.LENGTH_SHORT).show();
                     });
                 } catch (Exception error) {
-                    runOnUiThread(() -> setStatus("Błąd zapisu: " + error.getMessage()));
+                    runOnUiThread(() -> {
+                        nativeEditorSaveInFlight = false;
+                        setStatus("Błąd zapisu: " + error.getMessage());
+                    });
                 }
             });
         } catch (JSONException error) {
