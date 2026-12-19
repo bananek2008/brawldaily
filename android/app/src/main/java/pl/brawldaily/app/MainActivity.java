@@ -60,6 +60,9 @@ public final class MainActivity extends Activity {
     private String selectedNativeElementId = null;
     private FrameLayout nativeEditorCanvas;
     private String pendingScreenLockImageDataUri = null;
+    private String pendingRewardItemId = null;
+    private String pendingRewardEmoji = "🎁";
+    private String pendingRewardLabel = "";
     private CheckBox screenLockEnabledCheck;
     private EditText screenLockHeadingInput;
     private EditText screenLockMessageInput;
@@ -67,6 +70,7 @@ public final class MainActivity extends Activity {
     private ImageView screenLockImagePreview;
     private static final int PICK_NATIVE_IMAGE = 4107;
     private static final int PICK_SCREEN_LOCK_IMAGE = 4108;
+    private static final int PICK_REWARD_IMAGE = 4110;
 
     private static final class Module {
         final String id, title, route;
@@ -98,7 +102,8 @@ public final class MainActivity extends Activity {
         new Module("admin-market", "Zarządzanie Marketem", "/api/admin/market"),
         new Module("admin-rewards", "Konfiguracja nagród", "/api/admin/rewards"),
         new Module("admin-season-content", "Zadania i kosmetyki sezonowe", "/api/admin/seasons/features"),
-        new Module("admin-navigation", "Edytor nawigacji", "/api/nav-config")
+        new Module("admin-navigation", "Edytor nawigacji", "/api/nav-config"),
+        new Module("admin-reward-assets", "Grafiki nagród", "/api/admin/reward-assets")
     };
 
     @Override protected void onCreate(Bundle state) {
@@ -587,6 +592,7 @@ public final class MainActivity extends Activity {
                     else if ("admin-rewards".equals(module.id)) renderAdminRewards(data);
                     else if ("admin-season-content".equals(module.id)) renderAdminSeasonContent(data);
                     else if ("admin-navigation".equals(module.id)) renderAdminNavigation(data);
+                    else if ("admin-reward-assets".equals(module.id)) renderAdminRewardAssets(data);
                     else renderJson(data, module.title);
                     setStatus("Dane pobrane z istniejącego API BrawlDaily.");
                 });
