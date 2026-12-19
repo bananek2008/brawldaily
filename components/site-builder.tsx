@@ -56,35 +56,76 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
   const applyDocument=useCallback((model:DocumentModel)=>{
     const d=frame.current?.contentDocument
     if(!d)return
-    for(const [id,item] of Object.entries(model.elements)){
-      if(item.created&&!d.querySelector('[data-editor-id="'+CSS.escape(id)+'"]')){
-        const c=item.created
-        const node=d.createElement(c.type==='button'?'a':c.type==='image'?'img':'div')
-        node.dataset.editorId=id;node.dataset.builderCreated='true'
-        node.style.cssText='position:absolute;left:'+c.x+'px;top:'+c.y+'px;width:'+c.width+'px;height:'+c.height+'px;box-sizing:border-box;z-index:10;'
-        if(c.type==='text'){node.textContent=c.text;node.style.fontSize='20px'}
-        if(c.type==='button'){node.textContent=c.text||'Przycisk';node.setAttribute('href',c.href||'#');node.style.cssText+='display:flex;align-items:center;justify-content:center;border-radius:12px;background:#7c3aed;color:white;font-weight:700;text-decoration:none;padding:12px'}
-        if(c.type==='panel'){node.textContent=c.text||'Nowy panel';node.style.cssText+='border:1px solid #ffffff35;border-radius:18px;background:#171421;padding:16px;color:white'}
-        if(c.type==='shape')node.style.cssText+='border-radius:16px;background:#7c3aed'
-        if(c.type==='image'){node.setAttribute('src',c.image||'');node.setAttribute('alt',c.text||'Nowa grafika');node.style.objectFit='contain'}
-        const root=(c.parentId?d.querySelector<HTMLElement>('[data-editor-id="'+CSS.escape(c.parentId)+'"]'):null)||d.querySelector<HTMLElement>('main')||d.body
-        if(getComputedStyle(root).position==='static')root.style.position='relative'
-        root.appendChild(node)
+    const setDirectText=(node:HTMLElement,value:string)=>{
+      const texts=Array.from(node.childNodes).filter(child=>child.nodeType===Node.TEXT_NODE)
+      if(texts.length){
+        texts[0].textContent=value
+        texts.slice(1).forEach(child=>child.textContent='')
+      }else if(node.children.length===0){
+        node.textContent=value
+      }else if(value){
+        node.insertBefore(d.createTextNode(value),node.firstChild)
       }
-      const node=d.querySelector<HTMLElement>('[data-editor-id="'+CSS.escape(id)+'"]')
+    }
+    for(const [id,item] of Object.entries(model.elements)){
+      let node=d.querySelector<HTMLElement>('[data-editor-id="'+CSS.escape(id)+'"]')
+      if(item.created&&!node){
+        const c=item.created
+        node=d.createElement(c.type==='button'?'a':c.type==='image'?'img':'div')
+        node.dataset.editorId=id
+        node.dataset.builderCreated='true'
+        node.style.boxSizing='border-box'
+        node.style.zIndex='10'
+      }
       if(!node)continue
       if(item.deleted){node.remove();continue}
-      if(item.countdown===true)node.dataset.editorCountdown='true';else if(item.countdown===false&&node.dataset.builderCreated==='true')delete node.dataset.editorCountdown
+
+      if(item.created){
+        const c=item.created
+        const root=(c.parentId?d.querySelector<HTMLElement>('[data-editor-id="'+CSS.escape(c.parentId)+'"]'):null)||d.querySelector<HTMLElement>('main')||d.body
+        if(getComputedStyle(root).position==='static')root.style.position='relative'
+        if(node.parentElement!==root)root.appendChild(node)
+        node.style.position='absolute'
+        node.style.left=c.x+'px'
+        node.style.top=c.y+'px'
+        node.style.width=c.width+'px'
+        node.style.height=c.height+'px'
+        node.style.boxSizing='border-box'
+        node.style.zIndex='10'
+        if(c.type==='text'||c.type==='button'||c.type==='panel')setDirectText(node,c.text|| (c.type==='button'?'Przycisk':c.type==='panel'?'Nowy panel':''))
+        if(c.type==='button'&&node instanceof HTMLAnchorElement)node.href=c.href||'#'
+        if(c.type==='image'&&node instanceof HTMLImageElement){
+          node.alt=c.text||'Nowa grafika'
+          node.src=c.image||item.image||''
+          node.style.objectFit='contain'
+        }
+      }
+
+      if(item.countdown===true)node.dataset.editorCountdown='true'
+      else if(item.countdown===false&&node.dataset.builderCreated==='true')delete node.dataset.editorCountdown
       if(item.countdownEnd)node.dataset.editorCountdownEnd=item.countdownEnd
       if(item.hidden!=null)node.hidden=item.hidden
-      if(item.text!=null&&node.tagName!=='IMG'){
-        const texts=Array.from(node.childNodes).filter(n=>n.nodeType===Node.TEXT_NODE)
-        if(texts.length){texts[0].textContent=item.text;texts.slice(1).forEach(n=>n.textContent='')}
-        else if(node.children.length===0)node.textContent=item.text
+      if(item.text!=null&&node.tagName!=='IMG')setDirectText(node,item.text)
+
+      const oldKeys=(node.dataset.bdEditorAppliedStyles||'').split(',').filter(Boolean)
+      oldKeys.forEach(key=>node.style.removeProperty(key))
+      const appliedKeys:string[]=[]
+      if(item.style)for(const [key,value] of Object.entries(item.style)){
+        const cssKey=key.replace(/[A-Z]/g,match=>'-'+match.toLowerCase())
+        node.style.setProperty(cssKey,value,'important')
+        appliedKeys.push(cssKey)
       }
-      if(item.style)for(const [key,value] of Object.entries(item.style))node.style.setProperty(key.replace(/[A-Z]/g,m=>'-'+m.toLowerCase()),value,'important')
-      if(item.image){if(node instanceof HTMLImageElement)node.src=item.image;else{const image=node.querySelector('img');if(image)image.src=item.image;else node.style.backgroundImage='url("'+item.image+'")'}}
-      if(item.href&&node instanceof HTMLAnchorElement)node.href=item.href
+      node.dataset.bdEditorAppliedStyles=appliedKeys.join(',')
+
+      if(item.image){
+        if(node instanceof HTMLImageElement)node.src=item.image
+        else{
+          const image=node.querySelector('img')
+          if(image)image.src=item.image
+          else node.style.backgroundImage='url("'+item.image+'")'
+        }
+      }
+      if(item.href!=null&&node instanceof HTMLAnchorElement)node.href=item.href
     }
   },[])
   const load=useCallback(async(target:string)=>{
