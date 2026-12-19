@@ -468,13 +468,22 @@ public final class MainActivity extends Activity {
             try {
                 JSONObject data = api.get(module.route);
                 JSONObject catalog = null;
+                JSONObject seasonTasks = null;
+                JSONObject seasonCosmetics = null;
                 if ("missions".equals(module.id) || "achievements".equals(module.id) || "admin".equals(module.id)) {
                     catalog = api.get("/api/native/catalog");
                 }
+                if ("seasons".equals(module.id)) {
+                    seasonTasks = api.get("/api/seasons/tasks");
+                    seasonCosmetics = api.get("/api/seasons/cosmetics");
+                }
                 JSONObject finalCatalog = catalog;
+                JSONObject finalSeasonTasks = seasonTasks;
+                JSONObject finalSeasonCosmetics = seasonCosmetics;
                 runOnUiThread(() -> {
                     pageContent.removeAllViews();
                     if ("market".equals(module.id)) renderMarket(data);
+                    else if ("seasons".equals(module.id)) renderSeasons(data, finalSeasonTasks, finalSeasonCosmetics);
                     else if ("missions".equals(module.id)) renderMissions(data, finalCatalog);
                     else if ("achievements".equals(module.id)) renderAchievements(data, finalCatalog);
                     else if ("wallet".equals(module.id)) renderWallet(data);
@@ -683,6 +692,223 @@ public final class MainActivity extends Activity {
                     Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
                     setStatus("Nie udało się wykonać operacji.");
                 });
+            }
+        });
+    }
+
+    private void renderSeasons(JSONObject response, JSONObject tasksResponse, JSONObject cosmeticsResponse) {
+        pageContent.removeAllViews();
+        JSONObject seasonData = response.optJSONObject("season");
+        if (seasonData == null) {
+            addTextCard("Aktualnie nie ma opublikowanego aktywnego karnetu sezonowego.", MUTED);
+            return;
+        }
+        JSONObject season = seasonData.optJSONObject("season");
+        if (season == null) season = seasonData;
+        String seasonName = season.optString("name", "BrawlDaily Seasons");
+        addHero(seasonName, season.optString("subtitle", "Zdobywaj XP, wykonuj zadania i odbieraj nagrody sezonowe."));
+        int xp = seasonData.optInt("xp", 0);
+        int level = seasonData.optInt("level", 1);
+        boolean premium = seasonData.optBoolean("premium");
+        addMetric("Twój poziom sezonowy", "Poziom " + level + "  ·  " + xp + " XP",
+                "Premium: " + (premium ? "aktywne" : "nieaktywne") +
+                        (seasonData.isNull("nextXp") ? "  ·  Maksymalny poziom" : "  ·  Następny próg: " + seasonData.optString("nextXp") + " XP"));
+        if (!premium) {
+            addSectionCard("Odblokuj ścieżkę Premium",
+                    "Cena: " + season.optString("premium_price", "—") + " BC. Zakup jest obsługiwany przez istniejący serwer.",
+                    "seasons-premium");
+        }
+
+        JSONArray levels = seasonData.optJSONArray("levels");
+        TextView rewardsTitle = text("Nagrody karnetu", 18, ACCENT, true);
+        rewardsTitle.setPadding(0, dp(14), 0, dp(8));
+        addCard(rewardsTitle);
+        if (levels != null) {
+            for (int i = 0; i < levels.length(); i++) {
+                JSONObject entry = levels.optJSONObject(i);
+                if (entry == null) continue;
+                int levelNo = entry.optInt("level", i + 1);
+                int threshold = entry.optInt("xp_required");
+                boolean unlocked = xp >= threshold;
+                LinearLayout panel = card();
+                panel.addView(text("Poziom " + levelNo + "  ·  " + threshold + " XP", 14, WHITE, true));
+                JSONObject free = entry.optJSONObject("free_reward");
+                JSONObject paid = entry.optJSONObject("premium_reward");
+                addSeasonReward(panel, levelNo, "free", free, unlocked, entry.optBoolean("freeClaimed"), premium);
+                addSeasonReward(panel, levelNo, "premium", paid, unlocked, entry.optBoolean("premiumClaimed"), premium);
+                addCard(panel);
+            }
+        }
+
+        TextView tasksTitle = text("Zadania sezonowe", 18, ACCENT, true);
+        tasksTitle.setPadding(0, dp(16), 0, dp(8));
+        addCard(tasksTitle);
+        JSONArray tasks = tasksResponse == null ? null : tasksResponse.optJSONArray("tasks");
+        if (tasks == null || tasks.length() == 0) {
+            addTextCard("Brak dostępnych zadań sezonowych.", MUTED);
+        } else {
+            String[] categories = {"daily", "weekly", "seasonal", "special"};
+            String[] labels = {"Codzienne", "Tygodniowe", "Sezonowe", "Specjalne"};
+            for (int c = 0; c < categories.length; c++) {
+                boolean categoryHeader = false;
+                for (int i = 0; i < tasks.length(); i++) {
+                    JSONObject task = tasks.optJSONObject(i);
+                    if (task == null || !categories[c].equals(task.optString("category"))) continue;
+                    if (!categoryHeader) {
+                        TextView header = text(labels[c], 15, WHITE, true);
+                        header.setPadding(0, dp(10), 0, dp(5));
+                        addCard(header);
+                        categoryHeader = true;
+                    }
+                    String id = task.optString("id");
+                    int progress = task.optInt("progress");
+                    int target = task.optInt("target_count", 1);
+                    boolean claimed = task.optBoolean("claimed");
+                    boolean locked = task.optBoolean("locked");
+                    boolean complete = task.optBoolean("complete");
+                    LinearLayout panel = card();
+                    panel.addView(text(task.optString("title", id), 14, WHITE, true));
+                    panel.addView(text(task.optString("description", ""), 11, MUTED, false));
+                    panel.addView(text(progress + " / " + target + "  ·  +" + task.optString("xp_reward", "0") + " XP", 12, ACCENT, true));
+                    panel.addView(text("Status: " + (claimed ? "Odebrane" : locked ? "Zablokowane do " + task.optString("unlockAt", "później") : complete ? "Gotowe do odbioru" : "W trakcie"),
+                            10, claimed ? Color.rgb(134, 218, 172) : MUTED, false));
+                    if (!claimed && complete && !locked) {
+                        panel.addView(actionButton("Odbierz XP", () -> claimSeasonTask(id)));
+                    }
+                    addCard(panel);
+                }
+            }
+        }
+
+        TextView cosmeticTitle = text("Kosmetyki sezonowe", 18, ACCENT, true);
+        cosmeticTitle.setPadding(0, dp(16), 0, dp(8));
+        addCard(cosmeticTitle);
+        JSONArray cosmeticItems = cosmeticsResponse == null ? null : cosmeticsResponse.optJSONArray("items");
+        if (cosmeticItems == null || cosmeticItems.length() == 0) {
+            addTextCard("Nie ma jeszcze kosmetyków sezonowych do pokazania.", MUTED);
+        } else {
+            JSONObject equipped = cosmeticsResponse.optJSONObject("equipped");
+            for (int i = 0; i < cosmeticItems.length(); i++) {
+                JSONObject item = cosmeticItems.optJSONObject(i);
+                if (item == null) continue;
+                boolean owned = item.optBoolean("owned");
+                boolean equippable = item.optBoolean("equippable");
+                String slot = item.optString("category");
+                String id = item.optString("id");
+                LinearLayout panel = card();
+                panel.addView(text(item.optString("name", "Kosmetyk"), 14, WHITE, true));
+                panel.addView(text(item.optString("description", ""), 11, MUTED, false));
+                panel.addView(text(item.optString("rarity", "—") + "  ·  " + slot + (owned ? "  ·  Posiadasz" : "  ·  Podgląd"), 10, ACCENT, true));
+                if (owned && equippable) {
+                    panel.addView(actionButton("Załóż kosmetyk", () -> equipSeasonCosmetic(slot, id)));
+                }
+                addCard(panel);
+            }
+        }
+        setStatus("Karnet, zadania i kosmetyki sezonowe pobrane z BrawlDaily.");
+    }
+
+    private void addSeasonReward(LinearLayout panel, int level, String track, JSONObject reward,
+                                 boolean unlocked, boolean claimed, boolean premiumOwned) {
+        String title = "premium".equals(track) ? "Premium" : "Darmowa";
+        String rewardText = reward == null ? "Brak nagrody" :
+                reward.optString("name", reward.optString("type", "Nagroda")) +
+                        ("brawlcoins".equals(reward.optString("type")) ? " · " + reward.optString("amount", "0") + " BC" : "");
+        panel.addView(text(title + ": " + rewardText, 11, "premium".equals(track) ? ACCENT : MUTED, true));
+        if (claimed) {
+            panel.addView(text("Odebrano", 10, Color.rgb(134, 218, 172), false));
+        } else if (unlocked && ("free".equals(track) || premiumOwned)) {
+            panel.addView(actionButton("Odbierz " + title.toLowerCase(), () -> claimSeasonReward(level, track)));
+        } else if ("premium".equals(track) && !premiumOwned) {
+            panel.addView(text("Wymaga Premium", 10, MUTED, false));
+        }
+    }
+
+    private void claimSeasonReward(int level, String track) {
+        if (requestInProgress) return;
+        requestInProgress = true;
+        io.execute(() -> {
+            try {
+                JSONObject payload = new JSONObject();
+                payload.put("level", level);
+                payload.put("track", track);
+                api.post("/api/seasons/rewards/claim", payload);
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, "Odebrano nagrodę sezonową.", Toast.LENGTH_SHORT).show();
+                    loadModule(findModule("seasons"));
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                });
+            }
+        });
+    }
+
+    private void claimSeasonTask(String taskId) {
+        if (requestInProgress) return;
+        requestInProgress = true;
+        io.execute(() -> {
+            try {
+                JSONObject payload = new JSONObject();
+                payload.put("taskId", taskId);
+                api.post("/api/seasons/tasks", payload);
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, "Zadanie ukończone. XP dodano do konta.", Toast.LENGTH_SHORT).show();
+                    loadModule(findModule("seasons"));
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                });
+            }
+        });
+    }
+
+    private void purchaseSeasonPremium() {
+        if (requestInProgress) return;
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Karnet Premium")
+                .setMessage("Kupić karnet Premium za BrawlCoins? Zakup zostanie zweryfikowany i rozliczony przez serwer.")
+                .setNegativeButton("Anuluj", (dialog, which) -> dialog.dismiss())
+                .setPositiveButton("Kupuję", (dialog, which) -> {
+                    requestInProgress = true;
+                    io.execute(() -> {
+                        try {
+                            api.post("/api/seasons/premium", new JSONObject());
+                            runOnUiThread(() -> {
+                                requestInProgress = false;
+                                Toast.makeText(this, "Karnet Premium aktywowany.", Toast.LENGTH_SHORT).show();
+                                loadModule(findModule("seasons"));
+                            });
+                        } catch (Exception error) {
+                            runOnUiThread(() -> {
+                                requestInProgress = false;
+                                Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                            });
+                        }
+                    });
+                }).show();
+    }
+
+    private void equipSeasonCosmetic(String slot, String cosmeticId) {
+        if (requestInProgress) return;
+        io.execute(() -> {
+            try {
+                JSONObject payload = new JSONObject();
+                payload.put("slot", slot);
+                payload.put("cosmeticId", cosmeticId);
+                api.patch("/api/seasons/cosmetics", payload);
+                runOnUiThread(() -> {
+                    Toast.makeText(this, "Założono kosmetyk sezonowy.", Toast.LENGTH_SHORT).show();
+                    loadModule(findModule("seasons"));
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show());
             }
         });
     }
