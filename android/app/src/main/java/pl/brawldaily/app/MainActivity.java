@@ -530,6 +530,477 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private void renderMissions(JSONObject data, JSONObject catalog) {
+        JSONObject progress = data.optJSONObject("items");
+        JSONArray missions = catalog == null ? null : catalog.optJSONArray("missions");
+        if (progress == null || missions == null) {
+            renderJson(data, "Misje");
+            return;
+        }
+        addTextCard("Postęp misji jest synchronizowany z Twoim połączonym kontem Brawl Stars i aktywnością w BrawlDaily.", MUTED);
+        addMetric("Synchronizacja konta", data.optJSONObject("sync") == null ? "—" :
+                data.optJSONObject("sync").optString("status", "Zaktualizowano"),
+                "Odświeżenie postępu następuje przy pobieraniu misji.");
+        String[] categories = {"daily", "weekly", "monthly", "seasonal", "unlimited"};
+        String[] labels = {"Codzienne", "Tygodniowe", "Miesięczne", "Sezonowe", "Bezterminowe"};
+        for (int c = 0; c < categories.length; c++) {
+            boolean headerAdded = false;
+            for (int i = 0; i < missions.length(); i++) {
+                JSONObject mission = missions.optJSONObject(i);
+                if (mission == null || !categories[c].equals(mission.optString("category"))) continue;
+                String id = mission.optString("id");
+                JSONObject item = progress.optJSONObject(id);
+                if (item == null) continue;
+                if (!headerAdded) {
+                    TextView header = text(labels[c], 18, ACCENT, true);
+                    header.setPadding(0, dp(12), 0, dp(8));
+                    addCard(header);
+                    headerAdded = true;
+                }
+                String state = item.optString("state", "unavailable");
+                int value = item.optInt("value", 0);
+                int target = Math.max(1, item.optInt("target", mission.optInt("target", 1)));
+                LinearLayout panel = card();
+                panel.addView(text(mission.optString("title", id), 15, WHITE, true));
+                panel.addView(text(mission.optString("description", ""), 11, MUTED, false));
+                panel.addView(text("Postęp: " + value + " / " + target + " " + mission.optString("unit", ""), 12, WHITE, true));
+                panel.addView(text("Nagroda: " + item.optInt("bc", mission.optInt("bc", 0)) + " BC  ·  " + mission.optString("difficulty", ""), 11, ACCENT, true));
+                panel.addView(text("Status: " + missionState(state), 11,
+                        "ready".equals(state) ? Color.rgb(134, 218, 172) : MUTED, true));
+                if ("ready".equals(state)) {
+                    String missionId = id;
+                    panel.addView(actionButton("Odbierz nagrodę", () -> claimMission(missionId)));
+                } else if ("needs_link".equals(state)) {
+                    panel.addView(text("Ta misja wymaga połączenia konta Brawl Stars.", 11, Color.rgb(255, 190, 110), false));
+                } else if ("locked".equals(state) && item.has("unlockAt")) {
+                    panel.addView(text("Odblokowanie: " + item.optString("unlockAt"), 10, MUTED, false));
+                }
+                addCard(panel);
+            }
+        }
+    }
+
+    private String missionState(String state) {
+        switch (state) {
+            case "ready": return "Gotowa do odbioru";
+            case "claimed": return "Odebrana";
+            case "in_progress": return "W trakcie";
+            case "needs_link": return "Wymaga połączenia konta";
+            case "locked": return "Zablokowana — limit lub czas";
+            case "inactive": return "Wyłączona przez administratora";
+            case "idle": return "Nierozpoczęta";
+            default: return "Niedostępna";
+        }
+    }
+
+    private void claimMission(String missionId) {
+        performApiAction("/api/missions/" + missionId + "/claim", new JSONObject(), "Odebrano nagrodę za misję.");
+    }
+
+    private void renderAchievements(JSONObject data, JSONObject catalog) {
+        JSONObject states = data.optJSONObject("states");
+        JSONArray achievements = catalog == null ? null : catalog.optJSONArray("achievements");
+        if (states == null || achievements == null) {
+            renderJson(data, "Osiągnięcia");
+            return;
+        }
+        int unlocked = 0;
+        for (int i = 0; i < achievements.length(); i++) {
+            JSONObject a = achievements.optJSONObject(i);
+            if (a != null && ("unlocked".equals(states.optString(a.optString("id"))) ||
+                    "claimed".equals(states.optString(a.optString("id"))))) unlocked++;
+        }
+        addMetric("Odblokowane osiągnięcia", unlocked + " / " + achievements.length(),
+                "Warunki są oceniane przez serwer na podstawie Twojego konta.");
+        for (int i = 0; i < achievements.length(); i++) {
+            JSONObject a = achievements.optJSONObject(i);
+            if (a == null) continue;
+            String id = a.optString("id");
+            String state = states.optString(id, "unavailable");
+            LinearLayout panel = card();
+            panel.addView(text(a.optString("name", id), 15, WHITE, true));
+            panel.addView(text(a.optString("condition", ""), 11, MUTED, false));
+            panel.addView(text("Rzadkość: " + a.optString("rarity", "—") + "  ·  Nagroda: " + a.optInt("bc") + " BC", 11, ACCENT, true));
+            panel.addView(text("Status: " + achievementState(state), 11,
+                    "unlocked".equals(state) ? Color.rgb(134, 218, 172) : MUTED, true));
+            if ("unlocked".equals(state)) {
+                panel.addView(actionButton("Odbierz osiągnięcie", () -> claimAchievement(id)));
+            }
+            addCard(panel);
+        }
+    }
+
+    private String achievementState(String state) {
+        switch (state) {
+            case "unlocked": return "Odblokowane — odbierz nagrodę";
+            case "claimed": return "Odebrane";
+            case "locked": return "Jeszcze nieodblokowane";
+            default: return "Warunek niedostępny";
+        }
+    }
+
+    private void claimAchievement(String achievementId) {
+        performApiAction("/api/achievements/" + achievementId + "/claim", new JSONObject(),
+                "Odebrano nagrodę za osiągnięcie.");
+    }
+
+    private void performApiAction(String endpoint, JSONObject body, String successMessage) {
+        if (requestInProgress) return;
+        requestInProgress = true;
+        setStatus("Zapisywanie…");
+        io.execute(() -> {
+            try {
+                api.post(endpoint, body);
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, successMessage, Toast.LENGTH_SHORT).show();
+                    Module module = findModule(activeSection);
+                    if (module != null) loadModule(module);
+                    else openSection(activeSection);
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                    setStatus("Nie udało się wykonać operacji.");
+                });
+            }
+        });
+    }
+
+    private void renderWallet(JSONObject data) {
+        pageContent.removeAllViews();
+        addMetric("Twoje saldo", data.optString("balance", "0") + " BC",
+                "Łączny stan wynika z historii transakcji BrawlDaily.");
+        addMetric("Łącznie zdobyte", data.optString("earned", "0") + " BC",
+                "Suma dodatnich nagród zapisanych na koncie.");
+        addMetric("Dzisiaj zdobyto", data.optString("todayEarned", "0") + " / " + data.optString("dailyCap", "—") + " BC",
+                "Dzienny limit nagród z misji i osiągnięć.");
+        TextView header = text("Ostatnie transakcje", 18, ACCENT, true);
+        header.setPadding(0, dp(12), 0, dp(8));
+        addCard(header);
+        JSONArray entries = data.optJSONArray("entries");
+        if (entries == null || entries.length() == 0) {
+            addTextCard("Nie ma jeszcze transakcji do wyświetlenia.", MUTED);
+            return;
+        }
+        for (int i = 0; i < entries.length(); i++) {
+            JSONObject entry = entries.optJSONObject(i);
+            if (entry == null) continue;
+            int amount = entry.optInt("amount");
+            LinearLayout panel = card();
+            panel.addView(text(entry.optString("reason", "Transakcja BrawlDaily"), 13, WHITE, true));
+            panel.addView(text((amount > 0 ? "+" : "") + amount + " BC", 17,
+                    amount >= 0 ? Color.rgb(134, 218, 172) : Color.rgb(255, 139, 139), true));
+            panel.addView(text("Saldo po transakcji: " + entry.optString("balance_after", "—") +
+                    " BC  ·  " + entry.optString("created_at", ""), 10, MUTED, false));
+            addCard(panel);
+        }
+    }
+
+    private void renderRewards(JSONObject data) {
+        pageContent.removeAllViews();
+        addMetric("Seria dziennych nagród", data.optString("streak", "0") + " dni",
+                "Odbieraj nagrody regularnie, aby budować serię.");
+        addMetric("Pozostały dzienny limit BC", data.optString("dailyBcRemaining", "—") + " BC",
+                "Limit dotyczy nagród z misji, osiągnięć i programu nagród.");
+        addRewardAction("Dzienny Drop", "Losowa nagroda po odebraniu co najmniej jednej misji dziennej.",
+                data.optBoolean("canDailyDrop"), data.optBoolean("dropClaimed"), "daily_drop", null);
+        addRewardAction("Otwórz Box", "Wykorzystuje Box z Twojego portfela.", data.optBoolean("canDailyBox"),
+                false, "crafted_box", null);
+        addRewardAction("Kalendarz nagród", "Dzisiejsza nagroda z kalendarza.",
+                !data.optBoolean("calendarClaimed") && data.optJSONObject("calendarReward") != null,
+                data.optBoolean("calendarClaimed"), "calendar", null);
+        addRewardAction("Bonus za pierwsze logowanie", "Dzienny bonus konta.",
+                data.optBoolean("firstLoginAvailable"), !data.optBoolean("firstLoginAvailable"),
+                "first_login", null);
+        addRewardAction("Szczęśliwy dzień", "Specjalna nagroda dnia po wykonaniu misji dziennej.",
+                data.optBoolean("luckyDayAvailable"), false, "lucky_day", null);
+        addRewardAction("Łańcuch misji", "Nagroda po ukończeniu wszystkich misji w łańcuchu.",
+                data.optBoolean("chainReady") && !data.optBoolean("chainClaimed"),
+                data.optBoolean("chainClaimed"), "daily_chain", null);
+        addRewardAction("Weekendowa skrzynia", "Wymaga wykonania wymaganej liczby misji tygodniowych.",
+                data.optBoolean("weekendAvailable"), data.optBoolean("weekendClaimed"), "weekend", null);
+
+        JSONArray milestones = data.optJSONArray("milestones");
+        if (milestones != null && milestones.length() > 0) {
+            TextView title = text("Kamienie milowe", 18, ACCENT, true);
+            title.setPadding(0, dp(12), 0, dp(8));
+            addCard(title);
+            for (int i = 0; i < milestones.length(); i++) {
+                JSONObject item = milestones.optJSONObject(i);
+                if (item == null) continue;
+                boolean ready = item.optBoolean("unlocked") && !item.optBoolean("claimed");
+                addRewardAction(item.optString("name", "Kamień milowy"),
+                        "Próg: " + item.optString("threshold", "—") + " BC",
+                        ready, item.optBoolean("claimed"), "milestone", item.optString("id"));
+            }
+        }
+        JSONArray vault = data.optJSONArray("vault");
+        if (vault != null && vault.length() > 0) {
+            TextView title = text("Skarbiec nagród", 18, ACCENT, true);
+            title.setPadding(0, dp(12), 0, dp(8));
+            addCard(title);
+            for (int i = 0; i < vault.length(); i++) {
+                JSONObject item = vault.optJSONObject(i);
+                if (item == null) continue;
+                boolean owned = item.optBoolean("owned");
+                addRewardAction(item.optString("emoji", "✦") + "  " + item.optString("name", "Nagroda"),
+                        item.optString("description", "") + "  ·  Klucze: " + item.optString("costKeys", "—"),
+                        !owned, owned, "vault", item.optString("id"));
+            }
+        }
+        JSONObject wallet = data.optJSONObject("wallet");
+        if (wallet != null) {
+            addMetric("Fragmenty", wallet.optString("fragments", "0") + " / " + data.optString("fragmentGoal", "—"),
+                    "Wymień zebrane fragmenty na nagrodę.");
+            if (wallet.optInt("fragments") >= data.optInt("fragmentGoal", Integer.MAX_VALUE)) {
+                addRewardAction("Wymień fragmenty", "Odbierz nagrodę za pełny zestaw fragmentów.",
+                        true, false, "exchange_fragments", null);
+            }
+        }
+        if (data.optJSONObject("dropOdds") != null) renderJson(data.optJSONObject("dropOdds"), "Szanse Dropów");
+    }
+
+    private void addRewardAction(String title, String detail, boolean available, boolean claimed,
+                                 String action, String id) {
+        LinearLayout panel = card();
+        panel.addView(text(title, 14, WHITE, true));
+        panel.addView(text(detail, 11, MUTED, false));
+        if (claimed) panel.addView(text("Odebrano", 11, Color.rgb(134, 218, 172), true));
+        else if (available) panel.addView(actionButton("Odbierz", () -> claimProgramReward(action, id)));
+        else panel.addView(text("Obecnie niedostępne", 10, MUTED, false));
+        addCard(panel);
+    }
+
+    private void claimProgramReward(String action, String id) {
+        if (requestInProgress) return;
+        requestInProgress = true;
+        setStatus("Odbieranie nagrody…");
+        io.execute(() -> {
+            try {
+                JSONObject body = new JSONObject();
+                if ("daily_drop".equals(action)) {
+                    body.put("action", "open");
+                    body.put("kind", "drop");
+                } else if ("crafted_box".equals(action)) {
+                    body.put("action", "open");
+                    body.put("kind", "crafted_box");
+                } else {
+                    body.put("action", action);
+                    if (id != null && !id.isEmpty()) body.put("id", id);
+                }
+                api.post("/api/rewards", body);
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, "Nagroda odebrana.", Toast.LENGTH_SHORT).show();
+                    loadModule(findModule("rewards"));
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                    setStatus("Nie udało się odebrać nagrody.");
+                });
+            }
+        });
+    }
+
+    private void renderInventory(JSONObject data) {
+        pageContent.removeAllViews();
+        JSONObject equipped = data.optJSONObject("equipped");
+        if (equipped != null) {
+            addTextCard("Aktywne wyposażenie", MUTED);
+            addMetric("Piny", equipped.optJSONArray("pinIds") == null ? "Brak" : equipped.optJSONArray("pinIds").toString(),
+                    "Możesz zmienić wyposażenie poniżej.");
+            addMetric("Spraye", equipped.optJSONArray("sprayIds") == null ? "Brak" : equipped.optJSONArray("sprayIds").toString(),
+                    "Możesz zmienić wyposażenie poniżej.");
+        }
+        JSONArray items = data.optJSONArray("items");
+        if (items == null || items.length() == 0) {
+            addTextCard("Twój ekwipunek jest na razie pusty.", MUTED);
+            return;
+        }
+        TextView title = text("Posiadane przedmioty", 18, ACCENT, true);
+        title.setPadding(0, dp(12), 0, dp(8));
+        addCard(title);
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.optJSONObject(i);
+            if (item == null) continue;
+            String itemId = item.optString("id");
+            String category = item.optString("category");
+            LinearLayout panel = card();
+            panel.addView(text(item.optString("emoji", "✦") + "  " + item.optString("name", "Przedmiot"), 14, WHITE, true));
+            panel.addView(text(item.optString("description", ""), 11, MUTED, false));
+            panel.addView(text("Kategoria: " + category + "  ·  Rzadkość: " + item.optString("rarity", "—"), 10, ACCENT, true));
+            if (item.optString("image_url").startsWith("http")) panel.addView(text("Grafika przedmiotu dostępna w katalogu BrawlDaily.", 10, MUTED, false));
+            panel.addView(actionButton("Załóż przedmiot", () -> equipInventoryItem(itemId, category)));
+            addCard(panel);
+        }
+    }
+
+    private void equipInventoryItem(String itemId, String category) {
+        if (requestInProgress) return;
+        try {
+            JSONObject payload = new JSONObject();
+            switch (category) {
+                case "pin": payload.put("pinIds", new JSONArray().put(itemId)); break;
+                case "spray": payload.put("sprayIds", new JSONArray().put(itemId)); break;
+                case "profile_icon": payload.put("profileIconId", itemId); break;
+                case "title": payload.put("titleId", itemId); break;
+                case "profile_theme": payload.put("profileThemeId", itemId); break;
+                default: Toast.makeText(this, "Tego przedmiotu nie można założyć.", Toast.LENGTH_SHORT).show(); return;
+            }
+            requestInProgress = true;
+            setStatus("Aktualizowanie wyposażenia…");
+            io.execute(() -> {
+                try {
+                    api.patch("/api/inventory", payload);
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, "Zaktualizowano wyposażenie.", Toast.LENGTH_SHORT).show();
+                        loadModule(findModule("inventory"));
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                    });
+                }
+            });
+        } catch (JSONException error) {
+            setStatus("Nie udało się przygotować ustawień wyposażenia.");
+        }
+    }
+
+    private void renderAdmin(JSONObject data, JSONObject catalog) {
+        pageContent.removeAllViews();
+        if (!currentMe.optBoolean("isAdmin")) {
+            addTextCard("Brak uprawnień administratora.", Color.rgb(255, 139, 139));
+            return;
+        }
+        JSONObject counts = data.optJSONObject("counts");
+        if (counts != null) {
+            addMetric("Użytkownicy", counts.optString("users", "0"), "Wszystkie zarejestrowane konta.");
+            addMetric("Połączone konta", counts.optString("linked", "0"), "Konta Brawl Stars powiązane z BrawlDaily.");
+            addMetric("Odebrane misje", counts.optString("claims", "0"), "Liczba zapisanych odbiorów misji.");
+            addMetric("Wydane BC", counts.optString("issued", "0"), "Łączna liczba przyznanych BrawlCoins.");
+            addMetric("Otwarte zgłoszenia", counts.optString("open_reports", "0"), "Zgłoszenia oczekujące na reakcję.");
+            addMetric("Testerzy", counts.optString("testers", "0"), "Konta testerów.");
+        }
+        JSONArray config = data.optJSONArray("config");
+        JSONArray missions = catalog == null ? null : catalog.optJSONArray("missions");
+        if (config != null) {
+            TextView heading = text("Konfiguracja misji", 18, ACCENT, true);
+            heading.setPadding(0, dp(12), 0, dp(8));
+            addCard(heading);
+            for (int i = 0; i < config.length(); i++) {
+                JSONObject item = config.optJSONObject(i);
+                if (item == null) continue;
+                String id = item.optString("mission_id");
+                JSONObject meta = null;
+                if (missions != null) for (int n = 0; n < missions.length(); n++) {
+                    JSONObject candidate = missions.optJSONObject(n);
+                    if (candidate != null && id.equals(candidate.optString("id"))) { meta = candidate; break; }
+                }
+                String label = meta == null ? id : meta.optString("title", id);
+                EditText reward = input("Domyślna nagroda", InputType.TYPE_CLASS_NUMBER);
+                reward.setText(item.isNull("bc_override") ? "" : item.optString("bc_override"));
+                LinearLayout panel = card();
+                panel.addView(text(label, 13, WHITE, true));
+                panel.addView(text(item.optBoolean("active", true) ? "Aktywna" : "Wyłączona", 11, MUTED, false));
+                panel.addView(reward);
+                String missionId = id;
+                panel.addView(actionButton(item.optBoolean("active", true) ? "Wyłącz misję" : "Włącz misję", () ->
+                        updateMissionConfig(missionId, !item.optBoolean("active", true), reward.getText().toString())));
+                panel.addView(actionButton("Zapisz nagrodę BC", () ->
+                        updateMissionConfig(missionId, item.optBoolean("active", true), reward.getText().toString())));
+                addCard(panel);
+            }
+        }
+        JSONArray reports = data.optJSONArray("reports");
+        if (reports != null) {
+            TextView heading = text("Zgłoszenia użytkowników", 18, ACCENT, true);
+            heading.setPadding(0, dp(12), 0, dp(8));
+            addCard(heading);
+            for (int i = 0; i < reports.length(); i++) {
+                JSONObject report = reports.optJSONObject(i);
+                if (report == null) continue;
+                String status = report.optString("status");
+                LinearLayout panel = card();
+                panel.addView(text("#" + report.optString("id") + "  ·  " + report.optString("reason"), 13, WHITE, true));
+                panel.addView(text("Zgłaszający: " + report.optString("reporter") + "  ·  " +
+                        report.optString("target_type") + ": " + report.optString("target_id"), 10, MUTED, false));
+                panel.addView(text("Status: " + status, 11, ACCENT, true));
+                if ("open".equals(status)) {
+                    EditText resolution = input("Opis podjętego działania", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+                    panel.addView(resolution);
+                    String reportId = report.optString("id");
+                    panel.addView(actionButton("Oznacz jako rozwiązane", () ->
+                            resolveAdminReport(reportId, "actioned", resolution.getText().toString())));
+                    panel.addView(actionButton("Odrzuć zgłoszenie", () ->
+                            resolveAdminReport(reportId, "dismissed", resolution.getText().toString())));
+                } else if (!report.optString("resolution").isEmpty()) {
+                    panel.addView(text(report.optString("resolution"), 11, MUTED, false));
+                }
+                addCard(panel);
+            }
+        }
+        if (currentMe.optBoolean("isAdmin")) {
+            addSectionCard("Edytor aplikacji", "Edycja tekstu natywnego ekranu startowego.", "editor");
+        }
+    }
+
+    private void updateMissionConfig(String missionId, boolean active, String rewardText) {
+        if (requestInProgress) return;
+        requestInProgress = true;
+        io.execute(() -> {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("action", "mission_config");
+                body.put("missionId", missionId);
+                body.put("active", active);
+                body.put("bc", rewardText == null || rewardText.trim().isEmpty() ? JSONObject.NULL : Integer.parseInt(rewardText.trim()));
+                api.post("/api/admin", body);
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, "Zapisano konfigurację misji.", Toast.LENGTH_SHORT).show();
+                    loadModule(findModule("admin"));
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, "Błąd zapisu: " + error.getMessage(), Toast.LENGTH_LONG).show();
+                });
+            }
+        });
+    }
+
+    private void resolveAdminReport(String reportId, String status, String resolution) {
+        if (requestInProgress) return;
+        requestInProgress = true;
+        io.execute(() -> {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("action", "resolve_report");
+                body.put("id", Long.parseLong(reportId));
+                body.put("status", status);
+                body.put("resolution", resolution == null ? "" : resolution);
+                api.post("/api/admin", body);
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, "Zaktualizowano zgłoszenie.", Toast.LENGTH_SHORT).show();
+                    loadModule(findModule("admin"));
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                });
+            }
+        });
+    }
+
     private void renderJson(JSONObject object, String title) {
         if (object == null) return;
         addTextCard("Dane modułu: " + title, MUTED);
