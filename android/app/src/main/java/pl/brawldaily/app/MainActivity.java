@@ -329,7 +329,7 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     requestInProgress = false;
                     currentMe = me;
-                    openSection("home");
+                    checkTesterScreenLock();
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> {
@@ -341,6 +341,7 @@ public final class MainActivity extends Activity {
     }
 
     private void openSection(String id) {
+        screenLockActive = false;
         activeSection = id;
         buildAppShell();
         if ("home".equals(id)) {
