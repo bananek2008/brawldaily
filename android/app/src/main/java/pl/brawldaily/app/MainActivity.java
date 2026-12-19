@@ -930,6 +930,66 @@ public final class MainActivity extends Activity {
                 }).show();
     }
 
+    private void renderAdminSiteAssets(JSONObject response) {
+        pageContent.removeAllViews();
+        addTextCard("Grafiki współdzielone przez aplikację BrawlDaily, np. logo i ikony BrawlCoins/XP. Możesz wgrać nowy plik z telefonu albo usunąć własną grafikę i wrócić do ustawienia domyślnego.", MUTED);
+        JSONObject assets = response.optJSONObject("assets");
+        String[] keys = {"brawlcoins", "xp", "logo", "hero_stars"};
+        String[] labels = {"BrawlCoins", "XP", "Logo BrawlDaily", "Gwiazdy na ekranie startowym"};
+        for (int i = 0; i < keys.length; i++) {
+            String key = keys[i];
+            String value = assets == null ? "" : assets.optString(key, "");
+            LinearLayout panel = card();
+            panel.addView(text(labels[i], 15, WHITE, true));
+            panel.addView(text(value.isEmpty() || "null".equals(value) ? "Używana grafika domyślna" : "Własna grafika zapisana", 11, MUTED, false));
+            panel.addView(actionButton("Wybierz grafikę z telefonu", () -> chooseSiteAssetImage(key)));
+            if (!value.isEmpty() && !"null".equals(value)) {
+                panel.addView(actionButton("Przywróć domyślną grafikę", () -> saveSiteAsset(key, null)));
+            }
+            addCard(panel);
+        }
+    }
+
+    private void chooseSiteAssetImage(String key) {
+        if (key == null || !key.matches("brawlcoins|xp|logo|hero_stars")) return;
+        pendingSiteAssetKey = key;
+        try {
+            Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+            intent.setType("image/*");
+            startActivityForResult(Intent.createChooser(intent, "Wybierz grafikę dla " + key), PICK_SITE_ASSET_IMAGE);
+        } catch (Exception error) {
+            pendingSiteAssetKey = null;
+            Toast.makeText(this, "Nie udało się otworzyć wyboru grafiki.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void saveSiteAsset(String key, String imageData) {
+        if (key == null || !key.matches("brawlcoins|xp|logo|hero_stars") || requestInProgress) return;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("key", key);
+            body.put("dataUrl", imageData == null ? JSONObject.NULL : imageData);
+            requestInProgress = true;
+            io.execute(() -> {
+                try {
+                    api.post("/api/admin/site-assets", body);
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, imageData == null ? "Przywrócono domyślną grafikę." : "Zapisano grafikę aplikacji.", Toast.LENGTH_SHORT).show();
+                        loadModule(findModule("admin-site-assets"));
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                    });
+                }
+            });
+        } catch (JSONException error) {
+            Toast.makeText(this, "Nie udało się przygotować grafiki.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private void renderAdminRewardAssets(JSONObject data) {
         pageContent.removeAllViews();
         addTextCard("Zarządzaj grafikami i etykietami przedmiotów wykorzystywanych przez program nagród. Pliki graficzne są zapisywane w obecnym magazynie danych BrawlDaily.", MUTED);
@@ -3409,8 +3469,8 @@ public final class MainActivity extends Activity {
             int read;
             while ((read = input.read(buffer)) != -1) {
                 total += read;
-                if (requestCode == PICK_REWARD_IMAGE && total > 900000) {
-                    throw new IOException("Grafika nagrody jest za duża. Wybierz obraz do 900 KB.");
+                if ((requestCode == PICK_REWARD_IMAGE || requestCode == PICK_SITE_ASSET_IMAGE) && total > 900000) {
+                    throw new IOException("Grafika jest za duża. Wybierz obraz do 900 KB.");
                 }
                 if (total > 2500000) throw new IOException("Grafika jest za duża. Maksymalny rozmiar to 2,5 MB.");
                 output.write(buffer, 0, read);
