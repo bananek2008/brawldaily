@@ -3672,6 +3672,56 @@ public final class MainActivity extends Activity {
         }));
         addCard(panel);
         addTextCard("Widoczność możesz ustawić na public, friends albo private. Serwer sprawdzi ograniczenia zmiany nazwy użytkownika.", MUTED);
+
+        LinearLayout danger = card();
+        danger.addView(text("Usunięcie konta", 16, Color.rgb(255, 139, 139), true));
+        danger.addView(text("Usunięcie jest trwałe. Serwer usuwa konto oraz powiązane dane BrawlDaily, w tym profil, połączone konto gry, saldo, historię, misje i osiągnięcia.", 11, MUTED, false));
+        danger.addView(actionButton("Usuń moje konto BrawlDaily", this::confirmAccountDeletion),
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)));
+        addCard(danger);
+    }
+
+    private void confirmAccountDeletion() {
+        JSONObject user = currentMe.optJSONObject("user");
+        String expectedEmail = user == null ? "" : user.optString("email", "");
+        if (expectedEmail.isEmpty()) {
+            Toast.makeText(this, "Nie udało się odczytać adresu konta.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        EditText confirmation = input("Wpisz dokładnie: " + expectedEmail, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Potwierdź trwałe usunięcie konta")
+                .setMessage("Tej operacji nie można cofnąć. Aby kontynuować, wpisz dokładny adres e-mail przypisany do konta.")
+                .setView(confirmation)
+                .setNegativeButton("Anuluj", null)
+                .setPositiveButton("Usuń konto i dane", (dialog, which) -> {
+                    if (!expectedEmail.equals(confirmation.getText().toString().trim())) {
+                        Toast.makeText(this, "Adres e-mail nie jest zgodny. Konto nie zostało usunięte.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    if (requestInProgress) return;
+                    requestInProgress = true;
+                    showLoading("Usuwanie konta i danych…");
+                    io.execute(() -> {
+                        try {
+                            JSONObject body = new JSONObject();
+                            body.put("confirm", expectedEmail);
+                            api.delete("/api/account", body);
+                            api.clearSession();
+                            runOnUiThread(() -> {
+                                requestInProgress = false;
+                                currentMe = new JSONObject();
+                                showLogin("Konto BrawlDaily zostało usunięte.");
+                            });
+                        } catch (Exception error) {
+                            runOnUiThread(() -> {
+                                requestInProgress = false;
+                                Toast.makeText(this, "Nie udało się usunąć konta: " + error.getMessage(), Toast.LENGTH_LONG).show();
+                                loadModule(findModule("profile"));
+                            });
+                        }
+                    });
+                }).show();
     }
 
     private void renderFriends(JSONObject data) {
