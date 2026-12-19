@@ -37,7 +37,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          SDK_ROOT="\${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
           test -x "$SDKMANAGER"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
@@ -71,8 +71,8 @@ jobs:
         if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: native-preview-\${{ github.run_number }}
-          name: BrawlDaily — Native Android Preview build \${{ github.run_number }}
+          tag_name: native-preview-${{ github.run_number }}
+          name: BrawlDaily — Native Android Preview build ${{ github.run_number }}
           prerelease: true
           make_latest: false
           generate_release_notes: true
@@ -80,4 +80,4 @@ jobs:
             release/BrawlDaily-Preview.apk
             release/BrawlDaily-source.zip
         env:
-          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
