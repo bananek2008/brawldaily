@@ -656,21 +656,24 @@ public final class MainActivity extends Activity {
                 JSONObject catalog = null;
                 JSONObject seasonTasks = null;
                 JSONObject seasonCosmetics = null;
+                JSONObject endedSeason = null;
                 if ("missions".equals(module.id) || "achievements".equals(module.id) || "admin".equals(module.id)) {
                     catalog = api.get("/api/native/catalog");
                 }
                 if ("seasons".equals(module.id)) {
                     seasonTasks = api.get("/api/seasons/tasks");
                     seasonCosmetics = api.get("/api/seasons/cosmetics");
+                    endedSeason = api.get("/api/seasons/ended");
                 }
                 JSONObject finalCatalog = catalog;
                 JSONObject finalSeasonTasks = seasonTasks;
                 JSONObject finalSeasonCosmetics = seasonCosmetics;
+                JSONObject finalEndedSeason = endedSeason;
                 runOnUiThread(() -> {
                     pageContent.removeAllViews();
                     if ("connect".equals(module.id)) renderConnect(data);
                     else if ("market".equals(module.id)) renderMarket(data);
-                    else if ("seasons".equals(module.id)) renderSeasons(data, finalSeasonTasks, finalSeasonCosmetics);
+                    else if ("seasons".equals(module.id)) renderSeasons(data, finalSeasonTasks, finalSeasonCosmetics, finalEndedSeason);
                     else if ("missions".equals(module.id)) renderMissions(data, finalCatalog);
                     else if ("achievements".equals(module.id)) renderAchievements(data, finalCatalog);
                     else if ("wallet".equals(module.id)) renderWallet(data);
@@ -2508,11 +2511,12 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void renderSeasons(JSONObject response, JSONObject tasksResponse, JSONObject cosmeticsResponse) {
+    private void renderSeasons(JSONObject response, JSONObject tasksResponse, JSONObject cosmeticsResponse, JSONObject endedSeason) {
         pageContent.removeAllViews();
         JSONObject seasonData = response.optJSONObject("season");
         if (seasonData == null) {
             addTextCard("Aktualnie nie ma opublikowanego aktywnego karnetu sezonowego.", MUTED);
+            renderEndedSeasonRewards(endedSeason);
             return;
         }
         JSONObject season = seasonData.optJSONObject("season");
@@ -2620,7 +2624,61 @@ public final class MainActivity extends Activity {
                 addCard(panel);
             }
         }
+        renderEndedSeasonRewards(endedSeason);
         setStatus("Karnet, zadania i kosmetyki sezonowe pobrane z BrawlDaily.");
+    }
+
+    private void renderEndedSeasonRewards(JSONObject endedSeason) {
+        JSONObject season = endedSeason == null ? null : endedSeason.optJSONObject("season");
+        JSONArray rewards = endedSeason == null ? null : endedSeason.optJSONArray("rewards");
+        if (season == null || rewards == null || rewards.length() == 0) return;
+        TextView heading = text("Zaległe nagrody z zakończonego sezonu", 18, ACCENT, true);
+        heading.setPadding(0, dp(18), 0, dp(8));
+        addCard(heading);
+        addTextCard(season.optString("name", "Zakończony sezon") + " · " + rewards.length() + " nagród czeka na odbiór.", MUTED);
+        for (int i = 0; i < rewards.length(); i++) {
+            JSONObject reward = rewards.optJSONObject(i);
+            if (reward == null) continue;
+            LinearLayout panel = card();
+            panel.addView(text("Poziom " + reward.optString("level") + " · " + reward.optString("track"), 13, WHITE, true));
+            panel.addView(text(reward.optString("name", reward.optString("type", "Nagroda")), 12, ACCENT, true));
+            panel.addView(text(reward.optString("description", ""), 11, MUTED, false));
+            addCard(panel);
+        }
+        String seasonId = season.optString("id", "");
+        if (!seasonId.isEmpty()) {
+            addCard(actionButton("Odbierz wszystkie zaległe nagrody", () -> claimEndedSeasonRewards(seasonId)),
+                    new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+        }
+    }
+
+    private void claimEndedSeasonRewards(String seasonId) {
+        if (seasonId == null || seasonId.isEmpty() || requestInProgress) return;
+        new android.app.AlertDialog.Builder(this).setTitle("Odebrać zaległe nagrody?")
+                .setMessage("Serwer przyzna wszystkie dostępne nieodebrane nagrody z zakończonego sezonu.")
+                .setNegativeButton("Anuluj", null)
+                .setPositiveButton("Odbierz", (dialog, which) -> {
+                    requestInProgress = true;
+                    setStatus("Odbieranie nagród sezonowych…");
+                    io.execute(() -> {
+                        try {
+                            JSONObject body = new JSONObject();
+                            body.put("seasonId", seasonId);
+                            JSONObject result = api.post("/api/seasons/ended", body);
+                            runOnUiThread(() -> {
+                                requestInProgress = false;
+                                Toast.makeText(this, "Odebrano " + result.optString("claimed", "wszystkie") + " nagród z sezonu " +
+                                        result.optString("season", "") + ".", Toast.LENGTH_LONG).show();
+                                loadModule(findModule("seasons"));
+                            });
+                        } catch (Exception error) {
+                            runOnUiThread(() -> {
+                                requestInProgress = false;
+                                Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                            });
+                        }
+                    });
+                }).show();
     }
 
     private void addSeasonReward(LinearLayout panel, int level, String track, JSONObject reward,
