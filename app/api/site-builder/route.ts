@@ -38,9 +38,9 @@ function cleanDocument(value: any) {
     if (['open','close','toggle'].includes(data.action) && typeof data.targetId === 'string' && /^(?:dom:[0-9.]+|home\.[a-zA-Z0-9_.-]+|menu\.[a-zA-Z0-9_.:/-]+|builder:[a-zA-Z0-9-]+)$/.test(data.targetId)) {
       item.action = data.action
       item.targetId = data.targetId
-      if (['fade','slide-up','zoom','none'].includes(data.openAnimation)) item.openAnimation = data.openAnimation
-      if (['press','pulse','none'].includes(data.clickAnimation)) item.clickAnimation = data.clickAnimation
     }
+    if (['fade','slide-up','zoom','none'].includes(data.openAnimation)) item.openAnimation = data.openAnimation
+    if (['press','pulse','none'].includes(data.clickAnimation)) item.clickAnimation = data.clickAnimation
     if (typeof data.text === 'string') item.text = data.text.slice(0, 10000)
     if (data.countdown === true) item.countdown = true
     if (typeof data.countdownEnd === 'string' && Number.isFinite(Date.parse(data.countdownEnd))) item.countdownEnd = new Date(data.countdownEnd).toISOString()
