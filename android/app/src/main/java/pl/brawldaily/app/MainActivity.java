@@ -63,6 +63,7 @@ public final class MainActivity extends Activity {
     private String pendingRewardItemId = null;
     private String pendingRewardEmoji = "🎁";
     private String pendingRewardLabel = "";
+    private String pendingSiteAssetKey = null;
     private CheckBox screenLockEnabledCheck;
     private EditText screenLockHeadingInput;
     private EditText screenLockMessageInput;
@@ -71,6 +72,7 @@ public final class MainActivity extends Activity {
     private static final int PICK_NATIVE_IMAGE = 4107;
     private static final int PICK_SCREEN_LOCK_IMAGE = 4108;
     private static final int PICK_REWARD_IMAGE = 4110;
+    private static final int PICK_SITE_ASSET_IMAGE = 4111;
 
     private static final class Module {
         final String id, title, route;
@@ -103,7 +105,8 @@ public final class MainActivity extends Activity {
         new Module("admin-rewards", "Konfiguracja nagród", "/api/admin/rewards"),
         new Module("admin-season-content", "Zadania i kosmetyki sezonowe", "/api/admin/seasons/features"),
         new Module("admin-navigation", "Edytor nawigacji", "/api/nav-config"),
-        new Module("admin-reward-assets", "Grafiki nagród", "/api/admin/reward-assets")
+        new Module("admin-reward-assets", "Grafiki nagród", "/api/admin/reward-assets"),
+        new Module("admin-site-assets", "Grafiki aplikacji", "/api/site-assets")
     };
 
     @Override protected void onCreate(Bundle state) {
@@ -593,6 +596,7 @@ public final class MainActivity extends Activity {
                     else if ("admin-season-content".equals(module.id)) renderAdminSeasonContent(data);
                     else if ("admin-navigation".equals(module.id)) renderAdminNavigation(data);
                     else if ("admin-reward-assets".equals(module.id)) renderAdminRewardAssets(data);
+                    else if ("admin-site-assets".equals(module.id)) renderAdminSiteAssets(data);
                     else renderJson(data, module.title);
                     setStatus("Dane pobrane z istniejącego API BrawlDaily.");
                 });
@@ -3394,7 +3398,7 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if ((requestCode != PICK_NATIVE_IMAGE && requestCode != PICK_SCREEN_LOCK_IMAGE &&
-                requestCode != PICK_REWARD_IMAGE) ||
+                requestCode != PICK_REWARD_IMAGE && requestCode != PICK_SITE_ASSET_IMAGE) ||
                 resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         try (InputStream input = getContentResolver().openInputStream(uri);
@@ -3412,7 +3416,7 @@ public final class MainActivity extends Activity {
                 output.write(buffer, 0, read);
             }
             String mime = getContentResolver().getType(uri);
-            if (requestCode == PICK_REWARD_IMAGE &&
+            if ((requestCode == PICK_REWARD_IMAGE || requestCode == PICK_SITE_ASSET_IMAGE) &&
                     !"image/png".equals(mime) && !"image/jpeg".equals(mime) && !"image/webp".equals(mime)) {
                 throw new IOException("Grafiki nagród muszą być w formacie PNG, JPEG lub WebP.");
             }
@@ -3426,6 +3430,12 @@ public final class MainActivity extends Activity {
                     if (bitmap != null) screenLockImagePreview.setImageBitmap(bitmap);
                 }
                 Toast.makeText(this, "Grafika blokady wybrana. Zapisz ustawienia, aby ją opublikować.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (requestCode == PICK_SITE_ASSET_IMAGE) {
+                String assetKey = pendingSiteAssetKey;
+                pendingSiteAssetKey = null;
+                saveSiteAsset(assetKey, image);
                 return;
             }
             if (requestCode == PICK_REWARD_IMAGE) {
