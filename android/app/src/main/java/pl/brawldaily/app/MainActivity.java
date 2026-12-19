@@ -134,13 +134,92 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if (me.optBoolean("authenticated")) {
                         currentMe = me;
-                        checkTesterScreenLock();
+                        continueAfterAuthentication();
                     } else showLogin(null);
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> showLogin("Nie udało się połączyć. Sprawdź internet i spróbuj ponownie."));
             }
         });
+    }
+
+    private void continueAfterAuthentication() {
+        if (currentMe.optBoolean("mustChangePassword")) {
+            showForcedPasswordChange(null);
+            return;
+        }
+        checkTesterScreenLock();
+    }
+
+    private void showForcedPasswordChange(String errorMessage) {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        LinearLayout content = vertical();
+        content.setGravity(Gravity.CENTER_VERTICAL);
+        TextView mark = text("🔐", 54, ACCENT, true);
+        mark.setGravity(Gravity.CENTER);
+        content.addView(mark);
+        TextView title = text("Zmień hasło testera", 25, WHITE, true);
+        title.setGravity(Gravity.CENTER);
+        content.addView(title);
+        TextView description = text("To konto ma tymczasowe hasło. Zanim przejdziesz dalej, ustaw własne, bezpieczne hasło.", 13, MUTED, false);
+        description.setGravity(Gravity.CENTER);
+        description.setPadding(dp(6), dp(10), dp(6), dp(20));
+        content.addView(description);
+
+        LinearLayout panel = card();
+        EditText currentPassword = input("Hasło tymczasowe / obecne", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        EditText newPassword = input("Nowe hasło (minimum 8 znaków)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        EditText confirmPassword = input("Powtórz nowe hasło", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        panel.addView(text("Obecne hasło", 11, MUTED, true));
+        panel.addView(currentPassword);
+        panel.addView(text("Nowe hasło", 11, MUTED, true));
+        panel.addView(newPassword);
+        panel.addView(text("Powtórzenie hasła", 11, MUTED, true));
+        panel.addView(confirmPassword);
+        if (errorMessage != null && !errorMessage.trim().isEmpty()) {
+            TextView error = text(errorMessage, 12, Color.rgb(255, 139, 139), false);
+            error.setPadding(0, dp(12), 0, 0);
+            panel.addView(error);
+        }
+        panel.addView(actionButton("Zapisz nowe hasło i kontynuuj", () -> {
+            String oldValue = currentPassword.getText().toString();
+            String nextValue = newPassword.getText().toString();
+            String confirmValue = confirmPassword.getText().toString();
+            if (oldValue.isEmpty() || nextValue.length() < 8 || !nextValue.equals(confirmValue)) {
+                Toast.makeText(this, "Wpisz obecne hasło, nowe hasło (min. 8 znaków) i identyczne powtórzenie.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (requestInProgress) return;
+            requestInProgress = true;
+            showLoading("Zabezpieczanie konta…");
+            io.execute(() -> {
+                try {
+                    JSONObject change = new JSONObject();
+                    change.put("currentPassword", oldValue);
+                    change.put("newPassword", nextValue);
+                    change.put("revokeOtherSessions", true);
+                    api.post("/api/auth/change-password", change);
+                    JSONObject confirmed = new JSONObject();
+                    confirmed.put("changed", true);
+                    api.post("/api/tester/password", confirmed);
+                    JSONObject me = api.get("/api/me");
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        currentMe = me;
+                        continueAfterAuthentication();
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        showForcedPasswordChange(error.getMessage() == null ? "Nie udało się zmienić hasła." : error.getMessage());
+                    });
+                }
+            });
+        }), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)));
+        content.addView(panel);
+        scroll.addView(content);
+        setContentView(scroll);
     }
 
     private void checkTesterScreenLock() {
@@ -350,7 +429,7 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     requestInProgress = false;
                     currentMe = me;
-                    checkTesterScreenLock();
+                    continueAfterAuthentication();
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> {
