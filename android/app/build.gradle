@@ -1,0 +1,31 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'pl.brawldaily.app'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'pl.brawldaily.app'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+        buildConfigField 'String', 'API_BASE_URL', '"https://brawldaily-pl.vercel.app"'
+        manifestPlaceholders = [appLabel: 'BrawlDaily']
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix '.preview'
+            versionNameSuffix '-preview'
+            manifestPlaceholders = [appLabel: 'BrawlDaily Preview']
+        }
+        release {
+            minifyEnabled false
+            manifestPlaceholders = [appLabel: 'BrawlDaily']
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildFeatures { buildConfig true }
+}
