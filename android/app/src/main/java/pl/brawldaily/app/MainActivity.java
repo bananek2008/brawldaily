@@ -714,9 +714,12 @@ public final class MainActivity extends Activity {
                 "Premium: " + (premium ? "aktywne" : "nieaktywne") +
                         (seasonData.isNull("nextXp") ? "  ·  Maksymalny poziom" : "  ·  Następny próg: " + seasonData.optString("nextXp") + " XP"));
         if (!premium) {
-            addSectionCard("Odblokuj ścieżkę Premium",
-                    "Cena: " + season.optString("premium_price", "—") + " BC. Zakup jest obsługiwany przez istniejący serwer.",
-                    "seasons-premium");
+            LinearLayout premiumPanel = card();
+            premiumPanel.addView(text("Odblokuj ścieżkę Premium", 15, ACCENT, true));
+            premiumPanel.addView(text("Cena: " + season.optString("premium_price", "—") +
+                    " BC. Serwer sprawdzi saldo i wykona zakup.", 11, MUTED, false));
+            premiumPanel.addView(actionButton("Kup karnet Premium", this::purchaseSeasonPremium));
+            addCard(premiumPanel);
         }
 
         JSONArray levels = seasonData.optJSONArray("levels");
