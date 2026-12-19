@@ -96,7 +96,8 @@ public final class MainActivity extends Activity {
         new Module("admin-screen-lock", "Blokada ekranu", "/api/admin/screen-lock"),
         new Module("admin-seasons", "Zarządzanie sezonami", "/api/admin/seasons"),
         new Module("admin-market", "Zarządzanie Marketem", "/api/admin/market"),
-        new Module("admin-rewards", "Konfiguracja nagród", "/api/admin/rewards")
+        new Module("admin-rewards", "Konfiguracja nagród", "/api/admin/rewards"),
+        new Module("admin-season-content", "Zadania i kosmetyki sezonowe", "/api/admin/seasons/features")
     };
 
     @Override protected void onCreate(Bundle state) {
@@ -583,6 +584,7 @@ public final class MainActivity extends Activity {
                     else if ("admin-seasons".equals(module.id)) renderSeasonAdmin(data);
                     else if ("admin-market".equals(module.id)) renderAdminMarket(data);
                     else if ("admin-rewards".equals(module.id)) renderAdminRewards(data);
+                    else if ("admin-season-content".equals(module.id)) renderAdminSeasonContent(data);
                     else renderJson(data, module.title);
                     setStatus("Dane pobrane z istniejącego API BrawlDaily.");
                 });
