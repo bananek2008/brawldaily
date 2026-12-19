@@ -1077,7 +1077,6 @@ public final class MainActivity extends Activity {
                         JSONObject saved = api.patch("/api/profile", payload);
                         runOnUiThread(() -> {
                             requestInProgress = false;
-                            currentMe.put("profile", saved.optJSONObject("profile"));
                             Toast.makeText(this, "Zapisano profil.", Toast.LENGTH_SHORT).show();
                             loadModule(findModule("profile"));
                         });
