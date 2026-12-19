@@ -3338,8 +3338,25 @@ public final class MainActivity extends Activity {
 
         EditText href = input("np. /missions albo https://…", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         href.setText(created.optString("href", ""));
-        panel.addView(text("Akcja / adres po kliknięciu", 11, MUTED, true));
+        panel.addView(text("Adres po kliknięciu (gdy nie sterujesz elementem)", 11, MUTED, true));
         panel.addView(href);
+
+        EditText elementAction = input("none / open / close / toggle", InputType.TYPE_CLASS_TEXT);
+        elementAction.setText(item.optString("action", "none"));
+        EditText targetId = input("ID elementu docelowego, np. builder:native-…", InputType.TYPE_CLASS_TEXT);
+        targetId.setText(item.optString("targetId", ""));
+        EditText openAnimation = input("fade / slide-up / zoom / none", InputType.TYPE_CLASS_TEXT);
+        openAnimation.setText(item.optString("openAnimation", "fade"));
+        EditText clickAnimation = input("press / pulse / none", InputType.TYPE_CLASS_TEXT);
+        clickAnimation.setText(item.optString("clickAnimation", "press"));
+        panel.addView(text("Działanie przycisku", 11, MUTED, true));
+        panel.addView(elementAction);
+        panel.addView(text("Element, którym steruje przycisk", 11, MUTED, true));
+        panel.addView(targetId);
+        panel.addView(text("Animacja otwierania", 11, MUTED, true));
+        panel.addView(openAnimation);
+        panel.addView(text("Animacja kliknięcia", 11, MUTED, true));
+        panel.addView(clickAnimation);
 
         EditText position = input("x,y", InputType.TYPE_CLASS_TEXT);
         position.setText(created.optInt("x", 24) + "," + created.optInt("y", 24));
@@ -3372,11 +3389,42 @@ public final class MainActivity extends Activity {
                     Toast.makeText(this, "Adres musi zaczynać się od / albo https://", Toast.LENGTH_LONG).show();
                     return;
                 }
+                String actionValue = elementAction.getText().toString().trim().toLowerCase();
+                String targetValue = targetId.getText().toString().trim();
+                String openAnimationValue = openAnimation.getText().toString().trim().toLowerCase();
+                String clickAnimationValue = clickAnimation.getText().toString().trim().toLowerCase();
+                if (!actionValue.matches("none|open|close|toggle")) {
+                    Toast.makeText(this, "Działanie musi mieć wartość none, open, close albo toggle.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (!openAnimationValue.matches("fade|slide-up|zoom|none") ||
+                        !clickAnimationValue.matches("press|pulse|none")) {
+                    Toast.makeText(this, "Wybierz prawidłowe animacje.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (!"none".equals(actionValue)) {
+                    JSONObject targetItem = nativeEditorElements.optJSONObject(targetValue);
+                    if (targetValue.isEmpty() || targetValue.equals(selectedId) ||
+                            targetItem == null || targetItem.optJSONObject("created") == null ||
+                            targetItem.optBoolean("deleted")) {
+                        Toast.makeText(this, "Wybierz istniejący, inny element jako cel przycisku.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                }
                 String[] xy = position.getText().toString().split(",");
                 String[] wh = size.getText().toString().split(",");
                 if (xy.length != 2 || wh.length != 2) throw new NumberFormatException("Wpisz dwie liczby w polach X,Y i szerokość,wysokość.");
                 config.put("text", elementText.getText().toString());
                 config.put("href", destination);
+                if ("none".equals(actionValue)) {
+                    current.remove("action");
+                    current.remove("targetId");
+                } else {
+                    current.put("action", actionValue);
+                    current.put("targetId", targetValue);
+                }
+                current.put("openAnimation", openAnimationValue);
+                current.put("clickAnimation", clickAnimationValue);
                 config.put("x", Math.max(-1000, Math.min(1000, Integer.parseInt(xy[0].trim()))));
                 config.put("y", Math.max(-1000, Math.min(1800, Integer.parseInt(xy[1].trim()))));
                 config.put("width", Math.max(24, Math.min(1000, Integer.parseInt(wh[0].trim()))));
