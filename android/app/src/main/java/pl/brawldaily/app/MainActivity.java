@@ -1162,12 +1162,65 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void showSeasonAssetUploadDialog() {
+        EditText name = input("Nazwa grafiki", InputType.TYPE_CLASS_TEXT);
+        new android.app.AlertDialog.Builder(this).setTitle("Dodaj grafikę sezonową")
+                .setMessage("Obraz zostanie automatycznie przekonwertowany do WebP i sprawdzony pod kątem limitu wielkości.")
+                .setView(name).setNegativeButton("Anuluj", null)
+                .setPositiveButton("Wybierz obraz", (dialog, which) -> {
+                    String value = name.getText().toString().trim();
+                    if (value.isEmpty() || value.length() > 80) {
+                        Toast.makeText(this, "Nazwa grafiki musi mieć od 1 do 80 znaków.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    pendingSeasonAssetName = value;
+                    try {
+                        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                        intent.setType("image/*");
+                        startActivityForResult(Intent.createChooser(intent, "Wybierz grafikę sezonową"), PICK_SEASON_ASSET_IMAGE);
+                    } catch (Exception error) {
+                        pendingSeasonAssetName = null;
+                        Toast.makeText(this, "Nie udało się otworzyć wyboru grafiki.", Toast.LENGTH_SHORT).show();
+                    }
+                }).show();
+    }
+
+    private void saveSeasonAssetImage(String name, String webpDataUrl) {
+        if (name == null || name.trim().isEmpty() || requestInProgress) return;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("action", "save_asset");
+            body.put("name", name.trim());
+            body.put("imageUrl", webpDataUrl);
+            requestInProgress = true;
+            setStatus("Zapisywanie grafiki sezonowej…");
+            io.execute(() -> {
+                try {
+                    api.post("/api/admin/seasons/features", body);
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, "Zapisano grafikę sezonową w formacie WebP.", Toast.LENGTH_SHORT).show();
+                        loadModule(findModule("admin-season-content"));
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                    });
+                }
+            });
+        } catch (JSONException error) {
+            Toast.makeText(this, "Nie udało się przygotować grafiki.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private void renderAdminSeasonContent(JSONObject data) {
         pageContent.removeAllViews();
         addTextCard("Zarządzaj zadaniami, kosmetykami i przyznawaniem nagród sezonowych. Ograniczenia kategorii, XP, terminów i kosmetyków weryfikuje serwer.", MUTED);
         LinearLayout actions = card();
         actions.addView(actionButton("+ Dodaj zadanie sezonowe", () -> showSeasonTaskDialog(null)));
         actions.addView(actionButton("+ Dodaj kosmetyk", () -> showSeasonCosmeticDialog(null)));
+        actions.addView(actionButton("+ Dodaj grafikę WebP", this::showSeasonAssetUploadDialog));
         actions.addView(actionButton("Przyznaj nagrodę użytkownikowi", this::showSeasonGrantDialog));
         addCard(actions);
 
