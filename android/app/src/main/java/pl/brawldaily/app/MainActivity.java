@@ -891,22 +891,145 @@ public final class MainActivity extends Activity {
                 "Saldo pochodzi z istniejącej księgi transakcji.");
         JSONArray items = data.optJSONArray("items");
         if (items == null || items.length() == 0) {
-            renderJson(data, "Market");
-            return;
+            addTextCard("Nie ma teraz dostępnych pojedynczych przedmiotów. Sprawdź pakiety i kolekcje poniżej.", MUTED);
+        } else {
+            for (int i = 0; i < items.length() && i < 80; i++) {
+                JSONObject item = items.optJSONObject(i);
+                if (item == null) continue;
+                LinearLayout panel = card();
+                panel.addView(text(item.optString("emoji", "✦") + "  " + item.optString("name", "Przedmiot"), 15, WHITE, true));
+                panel.addView(text(item.optString("description", item.optString("category", "")), 11, MUTED, false));
+                panel.addView(text(item.optString("price", "—") + " BC  ·  " + item.optString("rarity", "Item"), 12, ACCENT, true));
+                if (!item.optBoolean("owned")) {
+                    String itemId = item.optString("id");
+                    panel.addView(actionButton("Kup przedmiot", () -> purchaseMarketItem(itemId)));
+                } else panel.addView(text("W ekwipunku", 11, Color.rgb(134, 218, 172), true));
+                addCard(panel);
+            }
         }
-        for (int i = 0; i < items.length() && i < 80; i++) {
-            JSONObject item = items.optJSONObject(i);
-            if (item == null) continue;
-            LinearLayout panel = card();
-            panel.addView(text(item.optString("emoji", "✦") + "  " + item.optString("name", "Przedmiot"), 15, WHITE, true));
-            panel.addView(text(item.optString("description", item.optString("category", "")), 11, MUTED, false));
-            panel.addView(text(item.optString("price", "—") + " BC  ·  " + item.optString("rarity", "Item"), 12, ACCENT, true));
-            if (!item.optBoolean("owned")) {
-                String itemId = item.optString("id");
-                panel.addView(actionButton("Kup przedmiot", () -> purchaseMarketItem(itemId)));
-            } else panel.addView(text("W ekwipunku", 11, Color.rgb(134, 218, 172), true));
-            addCard(panel);
+
+        JSONArray bundles = data.optJSONArray("bundles");
+        if (bundles != null && bundles.length() > 0) {
+            TextView heading = text("Pakiety Marketu", 18, ACCENT, true);
+            heading.setPadding(0, dp(14), 0, dp(8));
+            addCard(heading);
+            for (int i = 0; i < bundles.length(); i++) {
+                JSONObject bundle = bundles.optJSONObject(i);
+                if (bundle == null) continue;
+                LinearLayout panel = card();
+                panel.addView(text(bundle.optString("emoji", "🎁") + "  " + bundle.optString("name", "Pakiet"), 15, WHITE, true));
+                panel.addView(text(bundle.optString("description", ""), 11, MUTED, false));
+                panel.addView(text("Cena: " + bundle.optString("price", "—") + " BC  ·  " +
+                        bundle.optInt("ownedCount") + "/" + bundle.optInt("totalCount") + " przedmiotów posiadanych", 12, ACCENT, true));
+                if (bundle.optBoolean("available")) {
+                    String bundleId = bundle.optString("id");
+                    panel.addView(actionButton("Kup cały pakiet", () -> purchaseMarketBundle(bundleId)));
+                } else panel.addView(text("Pakiet zawiera już posiadany przedmiot lub jest niedostępny.", 10, MUTED, false));
+                addCard(panel);
+            }
         }
+
+        JSONArray collections = data.optJSONArray("collections");
+        if (collections != null && collections.length() > 0) {
+            TextView heading = text("Kolekcje i nagrody za komplet", 18, ACCENT, true);
+            heading.setPadding(0, dp(14), 0, dp(8));
+            addCard(heading);
+            for (int i = 0; i < collections.length(); i++) {
+                JSONObject collection = collections.optJSONObject(i);
+                if (collection == null) continue;
+                LinearLayout panel = card();
+                panel.addView(text(collection.optString("emoji", "🏆") + "  " + collection.optString("name", "Kolekcja"), 15, WHITE, true));
+                panel.addView(text(collection.optString("description", ""), 11, MUTED, false));
+                panel.addView(text(collection.optInt("ownedCount") + " / " + collection.optInt("totalCount") +
+                        " przedmiotów  ·  " + collection.optInt("completion") + "%", 12, ACCENT, true));
+                String reward = collection.optInt("reward_bc") + " BC";
+                if (!collection.optString("rewardItemName").isEmpty() && !"null".equals(collection.optString("rewardItemName"))) {
+                    reward += " + " + collection.optString("rewardItemName");
+                }
+                panel.addView(text("Nagroda za komplet: " + reward, 11, MUTED, false));
+                if (collection.optBoolean("claimed")) {
+                    panel.addView(text("Nagroda odebrana", 11, Color.rgb(134, 218, 172), true));
+                } else if (collection.optInt("completion") >= 100) {
+                    String collectionId = collection.optString("id");
+                    panel.addView(actionButton("Odbierz nagrodę za kolekcję", () -> claimMarketCollection(collectionId)));
+                } else {
+                    panel.addView(text("Kup brakujące przedmioty, aby odblokować nagrodę.", 10, MUTED, false));
+                }
+                addCard(panel);
+            }
+        }
+
+        JSONObject bonuses = data.optJSONObject("bonuses");
+        if (bonuses != null) {
+            TextView heading = text("Bonusy z wyposażenia", 18, ACCENT, true);
+            heading.setPadding(0, dp(14), 0, dp(8));
+            addCard(heading);
+            for (String key : new String[]{"daily", "weekly", "monthly", "event"}) {
+                JSONObject bonus = bonuses.optJSONObject(key);
+                if (bonus == null) continue;
+                addTextCard(key.toUpperCase(Locale.ROOT) + ": " + bonus.optString("percent", bonus.optString("value", "0")) +
+                        "%  ·  limit " + bonus.optString("cap", "—"), MUTED);
+            }
+        }
+    }
+
+    private void purchaseMarketBundle(String bundleId) {
+        if (bundleId == null || bundleId.isEmpty() || requestInProgress) return;
+        new android.app.AlertDialog.Builder(this).setTitle("Kupić pakiet Marketu?")
+                .setMessage("Zakup obejmie wszystkie przedmioty z pakietu i zostanie rozliczony przez serwer.")
+                .setNegativeButton("Anuluj", null)
+                .setPositiveButton("Kupuję", (dialog, which) -> {
+                    requestInProgress = true;
+                    setStatus("Kupowanie pakietu…");
+                    io.execute(() -> {
+                        try {
+                            JSONObject body = new JSONObject();
+                            body.put("bundleId", bundleId);
+                            api.post("/api/market", body);
+                            JSONObject market = api.get("/api/market");
+                            runOnUiThread(() -> {
+                                requestInProgress = false;
+                                Toast.makeText(this, "Pakiet kupiony.", Toast.LENGTH_SHORT).show();
+                                pageContent.removeAllViews();
+                                renderMarket(market);
+                                setStatus("Pakiet dodany do ekwipunku.");
+                            });
+                        } catch (Exception error) {
+                            runOnUiThread(() -> {
+                                requestInProgress = false;
+                                Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                                setStatus("Nie udało się kupić pakietu.");
+                            });
+                        }
+                    });
+                }).show();
+    }
+
+    private void claimMarketCollection(String collectionId) {
+        if (collectionId == null || collectionId.isEmpty() || requestInProgress) return;
+        requestInProgress = true;
+        setStatus("Odbieranie nagrody za kolekcję…");
+        io.execute(() -> {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("collectionId", collectionId);
+                JSONObject result = api.post("/api/market/collections/claim", body);
+                JSONObject market = api.get("/api/market");
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, "Odebrano nagrodę. Saldo: " + result.optString("balance") + " BC.", Toast.LENGTH_LONG).show();
+                    pageContent.removeAllViews();
+                    renderMarket(market);
+                    setStatus("Nagroda za kolekcję odebrana.");
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                    setStatus("Nie udało się odebrać nagrody za kolekcję.");
+                });
+            }
+        });
     }
 
     private void purchaseMarketItem(String itemId) {
