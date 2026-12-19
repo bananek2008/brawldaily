@@ -78,6 +78,9 @@ public final class MainActivity extends Activity {
     private String pendingSiteAssetKey = null;
     private String pendingSeasonAssetName = null;
     private String pendingExportJson = null;
+    private String pendingBrawlerAssetKey = null;
+    private String pendingBrawlerEmoji = "";
+    private String pendingBrawlerLabel = "";
     private CheckBox screenLockEnabledCheck;
     private EditText screenLockHeadingInput;
     private EditText screenLockMessageInput;
@@ -89,6 +92,7 @@ public final class MainActivity extends Activity {
     private static final int PICK_SITE_ASSET_IMAGE = 4111;
     private static final int PICK_SEASON_ASSET_IMAGE = 4112;
     private static final int SAVE_DATA_EXPORT = 4113;
+    private static final int PICK_BRAWLER_ASSET_IMAGE = 4114;
 
     private static final class Module {
         final String id, title, route;
@@ -125,7 +129,8 @@ public final class MainActivity extends Activity {
         new Module("admin-season-content", "Zadania i kosmetyki sezonowe", "/api/admin/seasons/features"),
         new Module("admin-navigation", "Edytor nawigacji", "/api/nav-config"),
         new Module("admin-reward-assets", "Grafiki nagród", "/api/admin/reward-assets"),
-        new Module("admin-site-assets", "Grafiki aplikacji", "/api/site-assets")
+        new Module("admin-site-assets", "Grafiki aplikacji", "/api/site-assets"),
+        new Module("admin-brawlers", "Grafiki Brawlerów", "/api/admin/brawlers")
     };
 
     @Override protected void onCreate(Bundle state) {
@@ -707,6 +712,7 @@ public final class MainActivity extends Activity {
                     else if ("admin-navigation".equals(module.id)) renderAdminNavigation(data);
                     else if ("admin-reward-assets".equals(module.id)) renderAdminRewardAssets(data);
                     else if ("admin-site-assets".equals(module.id)) renderAdminSiteAssets(data);
+                    else if ("admin-brawlers".equals(module.id)) renderAdminBrawlerAssets(data);
                     else renderJson(data, module.title);
                     setStatus("Dane pobrane z istniejącego API BrawlDaily.");
                 });
@@ -1639,6 +1645,137 @@ public final class MainActivity extends Activity {
                         }
                     });
                 }).show();
+    }
+
+    private void renderAdminBrawlerAssets(JSONObject response) {
+        pageContent.removeAllViews();
+        addTextCard("Personalizuj grafiki Brawlerów, gadżetów, gearów, star powers i hiperdoładowań. Każda grafika jest przypisana do konkretnego elementu katalogu Brawl Stars i zapisywana na serwerze.", MUTED);
+        JSONArray brawlers = response.optJSONArray("brawlers");
+        JSONArray items = response.optJSONArray("items");
+        if (brawlers == null || brawlers.length() == 0) {
+            addTextCard("Nie udało się pobrać katalogu Brawlerów.", Color.rgb(255, 139, 139));
+            return;
+        }
+        ArrayList<String> ids = new ArrayList<>();
+        ArrayList<String> names = new ArrayList<>();
+        for (int i = 0; i < brawlers.length(); i++) {
+            JSONObject brawler = brawlers.optJSONObject(i);
+            if (brawler == null) continue;
+            ids.add(brawler.optString("id"));
+            names.add(brawler.optString("name") + "  ·  #" + brawler.optString("id"));
+        }
+        LinearLayout selection = card();
+        selection.addView(text("Wybierz Brawlera", 14, ACCENT, true));
+        Spinner spinner = nativeSpinner(names.toArray(new String[0]));
+        selection.addView(spinner);
+        spinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                if (position < 0 || position >= ids.size()) return;
+                loadBrawlerAssets(ids.get(position));
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
+        });
+        addCard(selection);
+        if (items == null || items.length() == 0) {
+            addTextCard("Wybierz Brawlera, aby zobaczyć jego elementy.", MUTED);
+            return;
+        }
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.optJSONObject(i);
+            if (item == null) continue;
+            LinearLayout panel = card();
+            panel.addView(text(item.optString("emoji", "🥊") + "  " + item.optString("label", item.optString("key")), 14, WHITE, true));
+            panel.addView(text(item.optString("type") + "  ·  " + item.optString("key"), 10, MUTED, false));
+            Bitmap image = decodeEditorImage(item.optString("imageDataUrl", ""));
+            if (image != null) {
+                ImageView preview = new ImageView(this);
+                preview.setImageBitmap(image);
+                preview.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+                panel.addView(preview, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(115)));
+            } else {
+                panel.addView(text("Używana grafika domyślna", 10, MUTED, false));
+            }
+            String assetKey = item.optString("key");
+            String fallbackEmoji = item.optString("emoji", "🥊");
+            String currentLabel = item.optString("label", "");
+            panel.addView(actionButton("Podmień grafikę", () -> chooseBrawlerAssetImage(assetKey, fallbackEmoji, currentLabel)));
+            panel.addView(actionButton("Zmień emoji / etykietę", () -> editBrawlerAssetLabel(assetKey, fallbackEmoji, currentLabel)));
+            addCard(panel);
+        }
+    }
+
+    private void loadBrawlerAssets(String brawlerId) {
+        if (brawlerId == null || brawlerId.isEmpty()) return;
+        io.execute(() -> {
+            try {
+                JSONObject data = api.get("/api/admin/brawlers?brawlerId=" + Uri.encode(brawlerId));
+                runOnUiThread(() -> {
+                    pageContent.removeAllViews();
+                    renderAdminBrawlerAssets(data);
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> Toast.makeText(this, "Nie udało się wczytać Brawlera: " + error.getMessage(), Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
+    private void chooseBrawlerAssetImage(String assetKey, String emoji, String label) {
+        if (assetKey == null || assetKey.isEmpty()) return;
+        pendingBrawlerAssetKey = assetKey;
+        pendingBrawlerEmoji = emoji == null ? "" : emoji;
+        pendingBrawlerLabel = label == null ? "" : label;
+        try {
+            Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+            intent.setType("image/*");
+            startActivityForResult(Intent.createChooser(intent, "Wybierz grafikę elementu Brawl Stars"), PICK_BRAWLER_ASSET_IMAGE);
+        } catch (Exception error) {
+            pendingBrawlerAssetKey = null;
+            Toast.makeText(this, "Nie udało się otworzyć wyboru grafiki.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void editBrawlerAssetLabel(String assetKey, String emojiValue, String labelValue) {
+        EditText emoji = input("Emoji", InputType.TYPE_CLASS_TEXT);
+        EditText label = input("Etykieta (dla hiperdoładowania)", InputType.TYPE_CLASS_TEXT);
+        emoji.setText(emojiValue);
+        label.setText(labelValue);
+        LinearLayout form = vertical();
+        form.addView(emoji);
+        form.addView(label);
+        new android.app.AlertDialog.Builder(this).setTitle("Etykieta i emoji")
+                .setView(form).setNegativeButton("Anuluj", null)
+                .setPositiveButton("Zapisz", (dialog, which) ->
+                        saveBrawlerAsset(assetKey, emoji.getText().toString(), label.getText().toString(), null))
+                .show();
+    }
+
+    private void saveBrawlerAsset(String assetKey, String emoji, String label, String imageDataUrl) {
+        if (assetKey == null || assetKey.isEmpty() || requestInProgress) return;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("assetKey", assetKey);
+            body.put("emoji", emoji == null ? "" : emoji.trim());
+            body.put("label", label == null ? "" : label.trim());
+            if (imageDataUrl != null) body.put("imageDataUrl", imageDataUrl);
+            requestInProgress = true;
+            io.execute(() -> {
+                try {
+                    api.post("/api/admin/brawlers", body);
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, "Zapisano grafikę Brawlera.", Toast.LENGTH_SHORT).show();
+                        loadModule(findModule("admin-brawlers"));
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                    });
+                }
+            });
+        } catch (JSONException error) {
+            Toast.makeText(this, "Nie udało się przygotować zmian grafiki.", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void renderAdminSiteAssets(JSONObject response) {
@@ -4512,7 +4649,7 @@ public final class MainActivity extends Activity {
         }
         if ((requestCode != PICK_NATIVE_IMAGE && requestCode != PICK_SCREEN_LOCK_IMAGE &&
                 requestCode != PICK_REWARD_IMAGE && requestCode != PICK_SITE_ASSET_IMAGE &&
-                requestCode != PICK_SEASON_ASSET_IMAGE) ||
+                requestCode != PICK_SEASON_ASSET_IMAGE && requestCode != PICK_BRAWLER_ASSET_IMAGE) ||
                 resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         try (InputStream input = getContentResolver().openInputStream(uri);
@@ -4525,6 +4662,9 @@ public final class MainActivity extends Activity {
                 total += read;
                 if ((requestCode == PICK_REWARD_IMAGE || requestCode == PICK_SITE_ASSET_IMAGE) && total > 900000) {
                     throw new IOException("Grafika jest za duża. Wybierz obraz do 900 KB.");
+                }
+                if (requestCode == PICK_BRAWLER_ASSET_IMAGE && total > 900000) {
+                    throw new IOException("Grafika Brawlera jest za duża. Wybierz obraz do 900 KB.");
                 }
                 if (requestCode == PICK_SEASON_ASSET_IMAGE && total > 5000000) {
                     throw new IOException("Obraz jest za duży do konwersji. Maksymalny rozmiar wejściowy to 5 MB.");
@@ -4552,7 +4692,7 @@ public final class MainActivity extends Activity {
                 return;
             }
             String mime = getContentResolver().getType(uri);
-            if ((requestCode == PICK_REWARD_IMAGE || requestCode == PICK_SITE_ASSET_IMAGE) &&
+            if ((requestCode == PICK_REWARD_IMAGE || requestCode == PICK_SITE_ASSET_IMAGE || requestCode == PICK_BRAWLER_ASSET_IMAGE) &&
                     !"image/png".equals(mime) && !"image/jpeg".equals(mime) && !"image/webp".equals(mime)) {
                 throw new IOException("Grafiki nagród muszą być w formacie PNG, JPEG lub WebP.");
             }
@@ -4572,6 +4712,16 @@ public final class MainActivity extends Activity {
                 String assetKey = pendingSiteAssetKey;
                 pendingSiteAssetKey = null;
                 saveSiteAsset(assetKey, image);
+                return;
+            }
+            if (requestCode == PICK_BRAWLER_ASSET_IMAGE) {
+                String assetKey = pendingBrawlerAssetKey;
+                String emoji = pendingBrawlerEmoji;
+                String label = pendingBrawlerLabel;
+                pendingBrawlerAssetKey = null;
+                pendingBrawlerEmoji = "";
+                pendingBrawlerLabel = "";
+                saveBrawlerAsset(assetKey, emoji, label, image);
                 return;
             }
             if (requestCode == PICK_REWARD_IMAGE) {
