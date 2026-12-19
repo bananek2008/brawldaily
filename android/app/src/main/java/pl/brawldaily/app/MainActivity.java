@@ -2391,6 +2391,12 @@ public final class MainActivity extends Activity {
     private void renderAdminRewards(JSONObject data) {
         pageContent.removeAllViews();
         addTextCard("Pełna konfiguracja programu nagród BrawlDaily. Edytujesz strukturę JSON walidowaną przez serwer. Przed zapisem sprawdź nazwy pól i odwołania do przedmiotów Marketu.", MUTED);
+        LinearLayout testPanel = card();
+        testPanel.addView(text("Testowanie losowania", 16, ACCENT, true));
+        testPanel.addView(text("Test zwraca podgląd losowej nagrody, ale nie przyznaje jej na koncie ani nie zmienia portfela.", 11, MUTED, false));
+        testPanel.addView(actionButton("Test Dropa", () -> testAdminReward("drop")));
+        testPanel.addView(actionButton("Test Boxa", () -> testAdminReward("box")));
+        addCard(testPanel);
         JSONObject config = data.optJSONObject("config");
         if (config == null) {
             addTextCard("Serwer nie zwrócił konfiguracji nagród.", Color.rgb(255, 139, 139));
@@ -2410,6 +2416,33 @@ public final class MainActivity extends Activity {
         panel.addView(actionButton("Zapisz konfigurację programu nagród", () -> saveAdminRewards(editor.getText().toString())),
                 new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
         addCard(panel);
+    }
+
+    private void testAdminReward(String kind) {
+        if (requestInProgress) return;
+        requestInProgress = true;
+        io.execute(() -> {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("kind", kind);
+                JSONObject result = api.post("/api/admin/rewards/test", body);
+                JSONArray rewards = result.optJSONArray("rewards");
+                String preview = rewards == null ? result.toString() : rewards.toString(2);
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    new android.app.AlertDialog.Builder(this)
+                            .setTitle("Podgląd testu: " + ("drop".equals(kind) ? "Drop" : "Box"))
+                            .setMessage(preview)
+                            .setPositiveButton("OK", null)
+                            .show();
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, "Test nagrody nie powiódł się: " + error.getMessage(), Toast.LENGTH_LONG).show();
+                });
+            }
+        });
     }
 
     private void saveAdminRewards(String json) {
