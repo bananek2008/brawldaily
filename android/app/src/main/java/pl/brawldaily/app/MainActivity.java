@@ -16,6 +16,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -25,6 +26,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -98,6 +100,7 @@ public final class MainActivity extends Activity {
     }
 
     private final Module[] modules = new Module[] {
+        new Module("tester-tools", "Narzędzia testera", "/api/tester/tools"),
         new Module("connect", "Konto Brawl Stars", "/api/connect"),
         new Module("data-export", "Eksport danych konta", "/api/export"),
         new Module("missions", "Misje", "/api/missions/progress"),
@@ -466,6 +469,10 @@ public final class MainActivity extends Activity {
             addTextCard("Ta sekcja nie została jeszcze podłączona.", MUTED);
             return;
         }
+        if ("tester-tools".equals(id) && !currentMe.optBoolean("isTester")) {
+            addTextCard("Narzędzia są dostępne wyłącznie dla przypisanych kont testerów.", Color.rgb(255, 139, 139));
+            return;
+        }
         if (("admin".equals(id) || id.startsWith("admin-")) && !currentMe.optBoolean("isAdmin")) {
             addTextCard("To konto nie ma uprawnień administratora.", Color.rgb(255, 139, 139));
             return;
@@ -675,7 +682,8 @@ public final class MainActivity extends Activity {
                 JSONObject finalEndedSeason = endedSeason;
                 runOnUiThread(() -> {
                     pageContent.removeAllViews();
-                    if ("data-export".equals(module.id)) renderDataExport(data);
+                    if ("tester-tools".equals(module.id)) renderTesterTools(data);
+                    else if ("data-export".equals(module.id)) renderDataExport(data);
                     else if ("connect".equals(module.id)) renderConnect(data);
                     else if ("market".equals(module.id)) renderMarket(data);
                     else if ("seasons".equals(module.id)) renderSeasons(data, finalSeasonTasks, finalSeasonCosmetics, finalEndedSeason);
@@ -710,6 +718,246 @@ public final class MainActivity extends Activity {
                 });
             }
         });
+    }
+
+    private Spinner nativeSpinner(String[] values) {
+        Spinner spinner = new Spinner(this);
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_item, values);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinner.setAdapter(adapter);
+        return spinner;
+    }
+
+    private void renderTesterTools(JSONObject data) {
+        pageContent.removeAllViews();
+        if (!currentMe.optBoolean("isTester")) {
+            addTextCard("Ten panel jest dostępny wyłącznie dla przypisanych testerów.", Color.rgb(255, 139, 139));
+            return;
+        }
+        addHero("Narzędzia testera", "Zmiany działają na Twoim koncie testowym i są rejestrowane przez serwer. Nie używaj ich do kont produkcyjnych.");
+        addMetric("Saldo BrawlCoins", data.optString("balance", "0") + " BC",
+                "Saldo pobrane z prawdziwej księgi transakcji.");
+        JSONObject wallet = data.optJSONObject("wallet");
+        if (wallet != null) {
+            addMetric("Portfel nagród", wallet.optString("brawl_keys", "0") + " kluczy · " +
+                    wallet.optString("brawl_boxes", "0") + " Boxów · " +
+                    wallet.optString("box_fragments", "0") + " fragmentów", "Stan konta testowego.");
+        }
+        JSONObject snapshot = data.optJSONObject("latestSnapshot");
+        if (snapshot != null) {
+            addMetric("Statystyki Brawl Stars", snapshot.optString("trophies", "0") + " pucharków · " +
+                    snapshot.optString("highest_trophies", "0") + " rekord · " +
+                    snapshot.optString("victories", "0") + " zwycięstw", "Ostatni zsynchronizowany snapshot.");
+            addTextCard("Ostatnia aktualizacja: " + snapshot.optString("created_at", "—") +
+                    "  ·  XP: " + snapshot.optString("exp_points", "0"), MUTED);
+        }
+        JSONObject linked = data.optJSONObject("linkedAccount");
+        if (linked != null) addTextCard("Połączone konto: " + linked.optString("name") + "  ·  #" +
+                linked.optString("tag") + "  ·  " + linked.optString("trophies") + " pucharków", MUTED);
+        addMetric("Odebrane misje", data.optString("missionClaims", "0"),
+                "Liczba zapisanych odbiorów misji.");
+        addMetric("Zakupy Marketu", data.optString("purchases", "0"),
+                "Liczba zakupionych przedmiotów.");
+
+        TextView currencyHeading = text("Korekty walut", 17, ACCENT, true);
+        currencyHeading.setPadding(0, dp(14), 0, dp(8));
+        addCard(currencyHeading);
+        LinearLayout currency = card();
+        Spinner currencyType = nativeSpinner(new String[]{"bc", "xp", "keys", "fragments", "box"});
+        Spinner currencyDirection = nativeSpinner(new String[]{"add", "remove"});
+        EditText currencyAmount = input("Ilość (1–100000)", InputType.TYPE_CLASS_NUMBER);
+        currencyAmount.setText("100");
+        currency.addView(text("Waluta", 11, MUTED, true));
+        currency.addView(currencyType);
+        currency.addView(text("Operacja", 11, MUTED, true));
+        currency.addView(currencyDirection);
+        currency.addView(currencyAmount);
+        currency.addView(actionButton("Zastosuj korektę waluty", () -> {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("action", "currency");
+                body.put("currency", String.valueOf(currencyType.getSelectedItem()));
+                body.put("direction", String.valueOf(currencyDirection.getSelectedItem()));
+                body.put("amount", Integer.parseInt(currencyAmount.getText().toString().trim()));
+                postTesterTool(body, "Zaktualizowano walutę testera.");
+            } catch (Exception error) {
+                Toast.makeText(this, "Wpisz prawidłową ilość.", Toast.LENGTH_SHORT).show();
+            }
+        }));
+        addCard(currency);
+
+        TextView statsHeading = text("Korekty statystyk", 17, ACCENT, true);
+        statsHeading.setPadding(0, dp(14), 0, dp(8));
+        addCard(statsHeading);
+        LinearLayout stats = card();
+        Spinner statType = nativeSpinner(new String[]{"trophies", "highest_trophies", "victories", "season_xp"});
+        Spinner statDirection = nativeSpinner(new String[]{"add", "remove"});
+        EditText statAmount = input("Ilość (1–100000)", InputType.TYPE_CLASS_NUMBER);
+        statAmount.setText("10");
+        stats.addView(statType);
+        stats.addView(statDirection);
+        stats.addView(statAmount);
+        stats.addView(actionButton("Zastosuj korektę statystyki", () -> {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("action", "stat");
+                body.put("stat", String.valueOf(statType.getSelectedItem()));
+                body.put("direction", String.valueOf(statDirection.getSelectedItem()));
+                body.put("amount", Integer.parseInt(statAmount.getText().toString().trim()));
+                postTesterTool(body, "Zaktualizowano statystykę testera.");
+            } catch (Exception error) {
+                Toast.makeText(this, "Wpisz prawidłową wartość.", Toast.LENGTH_SHORT).show();
+            }
+        }));
+        addCard(stats);
+
+        TextView itemsHeading = text("Przedmioty Marketu", 17, ACCENT, true);
+        itemsHeading.setPadding(0, dp(14), 0, dp(8));
+        addCard(itemsHeading);
+        JSONArray marketItems = data.optJSONArray("marketItems");
+        if (marketItems != null && marketItems.length() > 0) {
+            ArrayList<String> itemIds = new ArrayList<>();
+            ArrayList<String> itemLabels = new ArrayList<>();
+            for (int i = 0; i < marketItems.length(); i++) {
+                JSONObject item = marketItems.optJSONObject(i);
+                if (item == null) continue;
+                itemIds.add(item.optString("id"));
+                itemLabels.add(item.optString("name") + "  ·  " + item.optString("category") +
+                        (item.optBoolean("owned") ? "  ·  posiadany" : ""));
+            }
+            Spinner itemSpinner = nativeSpinner(itemLabels.toArray(new String[0]));
+            Spinner itemDirection = nativeSpinner(new String[]{"add", "remove"});
+            LinearLayout panel = card();
+            panel.addView(itemSpinner);
+            panel.addView(itemDirection);
+            panel.addView(actionButton("Zmień posiadanie przedmiotu", () -> {
+                int selected = itemSpinner.getSelectedItemPosition();
+                if (selected < 0 || selected >= itemIds.size()) return;
+                try {
+                    JSONObject body = new JSONObject();
+                    body.put("action", "item");
+                    body.put("itemId", itemIds.get(selected));
+                    body.put("direction", String.valueOf(itemDirection.getSelectedItem()));
+                    postTesterTool(body, "Zaktualizowano stan przedmiotu.");
+                } catch (JSONException error) {
+                    Toast.makeText(this, "Nie udało się przygotować żądania.", Toast.LENGTH_SHORT).show();
+                }
+            }));
+            addCard(panel);
+        } else addTextCard("Brak dostępnych przedmiotów Marketu.", MUTED);
+
+        TextView rewardsHeading = text("Symulacja Dropów i Boxów", 17, ACCENT, true);
+        rewardsHeading.setPadding(0, dp(14), 0, dp(8));
+        addCard(rewardsHeading);
+        LinearLayout rewards = card();
+        Spinner rewardKind = nativeSpinner(new String[]{"drop", "box"});
+        rewards.addView(rewardKind);
+        rewards.addView(actionButton("Zasymuluj losowanie (bez przyznawania)", () ->
+                openTesterReward(String.valueOf(rewardKind.getSelectedItem()), false)));
+        rewards.addView(actionButton("Wylosuj i przyznaj nagrodę", () ->
+                new android.app.AlertDialog.Builder(this).setTitle("Przyznać prawdziwą nagrodę?")
+                        .setMessage("Nagroda zostanie zapisana w portfelu testowym i historii nagród.")
+                        .setNegativeButton("Anuluj", null)
+                        .setPositiveButton("Przyznaj", (dialog, which) ->
+                                openTesterReward(String.valueOf(rewardKind.getSelectedItem()), true)).show()));
+        addCard(rewards);
+
+        JSONArray ledger = data.optJSONArray("ledger");
+        JSONArray history = data.optJSONArray("rewardHistory");
+        TextView historyHeading = text("Ostatnia aktywność testera", 17, ACCENT, true);
+        historyHeading.setPadding(0, dp(14), 0, dp(8));
+        addCard(historyHeading);
+        if (ledger != null) for (int i = 0; i < ledger.length(); i++) {
+            JSONObject entry = ledger.optJSONObject(i);
+            if (entry == null) continue;
+            addTextCard(entry.optString("reason") + "  ·  " +
+                    (entry.optInt("amount") > 0 ? "+" : "") + entry.optString("amount") + " BC  ·  " +
+                    entry.optString("created_at"), MUTED);
+        }
+        if (history != null) for (int i = 0; i < history.length(); i++) {
+            JSONObject entry = history.optJSONObject(i);
+            if (entry == null) continue;
+            addTextCard("Nagroda: " + entry.optString("source") + "  ·  " +
+                    entry.optString("created_at") + "  ·  " + entry.optString("rewards"), MUTED);
+        }
+
+        LinearLayout reset = card();
+        reset.addView(text("Reset postępu konta testowego", 15, Color.rgb(255, 139, 139), true));
+        reset.addView(text("Usuwa postęp, misje, saldo, ekwipunek, historię nagród, link do Brawl Stars i statystyki. Samo konto oraz uprawnienie testera pozostają.", 11, MUTED, false));
+        reset.addView(actionButton("Resetuj postęp testera", this::confirmTesterReset));
+        addCard(reset);
+    }
+
+    private void postTesterTool(JSONObject body, String successMessage) {
+        if (requestInProgress) return;
+        requestInProgress = true;
+        setStatus("Zapisywanie zmian testowych…");
+        io.execute(() -> {
+            try {
+                api.post("/api/tester/tools", body);
+                JSONObject updated = api.get("/api/tester/tools");
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, successMessage, Toast.LENGTH_SHORT).show();
+                    renderTesterTools(updated);
+                    setStatus("Narzędzia testera zaktualizowane.");
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, "Błąd narzędzi testera: " + error.getMessage(), Toast.LENGTH_LONG).show();
+                });
+            }
+        });
+    }
+
+    private void openTesterReward(String kind, boolean grant) {
+        if (requestInProgress) return;
+        requestInProgress = true;
+        io.execute(() -> {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("action", "open");
+                body.put("kind", kind);
+                if (grant) body.put("mode", "grant");
+                JSONObject result = api.post("/api/tester/tools", body);
+                JSONObject updated = api.get("/api/tester/tools");
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    String rewardText = result.optJSONArray("rewards") == null ? "—" : result.optJSONArray("rewards").toString();
+                    new android.app.AlertDialog.Builder(this)
+                            .setTitle(grant ? "Nagroda przyznana" : "Wynik symulacji")
+                            .setMessage((grant ? "Nagroda została zapisana na koncie testowym.\n\n" : "Symulacja nie zmieniła konta.\n\n") + rewardText)
+                            .setPositiveButton("OK", null)
+                            .show();
+                    renderTesterTools(updated);
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                });
+            }
+        });
+    }
+
+    private void confirmTesterReset() {
+        EditText confirmation = input("Wpisz RESET, aby potwierdzić", InputType.TYPE_CLASS_TEXT);
+        new android.app.AlertDialog.Builder(this).setTitle("Uwaga — reset danych testowych")
+                .setMessage("Ta operacja nieodwracalnie wyczyści postęp i dane testowe konta.")
+                .setView(confirmation)
+                .setNegativeButton("Anuluj", null)
+                .setPositiveButton("Resetuj", (dialog, which) -> {
+                    try {
+                        JSONObject body = new JSONObject();
+                        body.put("action", "reset");
+                        body.put("confirmation", confirmation.getText().toString().trim());
+                        postTesterTool(body, "Wyczyszczono postęp konta testowego.");
+                    } catch (JSONException error) {
+                        Toast.makeText(this, "Nie udało się przygotować resetu.", Toast.LENGTH_SHORT).show();
+                    }
+                }).show();
     }
 
     private void renderDataExport(JSONObject data) {
@@ -3574,6 +3822,7 @@ public final class MainActivity extends Activity {
         addTextCard("Wybierz sekcję. Dane są pobierane z istniejącego API BrawlDaily.", MUTED);
         for (Module module : modules) {
             if (("admin".equals(module.id) || module.id.startsWith("admin-")) && !currentMe.optBoolean("isAdmin")) continue;
+            if ("tester-tools".equals(module.id) && !currentMe.optBoolean("isTester")) continue;
             LinearLayout panel = card();
             panel.addView(text(module.title, 15, WHITE, true));
             panel.addView(actionButton("Otwórz moduł", () -> openSection(module.id)));
