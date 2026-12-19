@@ -480,6 +480,11 @@ public final class MainActivity extends Activity {
                     else if ("wallet".equals(module.id)) renderWallet(data);
                     else if ("rewards".equals(module.id)) renderRewards(data);
                     else if ("inventory".equals(module.id)) renderInventory(data);
+                    else if ("profile".equals(module.id)) renderProfile(data);
+                    else if ("friends".equals(module.id)) renderFriends(data);
+                    else if ("reports".equals(module.id)) renderReports(data);
+                    else if ("favorites".equals(module.id)) renderFavorites(data);
+                    else if ("rankings".equals(module.id)) renderRankings(data);
                     else if ("admin".equals(module.id)) renderAdmin(data, finalCatalog);
                     else renderJson(data, module.title);
                     setStatus("Dane pobrane z istniejącego API BrawlDaily.");
@@ -1011,6 +1016,345 @@ public final class MainActivity extends Activity {
                     requestInProgress = false;
                     Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
                 });
+            }
+        });
+    }
+
+    private void renderProfile(JSONObject data) {
+        pageContent.removeAllViews();
+        JSONObject profile = data.optJSONObject("profile");
+        if (profile == null) {
+            addTextCard("Nie znaleziono profilu użytkownika.", Color.rgb(255, 139, 139));
+            return;
+        }
+        addTextCard("Edytuj profil. Zmiany zapisują się na Twoim koncie BrawlDaily.", MUTED);
+        EditText displayName = input("Nazwa wyświetlana", InputType.TYPE_CLASS_TEXT);
+        displayName.setText(profile.optString("display_name", ""));
+        EditText username = input("Nazwa użytkownika", InputType.TYPE_CLASS_TEXT);
+        username.setText(profile.optString("username", ""));
+        EditText bio = input("Opis profilu", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        bio.setSingleLine(false);
+        bio.setMinLines(3);
+        bio.setText(profile.optString("bio", ""));
+        EditText visibilityProfile = input("public / friends / private", InputType.TYPE_CLASS_TEXT);
+        visibilityProfile.setText(profile.optString("vis_profile", "public"));
+        EditText visibilityCoins = input("public / friends / private", InputType.TYPE_CLASS_TEXT);
+        visibilityCoins.setText(profile.optString("vis_bc", "public"));
+        EditText visibilityStats = input("public / friends / private", InputType.TYPE_CLASS_TEXT);
+        visibilityStats.setText(profile.optString("vis_stats", "public"));
+        EditText visibilityAchievements = input("public / friends / private", InputType.TYPE_CLASS_TEXT);
+        visibilityAchievements.setText(profile.optString("vis_achievements", "public"));
+
+        LinearLayout panel = card();
+        panel.addView(text("Nazwa wyświetlana", 11, MUTED, true));
+        panel.addView(displayName);
+        panel.addView(text("Nazwa użytkownika (zmiana co 14 dni)", 11, MUTED, true));
+        panel.addView(username);
+        panel.addView(text("Opis profilu", 11, MUTED, true));
+        panel.addView(bio);
+        panel.addView(text("Widoczność profilu", 11, ACCENT, true));
+        panel.addView(visibilityProfile);
+        panel.addView(text("Widoczność BrawlCoins", 11, ACCENT, true));
+        panel.addView(visibilityCoins);
+        panel.addView(text("Widoczność statystyk", 11, ACCENT, true));
+        panel.addView(visibilityStats);
+        panel.addView(text("Widoczność osiągnięć", 11, ACCENT, true));
+        panel.addView(visibilityAchievements);
+        panel.addView(actionButton("Zapisz profil", () -> {
+            try {
+                JSONObject payload = new JSONObject();
+                payload.put("displayName", displayName.getText().toString());
+                payload.put("username", username.getText().toString());
+                payload.put("bio", bio.getText().toString());
+                payload.put("visProfile", visibilityProfile.getText().toString().trim().toLowerCase());
+                payload.put("visBc", visibilityCoins.getText().toString().trim().toLowerCase());
+                payload.put("visStats", visibilityStats.getText().toString().trim().toLowerCase());
+                payload.put("visAchievements", visibilityAchievements.getText().toString().trim().toLowerCase());
+                if (requestInProgress) return;
+                requestInProgress = true;
+                io.execute(() -> {
+                    try {
+                        JSONObject saved = api.patch("/api/profile", payload);
+                        runOnUiThread(() -> {
+                            requestInProgress = false;
+                            currentMe.put("profile", saved.optJSONObject("profile"));
+                            Toast.makeText(this, "Zapisano profil.", Toast.LENGTH_SHORT).show();
+                            loadModule(findModule("profile"));
+                        });
+                    } catch (Exception error) {
+                        runOnUiThread(() -> {
+                            requestInProgress = false;
+                            Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                        });
+                    }
+                });
+            } catch (JSONException error) {
+                setStatus("Nie udało się przygotować zmian profilu.");
+            }
+        }));
+        addCard(panel);
+        addTextCard("Widoczność możesz ustawić na public, friends albo private. Serwer sprawdzi ograniczenia zmiany nazwy użytkownika.", MUTED);
+    }
+
+    private void renderFriends(JSONObject data) {
+        pageContent.removeAllViews();
+        LinearLayout add = card();
+        add.addView(text("Dodaj znajomego", 16, ACCENT, true));
+        EditText username = input("Nazwa użytkownika BrawlDaily", InputType.TYPE_CLASS_TEXT);
+        add.addView(username);
+        add.addView(actionButton("Wyślij zaproszenie", () ->
+                friendAction("request", 0, username.getText().toString().trim())));
+        addCard(add);
+        renderFriendList("Otrzymane zaproszenia", data.optJSONArray("incoming"), "incoming");
+        renderFriendList("Twoi znajomi", data.optJSONArray("friends"), "friends");
+        renderFriendList("Wysłane zaproszenia", data.optJSONArray("outgoing"), "outgoing");
+        renderFriendList("Zablokowani użytkownicy", data.optJSONArray("blocked"), "blocked");
+    }
+
+    private void renderFriendList(String title, JSONArray users, String group) {
+        TextView heading = text(title, 17, ACCENT, true);
+        heading.setPadding(0, dp(12), 0, dp(8));
+        addCard(heading);
+        if (users == null || users.length() == 0) {
+            addTextCard("Brak pozycji w tej sekcji.", MUTED);
+            return;
+        }
+        for (int i = 0; i < users.length(); i++) {
+            JSONObject friend = users.optJSONObject(i);
+            if (friend == null) continue;
+            LinearLayout panel = card();
+            panel.addView(text(friend.optString("display_name", friend.optString("username", "Użytkownik")), 14, WHITE, true));
+            panel.addView(text("@" + friend.optString("username", "") + "  ·  " + friend.optString("status", "accepted"), 11, MUTED, false));
+            long id = friend.optLong("id");
+            String username = friend.optString("username");
+            if ("incoming".equals(group)) {
+                panel.addView(actionButton("Akceptuj", () -> friendAction("accept", id, null)));
+                panel.addView(actionButton("Odrzuć", () -> friendAction("decline", id, null)));
+            } else if ("friends".equals(group)) {
+                panel.addView(actionButton("Usuń ze znajomych", () -> friendAction("remove", id, null)));
+                panel.addView(actionButton("Zablokuj", () -> friendAction("block", 0, username)));
+            } else if ("outgoing".equals(group)) {
+                panel.addView(actionButton("Anuluj zaproszenie", () -> friendAction("remove", id, null)));
+            } else if ("blocked".equals(group)) {
+                panel.addView(actionButton("Odblokuj", () -> friendAction("unblock", id, null)));
+            }
+            addCard(panel);
+        }
+    }
+
+    private void friendAction(String action, long id, String username) {
+        if (requestInProgress) return;
+        requestInProgress = true;
+        io.execute(() -> {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("action", action);
+                if (id > 0) body.put("id", id);
+                if (username != null && !username.isEmpty()) body.put("username", username);
+                api.post("/api/friends", body);
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, "Zaktualizowano znajomych.", Toast.LENGTH_SHORT).show();
+                    loadModule(findModule("friends"));
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                });
+            }
+        });
+    }
+
+    private void renderReports(JSONObject data) {
+        pageContent.removeAllViews();
+        LinearLayout form = card();
+        form.addView(text("Wyślij zgłoszenie", 16, ACCENT, true));
+        EditText targetType = input("profile / user / other / appeal", InputType.TYPE_CLASS_TEXT);
+        targetType.setText("profile");
+        EditText targetId = input("Identyfikator profilu lub zgłoszenia", InputType.TYPE_CLASS_TEXT);
+        EditText reason = input("Opisz problem (min. 10 znaków)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        reason.setSingleLine(false);
+        reason.setMinLines(3);
+        form.addView(targetType);
+        form.addView(targetId);
+        form.addView(reason);
+        form.addView(actionButton("Wyślij zgłoszenie", () -> {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("targetType", targetType.getText().toString().trim().toLowerCase());
+                body.put("targetId", targetId.getText().toString().trim());
+                body.put("reason", reason.getText().toString().trim());
+                if (requestInProgress) return;
+                requestInProgress = true;
+                io.execute(() -> {
+                    try {
+                        api.post("/api/reports", body);
+                        runOnUiThread(() -> {
+                            requestInProgress = false;
+                            Toast.makeText(this, "Wysłano zgłoszenie.", Toast.LENGTH_SHORT).show();
+                            loadModule(findModule("reports"));
+                        });
+                    } catch (Exception error) {
+                        runOnUiThread(() -> {
+                            requestInProgress = false;
+                            Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                        });
+                    }
+                });
+            } catch (JSONException error) {
+                setStatus("Nie udało się przygotować zgłoszenia.");
+            }
+        }));
+        addCard(form);
+
+        JSONArray items = data.optJSONArray("items");
+        TextView heading = text("Historia zgłoszeń", 17, ACCENT, true);
+        heading.setPadding(0, dp(12), 0, dp(8));
+        addCard(heading);
+        if (items == null || items.length() == 0) {
+            addTextCard("Nie wysłano jeszcze żadnych zgłoszeń.", MUTED);
+            return;
+        }
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.optJSONObject(i);
+            if (item == null) continue;
+            LinearLayout panel = card();
+            panel.addView(text(item.optString("reason"), 13, WHITE, true));
+            panel.addView(text(item.optString("target_type") + " · " + item.optString("target_id"), 11, MUTED, false));
+            panel.addView(text("Status: " + item.optString("status"), 11, ACCENT, true));
+            if (!item.optString("resolution").isEmpty()) panel.addView(text(item.optString("resolution"), 11, MUTED, false));
+            addCard(panel);
+        }
+    }
+
+    private void renderFavorites(JSONObject data) {
+        pageContent.removeAllViews();
+        LinearLayout form = card();
+        form.addView(text("Dodaj ulubioną pozycję", 16, ACCENT, true));
+        EditText kind = input("brawler / mode / map / club / mission / achievement", InputType.TYPE_CLASS_TEXT);
+        kind.setText("brawler");
+        EditText itemId = input("Identyfikator pozycji", InputType.TYPE_CLASS_TEXT);
+        EditText label = input("Nazwa do wyświetlenia", InputType.TYPE_CLASS_TEXT);
+        form.addView(kind);
+        form.addView(itemId);
+        form.addView(label);
+        form.addView(actionButton("Dodaj do ulubionych", () -> {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("kind", kind.getText().toString().trim().toLowerCase());
+                body.put("itemId", itemId.getText().toString().trim());
+                body.put("label", label.getText().toString().trim());
+                if (requestInProgress) return;
+                requestInProgress = true;
+                io.execute(() -> {
+                    try {
+                        api.post("/api/favorites", body);
+                        runOnUiThread(() -> {
+                            requestInProgress = false;
+                            Toast.makeText(this, "Dodano do ulubionych.", Toast.LENGTH_SHORT).show();
+                            loadModule(findModule("favorites"));
+                        });
+                    } catch (Exception error) {
+                        runOnUiThread(() -> {
+                            requestInProgress = false;
+                            Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                        });
+                    }
+                });
+            } catch (JSONException error) {
+                setStatus("Nie udało się przygotować ulubionej pozycji.");
+            }
+        }));
+        addCard(form);
+        JSONArray items = data.optJSONArray("items");
+        if (items == null || items.length() == 0) {
+            addTextCard("Nie masz jeszcze zapisanych ulubionych pozycji.", MUTED);
+            return;
+        }
+        TextView heading = text("Zapisane pozycje", 17, ACCENT, true);
+        heading.setPadding(0, dp(12), 0, dp(8));
+        addCard(heading);
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.optJSONObject(i);
+            if (item == null) continue;
+            LinearLayout panel = card();
+            panel.addView(text(item.optString("label"), 14, WHITE, true));
+            panel.addView(text(item.optString("kind") + " · " + item.optString("item_id"), 10, MUTED, false));
+            String kindValue = item.optString("kind");
+            String idValue = item.optString("item_id");
+            panel.addView(actionButton("Usuń z ulubionych", () -> removeFavorite(kindValue, idValue)));
+            addCard(panel);
+        }
+    }
+
+    private void removeFavorite(String kind, String itemId) {
+        if (requestInProgress) return;
+        requestInProgress = true;
+        io.execute(() -> {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("kind", kind);
+                body.put("itemId", itemId);
+                api.delete("/api/favorites", body);
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, "Usunięto z ulubionych.", Toast.LENGTH_SHORT).show();
+                    loadModule(findModule("favorites"));
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                });
+            }
+        });
+    }
+
+    private void renderRankings(JSONObject data) {
+        pageContent.removeAllViews();
+        LinearLayout scopes = new LinearLayout(this);
+        scopes.setOrientation(LinearLayout.HORIZONTAL);
+        String[] scopeIds = {"global", "friends", "weekly", "monthly", "seasonal"};
+        String[] scopeLabels = {"Globalny", "Znajomi", "Tydzień", "Miesiąc", "Sezon"};
+        for (int i = 0; i < scopeIds.length; i++) {
+            String scope = scopeIds[i];
+            scopes.addView(actionButton(scopeLabels[i], () -> loadRankingScope(scope)));
+        }
+        HorizontalScrollView scroll = new HorizontalScrollView(this);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.addView(scopes);
+        addCard(scroll);
+        String scope = data.optString("scope", "global");
+        addTextCard("Ranking: " + scope, MUTED);
+        JSONArray items = data.optJSONArray("items");
+        if (items == null || items.length() == 0) {
+            addTextCard("Brak wyników w tym rankingu.", MUTED);
+            return;
+        }
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.optJSONObject(i);
+            if (item == null) continue;
+            LinearLayout panel = card();
+            panel.addView(text("#" + item.optString("rank") + "  " + item.optString("displayName", item.optString("username")), 14,
+                    item.optBoolean("me") ? ACCENT : WHITE, true));
+            panel.addView(text("@" + item.optString("username") + "  ·  " + item.optString("score") + " BC", 11, MUTED, false));
+            addCard(panel);
+        }
+    }
+
+    private void loadRankingScope(String scope) {
+        setStatus("Pobieranie rankingu…");
+        io.execute(() -> {
+            try {
+                JSONObject data = api.get("/api/rankings?scope=" + scope);
+                runOnUiThread(() -> {
+                    pageContent.removeAllViews();
+                    renderRankings(data);
+                    setStatus("Ranking zaktualizowany.");
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show());
             }
         });
     }
