@@ -1668,13 +1668,10 @@ public final class MainActivity extends Activity {
         selection.addView(text("Wybierz Brawlera", 14, ACCENT, true));
         Spinner spinner = nativeSpinner(names.toArray(new String[0]));
         selection.addView(spinner);
-        spinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
-                if (position < 0 || position >= ids.size()) return;
-                loadBrawlerAssets(ids.get(position));
-            }
-            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
-        });
+        selection.addView(actionButton("Wczytaj wybranego Brawlera", () -> {
+            int position = spinner.getSelectedItemPosition();
+            if (position >= 0 && position < ids.size()) loadBrawlerAssets(ids.get(position));
+        }));
         addCard(selection);
         if (items == null || items.length() == 0) {
             addTextCard("Wybierz Brawlera, aby zobaczyć jego elementy.", MUTED);
@@ -1699,7 +1696,9 @@ public final class MainActivity extends Activity {
             String fallbackEmoji = item.optString("emoji", "🥊");
             String currentLabel = item.optString("label", "");
             panel.addView(actionButton("Podmień grafikę", () -> chooseBrawlerAssetImage(assetKey, fallbackEmoji, currentLabel)));
-            panel.addView(actionButton("Zmień emoji / etykietę", () -> editBrawlerAssetLabel(assetKey, fallbackEmoji, currentLabel)));
+            String existingImageData = item.optString("imageDataUrl", "");
+            panel.addView(actionButton("Zmień emoji / etykietę", () ->
+                    editBrawlerAssetLabel(assetKey, fallbackEmoji, currentLabel, existingImageData)));
             addCard(panel);
         }
     }
@@ -1734,7 +1733,7 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void editBrawlerAssetLabel(String assetKey, String emojiValue, String labelValue) {
+    private void editBrawlerAssetLabel(String assetKey, String emojiValue, String labelValue, String existingImageData) {
         EditText emoji = input("Emoji", InputType.TYPE_CLASS_TEXT);
         EditText label = input("Etykieta (dla hiperdoładowania)", InputType.TYPE_CLASS_TEXT);
         emoji.setText(emojiValue);
@@ -1745,7 +1744,8 @@ public final class MainActivity extends Activity {
         new android.app.AlertDialog.Builder(this).setTitle("Etykieta i emoji")
                 .setView(form).setNegativeButton("Anuluj", null)
                 .setPositiveButton("Zapisz", (dialog, which) ->
-                        saveBrawlerAsset(assetKey, emoji.getText().toString(), label.getText().toString(), null))
+                        saveBrawlerAsset(assetKey, emoji.getText().toString(), label.getText().toString(),
+                                existingImageData == null || existingImageData.isEmpty() ? null : existingImageData))
                 .show();
     }
 
