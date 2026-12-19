@@ -781,6 +781,217 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private void renderTesters(JSONObject data) {
+        pageContent.removeAllViews();
+        addTextCard("Zarządzanie dostępem do wersji testowej BrawlDaily. Nowe konto testowe otrzymuje jednorazowe hasło tymczasowe.", MUTED);
+        LinearLayout form = card();
+        form.addView(text("Przypisz konto testera", 16, ACCENT, true));
+        EditText name = input("Imię / nazwa wyświetlana", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        EditText email = input("Adres Gmail", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        form.addView(text("Nazwa", 11, MUTED, true));
+        form.addView(name);
+        form.addView(text("Adres Gmail", 11, MUTED, true));
+        form.addView(email);
+        form.addView(actionButton("Utwórz / przypisz testera", () ->
+                createTesterAccount(email.getText().toString().trim(), name.getText().toString().trim())));
+        addCard(form);
+
+        TextView heading = text("Aktywni testerzy", 17, ACCENT, true);
+        heading.setPadding(0, dp(14), 0, dp(8));
+        addCard(heading);
+        JSONArray testers = data.optJSONArray("testers");
+        if (testers == null || testers.length() == 0) {
+            addTextCard("Nie przypisano jeszcze żadnych testerów.", MUTED);
+            return;
+        }
+        for (int i = 0; i < testers.length(); i++) {
+            JSONObject tester = testers.optJSONObject(i);
+            if (tester == null) continue;
+            String userId = tester.optString("user_id");
+            LinearLayout panel = card();
+            panel.addView(text(tester.optString("name", "Tester"), 14, WHITE, true));
+            panel.addView(text(tester.optString("email"), 11, MUTED, false));
+            panel.addView(text(tester.optBoolean("must_change_password") ?
+                    "Wymagana zmiana hasła tymczasowego" : "Konto przypisane", 10, ACCENT, true));
+            panel.addView(actionButton("Odbierz dostęp testowy", () -> removeTesterAccount(userId)));
+            addCard(panel);
+        }
+    }
+
+    private void createTesterAccount(String email, String name) {
+        if (requestInProgress) return;
+        if (email.isEmpty() || name.isEmpty()) {
+            Toast.makeText(this, "Uzupełnij nazwę i adres Gmail.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        requestInProgress = true;
+        io.execute(() -> {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("email", email);
+                body.put("name", name);
+                JSONObject result = api.post("/api/admin/testers", body);
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    String temporary = result.optString("temporaryPassword", "");
+                    if (!temporary.isEmpty()) {
+                        new android.app.AlertDialog.Builder(this)
+                                .setTitle("Konto testowe utworzone")
+                                .setMessage("Jednorazowe hasło tymczasowe dla " + result.optString("email", email) + ":\n\n" + temporary +
+                                        "\n\nSkopiuj i przekaż je testerowi. To hasło nie będzie ponownie wyświetlone.")
+                                .setPositiveButton("Kopiuj hasło", (dialog, which) -> {
+                                    android.content.ClipboardManager clipboard =
+                                            (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("BrawlDaily temporary password", temporary));
+                                    Toast.makeText(this, "Hasło skopiowane.", Toast.LENGTH_SHORT).show();
+                                })
+                                .setNegativeButton("Zamknij", null)
+                                .show();
+                    } else {
+                        Toast.makeText(this, "Przypisano istniejące konto testera.", Toast.LENGTH_LONG).show();
+                    }
+                    loadModule(findModule("admin-testers"));
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    requestInProgress = false;
+                    Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                });
+            }
+        });
+    }
+
+    private void removeTesterAccount(String userId) {
+        if (requestInProgress || userId == null || userId.isEmpty()) return;
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Odebrać dostęp testowy?")
+                .setMessage("Konto pozostanie w bazie, ale zostanie usunięte z listy testerów.")
+                .setNegativeButton("Anuluj", null)
+                .setPositiveButton("Odbierz dostęp", (dialog, which) -> {
+                    requestInProgress = true;
+                    io.execute(() -> {
+                        try {
+                            JSONObject body = new JSONObject();
+                            body.put("userId", userId);
+                            api.delete("/api/admin/testers", body);
+                            runOnUiThread(() -> {
+                                requestInProgress = false;
+                                Toast.makeText(this, "Odebrano dostęp testowy.", Toast.LENGTH_SHORT).show();
+                                loadModule(findModule("admin-testers"));
+                            });
+                        } catch (Exception error) {
+                            runOnUiThread(() -> {
+                                requestInProgress = false;
+                                Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                            });
+                        }
+                    });
+                }).show();
+    }
+
+    private void renderScreenLock(JSONObject response) {
+        pageContent.removeAllViews();
+        JSONObject config = response.optJSONObject("config");
+        if (config == null) config = new JSONObject();
+        pendingScreenLockImageDataUri = config.optString("image_data_url",
+                config.optString("imageDataUrl", ""));
+        if (pendingScreenLockImageDataUri.isEmpty()) pendingScreenLockImageDataUri = null;
+
+        addTextCard("Blokada jest wyświetlana wyłącznie kontom oznaczonym jako testerzy. Zwykli użytkownicy nie zobaczą tej planszy.", MUTED);
+        LinearLayout panel = card();
+        panel.addView(text("Ustawienia blokady", 17, ACCENT, true));
+
+        screenLockEnabledCheck = new CheckBox(this);
+        screenLockEnabledCheck.setText("Włącz blokadę dla testerów");
+        screenLockEnabledCheck.setTextColor(WHITE);
+        screenLockEnabledCheck.setTextSize(14);
+        screenLockEnabledCheck.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        screenLockEnabledCheck.setChecked(config.optBoolean("enabled"));
+        panel.addView(screenLockEnabledCheck);
+
+        screenLockHeadingInput = input("Wrócimy wkrótce", InputType.TYPE_CLASS_TEXT);
+        screenLockHeadingInput.setText(config.optString("heading", "Wrócimy wkrótce"));
+        screenLockMessageInput = input("Treść komunikatu", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        screenLockMessageInput.setSingleLine(false);
+        screenLockMessageInput.setMinLines(3);
+        screenLockMessageInput.setText(config.optString("message", "Aplikacja jest obecnie aktualizowana."));
+        screenLockEndsAtInput = input("2027-01-01T22:00:00+01:00", InputType.TYPE_CLASS_TEXT);
+        screenLockEndsAtInput.setText(config.optString("ends_at", config.optString("endsAt", "")));
+        panel.addView(text("Nagłówek", 11, MUTED, true));
+        panel.addView(screenLockHeadingInput);
+        panel.addView(text("Komunikat", 11, MUTED, true));
+        panel.addView(screenLockMessageInput);
+        panel.addView(text("Data i godzina zakończenia (ISO 8601)", 11, MUTED, true));
+        panel.addView(screenLockEndsAtInput);
+
+        screenLockImagePreview = new ImageView(this);
+        screenLockImagePreview.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        Bitmap currentImage = decodeEditorImage(pendingScreenLockImageDataUri == null ? "" : pendingScreenLockImageDataUri);
+        if (currentImage != null) {
+            screenLockImagePreview.setImageBitmap(currentImage);
+            panel.addView(screenLockImagePreview, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(160)));
+        } else {
+            panel.addView(text("Nie wybrano grafiki.", 11, MUTED, false));
+        }
+        LinearLayout imageActions = new LinearLayout(this);
+        imageActions.addView(actionButton("Wybierz grafikę", this::chooseScreenLockImage),
+                new LinearLayout.LayoutParams(0, dp(48), 1));
+        imageActions.addView(actionButton("Usuń grafikę", () -> {
+            pendingScreenLockImageDataUri = null;
+            if (screenLockImagePreview != null) screenLockImagePreview.setImageDrawable(null);
+            Toast.makeText(this, "Grafika zostanie usunięta po zapisaniu.", Toast.LENGTH_SHORT).show();
+        }), new LinearLayout.LayoutParams(0, dp(48), 1));
+        panel.addView(imageActions);
+        panel.addView(actionButton("Zapisz ustawienia blokady", this::saveScreenLockConfig),
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+        addCard(panel);
+    }
+
+    private void chooseScreenLockImage() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+            intent.setType("image/*");
+            startActivityForResult(Intent.createChooser(intent, "Wybierz grafikę blokady"), PICK_SCREEN_LOCK_IMAGE);
+        } catch (Exception error) {
+            Toast.makeText(this, "Nie udało się otworzyć wyboru grafiki.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void saveScreenLockConfig() {
+        if (screenLockEnabledCheck == null || screenLockHeadingInput == null ||
+                screenLockMessageInput == null || screenLockEndsAtInput == null) return;
+        if (requestInProgress) return;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("enabled", screenLockEnabledCheck.isChecked());
+            body.put("heading", screenLockHeadingInput.getText().toString().trim());
+            body.put("message", screenLockMessageInput.getText().toString().trim());
+            body.put("endsAt", screenLockEndsAtInput.getText().toString().trim());
+            if (pendingScreenLockImageDataUri == null) body.put("imageDataUrl", JSONObject.NULL);
+            else body.put("imageDataUrl", pendingScreenLockImageDataUri);
+            requestInProgress = true;
+            setStatus("Zapisywanie blokady testerów…");
+            io.execute(() -> {
+                try {
+                    api.post("/api/admin/screen-lock", body);
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, "Zapisano blokadę testerów.", Toast.LENGTH_SHORT).show();
+                        loadModule(findModule("admin-screen-lock"));
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                        setStatus("Nie udało się zapisać blokady.");
+                    });
+                }
+            });
+        } catch (JSONException error) {
+            Toast.makeText(this, "Nie udało się przygotować ustawień blokady.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private void renderSeasons(JSONObject response, JSONObject tasksResponse, JSONObject cosmeticsResponse) {
         pageContent.removeAllViews();
         JSONObject seasonData = response.optJSONObject("season");
