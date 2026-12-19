@@ -1105,12 +1105,372 @@ public final class MainActivity extends Activity {
     }
 
     private void renderNativeEditor(JSONObject elements) {
+        nativeEditorElements = elements == null ? new JSONObject() : elements;
         pageContent.removeAllViews();
-        addTextCard("Edytor natywnego ekranu startowego. Zmiany zapisują się w dotychczasowej bazie BrawlDaily.", MUTED);
-        addEditorField(elements, "builder:native-home-title", "Nagłówek ekranu", "Witaj w BrawlDaily");
-        addEditorField(elements, "builder:native-home-subtitle", "Opis ekranu",
+        addTextCard("Edytor natywnego ekranu. Dodawaj elementy, zaznaczaj je, przeciągaj po obszarze roboczym i zmieniaj ich tekst, adres, kolor oraz rozmiar. Zmiany zapisują się w dotychczasowej bazie PostgreSQL.", MUTED);
+
+        LinearLayout tools = new LinearLayout(this);
+        tools.setOrientation(LinearLayout.HORIZONTAL);
+        tools.setPadding(0, dp(4), 0, dp(8));
+        tools.addView(actionButton("+ Tekst", () -> addNativeElement("text")));
+        tools.addView(actionButton("+ Przycisk", () -> addNativeElement("button")));
+        tools.addView(actionButton("+ Panel", () -> addNativeElement("panel")));
+        tools.addView(actionButton("+ Kształt", () -> addNativeElement("shape")));
+        tools.addView(actionButton("+ Obraz", () -> addNativeElement("image")));
+        HorizontalScrollView toolScroll = new HorizontalScrollView(this);
+        toolScroll.setHorizontalScrollBarEnabled(false);
+        toolScroll.addView(tools);
+        addCard(toolScroll);
+
+        nativeEditorCanvas = new FrameLayout(this);
+        nativeEditorCanvas.setBackground(rounded(SURFACE_ALT, 18, Color.rgb(80, 66, 96)));
+        nativeEditorCanvas.setPadding(dp(6), dp(6), dp(6), dp(6));
+        addCard(nativeEditorCanvas);
+        renderNativeCanvas();
+
+        renderNativeProperties();
+
+        TextView homeTitle = text("Stałe elementy ekranu startowego", 17, ACCENT, true);
+        homeTitle.setPadding(0, dp(14), 0, dp(8));
+        addCard(homeTitle);
+        addEditorField(nativeEditorElements, "builder:native-home-title", "Nagłówek ekranu", "Witaj w BrawlDaily");
+        addEditorField(nativeEditorElements, "builder:native-home-subtitle", "Opis ekranu",
                 "Codzienne misje, osiągnięcia i nagrody dla graczy Brawl Stars.");
-        setStatus("Edytor połączony z bazą danych.");
+
+        LinearLayout saveRow = new LinearLayout(this);
+        saveRow.setOrientation(LinearLayout.HORIZONTAL);
+        saveRow.addView(actionButton("Zapisz wszystkie zmiany", this::saveNativeEditor),
+                new LinearLayout.LayoutParams(0, dp(52), 1));
+        saveRow.addView(actionButton("Odśwież", () -> loadEditor()),
+                new LinearLayout.LayoutParams(dp(112), dp(52)));
+        addCard(saveRow);
+        setStatus("Edytor natywny gotowy. Zaznacz element na planszy, aby go edytować.");
+    }
+
+    private void renderNativeCanvas() {
+        if (nativeEditorCanvas == null) return;
+        nativeEditorCanvas.removeAllViews();
+        int maxHeight = 470;
+        JSONArray names = nativeEditorElements.names();
+        if (names != null) {
+            for (int i = 0; i < names.length(); i++) {
+                String id = names.optString(i);
+                JSONObject item = nativeEditorElements.optJSONObject(id);
+                JSONObject created = item == null ? null : item.optJSONObject("created");
+                if (created == null || item.optBoolean("hidden") || item.optBoolean("deleted")) continue;
+                maxHeight = Math.max(maxHeight, Math.min(1800, created.optInt("y", 24) + created.optInt("height", 72) + 32));
+                View view = createNativeElementView(id, item, true);
+                if (view == null) continue;
+                int width = dp(Math.max(24, Math.min(1000, created.optInt("width", 220))));
+                int height = dp(Math.max(24, Math.min(1000, created.optInt("height", 72))));
+                FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(width, height, Gravity.TOP | Gravity.LEFT);
+                params.leftMargin = dp(created.optInt("x", 24));
+                params.topMargin = dp(created.optInt("y", 24));
+                nativeEditorCanvas.addView(view, params);
+                attachNativeDrag(view, id);
+            }
+        }
+        nativeEditorCanvas.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(maxHeight)));
+        nativeEditorCanvas.invalidate();
+    }
+
+    private View createNativeElementView(String id, JSONObject item, boolean editorMode) {
+        JSONObject created = item.optJSONObject("created");
+        if (created == null) return null;
+        String type = created.optString("type", "text");
+        String value = created.optString("text", "");
+        JSONObject style = item.optJSONObject("style");
+        int foreground = parseEditorColor(style == null ? null : style.optString("color", null), WHITE);
+        int background = parseEditorColor(style == null ? null : style.optString("backgroundColor", null),
+                "button".equals(type) ? ACCENT : SURFACE);
+        int stroke = editorMode && id.equals(selectedNativeElementId) ? ACCENT : Color.TRANSPARENT;
+
+        if ("image".equals(type)) {
+            ImageView image = new ImageView(this);
+            image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            Bitmap bitmap = decodeEditorImage(created.optString("image", item.optString("image", "")));
+            if (bitmap != null) image.setImageBitmap(bitmap);
+            else {
+                image.setImageDrawable(rounded(SURFACE, 12, stroke));
+                image.setBackground(rounded(SURFACE, 12, stroke));
+                image.setContentDescription("Wybierz grafikę w panelu właściwości");
+            }
+            if (stroke != Color.TRANSPARENT) image.setBackground(rounded(SURFACE, 12, stroke));
+            if (!editorMode) image.setOnClickListener(v -> openNativeHref(created.optString("href")));
+            return image;
+        }
+
+        if ("shape".equals(type)) {
+            View shape = new View(this);
+            shape.setBackground(rounded(background, 12, stroke));
+            if (!editorMode) shape.setOnClickListener(v -> openNativeHref(created.optString("href")));
+            return shape;
+        }
+
+        TextView view = text(value.isEmpty() ? ("button".equals(type) ? "Przycisk" :
+                "panel".equals(type) ? "Panel" : "Nowy tekst") : value,
+                style == null ? 15 : parseEditorSize(style.optString("fontSize", "15")), foreground, true);
+        view.setGravity("button".equals(type) ? Gravity.CENTER : Gravity.CENTER_VERTICAL);
+        view.setPadding(dp(10), dp(6), dp(10), dp(6));
+        if ("button".equals(type)) view.setBackground(rounded(background, 16, stroke));
+        else if ("panel".equals(type)) view.setBackground(rounded(background, 14, stroke));
+        else if (stroke != Color.TRANSPARENT) view.setBackground(rounded(SURFACE, 12, stroke));
+        if (!editorMode) view.setOnClickListener(v -> openNativeHref(created.optString("href")));
+        return view;
+    }
+
+    private int parseEditorColor(String value, int fallback) {
+        if (value == null || value.trim().isEmpty()) return fallback;
+        try { return Color.parseColor(value.trim()); } catch (Exception ignored) { return fallback; }
+    }
+
+    private int parseEditorSize(String value) {
+        try { return Math.max(8, Math.min(48, Integer.parseInt(value.replace("px", "").trim()))); }
+        catch (Exception ignored) { return 15; }
+    }
+
+    private Bitmap decodeEditorImage(String dataUri) {
+        try {
+            int comma = dataUri.indexOf(',');
+            if (comma < 0 || !dataUri.startsWith("data:image/")) return null;
+            byte[] bytes = Base64.decode(dataUri.substring(comma + 1), Base64.DEFAULT);
+            return BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+        } catch (Exception ignored) { return null; }
+    }
+
+    private void attachNativeDrag(View view, String elementId) {
+        view.setOnTouchListener(new View.OnTouchListener() {
+            float downX, downY;
+            int startLeft, startTop;
+            boolean moved;
+            @Override public boolean onTouch(View target, android.view.MotionEvent event) {
+                FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) target.getLayoutParams();
+                if (event.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+                    selectedNativeElementId = elementId;
+                    downX = event.getRawX();
+                    downY = event.getRawY();
+                    startLeft = params.leftMargin;
+                    startTop = params.topMargin;
+                    moved = false;
+                    return true;
+                }
+                if (event.getAction() == android.view.MotionEvent.ACTION_MOVE) {
+                    int dx = Math.round(event.getRawX() - downX);
+                    int dy = Math.round(event.getRawY() - downY);
+                    if (Math.abs(dx) + Math.abs(dy) > dp(4)) moved = true;
+                    params.leftMargin = Math.max(-dp(80), Math.min(nativeEditorCanvas.getWidth() - target.getWidth() + dp(40), startLeft + dx));
+                    params.topMargin = Math.max(-dp(80), Math.min(dp(1800), startTop + dy));
+                    nativeEditorCanvas.updateViewLayout(target, params);
+                    return true;
+                }
+                if (event.getAction() == android.view.MotionEvent.ACTION_UP ||
+                        event.getAction() == android.view.MotionEvent.ACTION_CANCEL) {
+                    JSONObject item = nativeEditorElements.optJSONObject(elementId);
+                    JSONObject created = item == null ? null : item.optJSONObject("created");
+                    if (created != null) {
+                        try {
+                            created.put("x", Math.round(params.leftMargin / getResources().getDisplayMetrics().density));
+                            created.put("y", Math.round(params.topMargin / getResources().getDisplayMetrics().density));
+                        } catch (JSONException ignored) { }
+                    }
+                    renderNativeEditor(nativeEditorElements);
+                    return true;
+                }
+                return true;
+            }
+        });
+    }
+
+    private void addNativeElement(String type) {
+        try {
+            String id = "builder:native-" + System.currentTimeMillis();
+            int count = nativeEditorElements.length();
+            JSONObject created = new JSONObject();
+            created.put("type", type);
+            created.put("text", "image".equals(type) ? "" :
+                    "button".equals(type) ? "Nowy przycisk" :
+                    "panel".equals(type) ? "Nowy panel" :
+                    "shape".equals(type) ? "" : "Nowy tekst");
+            created.put("href", "");
+            created.put("image", JSONObject.NULL);
+            created.put("x", 24);
+            created.put("y", 24 + Math.min(count, 7) * 82);
+            created.put("width", "shape".equals(type) ? 160 : 220);
+            created.put("height", "shape".equals(type) ? 64 : 72);
+            JSONObject item = new JSONObject();
+            item.put("created", created);
+            item.put("style", new JSONObject().put("color", "#FFFFFF")
+                    .put("backgroundColor", "button".equals(type) ? "#FFC83D" : "#221B2E")
+                    .put("fontSize", "16"));
+            nativeEditorElements.put(id, item);
+            selectedNativeElementId = id;
+            renderNativeEditor(nativeEditorElements);
+            if ("image".equals(type)) chooseNativeImage();
+        } catch (JSONException error) {
+            Toast.makeText(this, "Nie udało się dodać elementu.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void chooseNativeImage() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+            intent.setType("image/*");
+            startActivityForResult(Intent.createChooser(intent, "Wybierz grafikę"), PICK_NATIVE_IMAGE);
+        } catch (Exception error) {
+            Toast.makeText(this, "Nie udało się otworzyć wyboru grafiki.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PICK_NATIVE_IMAGE || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        try (InputStream input = getContentResolver().openInputStream(uri);
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            if (input == null) throw new IOException("Nie można odczytać wybranego pliku.");
+            byte[] buffer = new byte[8192];
+            int total = 0;
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                total += read;
+                if (total > 2500000) throw new IOException("Grafika jest za duża. Maksymalny rozmiar to 2,5 MB.");
+                output.write(buffer, 0, read);
+            }
+            String mime = getContentResolver().getType(uri);
+            if (!"image/png".equals(mime) && !"image/jpeg".equals(mime) &&
+                    !"image/webp".equals(mime) && !"image/gif".equals(mime)) mime = "image/jpeg";
+            String dataUri = "data:" + mime + ";base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP);
+            JSONObject item = nativeEditorElements.optJSONObject(selectedNativeElementId);
+            if (item == null) throw new IOException("Nie zaznaczono elementu graficznego.");
+            JSONObject created = item.optJSONObject("created");
+            if (created == null) throw new IOException("Wybrany element nie obsługuje grafiki.");
+            created.put("image", dataUri);
+            item.put("image", dataUri);
+            renderNativeEditor(nativeEditorElements);
+            saveNativeEditor();
+        } catch (Exception error) {
+            Toast.makeText(this, "Błąd grafiki: " + error.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void renderNativeProperties() {
+        if (selectedNativeElementId == null) {
+            addTextCard("Zaznacz element na planszy albo dodaj nowy, aby edytować jego właściwości.", MUTED);
+            return;
+        }
+        JSONObject item = nativeEditorElements.optJSONObject(selectedNativeElementId);
+        JSONObject created = item == null ? null : item.optJSONObject("created");
+        if (created == null) {
+            selectedNativeElementId = null;
+            addTextCard("Zaznacz element na planszy, aby edytować jego właściwości.", MUTED);
+            return;
+        }
+        LinearLayout panel = card();
+        panel.addView(text("Właściwości elementu", 17, ACCENT, true));
+        panel.addView(text(selectedNativeElementId + "  ·  " + created.optString("type"), 10, MUTED, false));
+        EditText elementText = input("Tekst elementu", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        elementText.setSingleLine(false);
+        elementText.setMinLines(2);
+        elementText.setText(created.optString("text", ""));
+        panel.addView(text("Tekst", 11, MUTED, true));
+        panel.addView(elementText);
+
+        EditText href = input("np. /missions albo https://…", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        href.setText(created.optString("href", ""));
+        panel.addView(text("Akcja / adres po kliknięciu", 11, MUTED, true));
+        panel.addView(href);
+
+        EditText position = input("x,y", InputType.TYPE_CLASS_TEXT);
+        position.setText(created.optInt("x", 24) + "," + created.optInt("y", 24));
+        panel.addView(text("Pozycja na planszy (X,Y)", 11, MUTED, true));
+        panel.addView(position);
+
+        EditText size = input("szerokość,wysokość", InputType.TYPE_CLASS_TEXT);
+        size.setText(created.optInt("width", 220) + "," + created.optInt("height", 72));
+        panel.addView(text("Rozmiar elementu (szerokość,wysokość)", 11, MUTED, true));
+        panel.addView(size);
+
+        JSONObject style = item.optJSONObject("style");
+        EditText background = input("#221B2E", InputType.TYPE_CLASS_TEXT);
+        background.setText(style == null ? "#221B2E" : style.optString("backgroundColor", "#221B2E"));
+        panel.addView(text("Kolor tła / kształtu", 11, MUTED, true));
+        panel.addView(background);
+        EditText color = input("#FFFFFF", InputType.TYPE_CLASS_TEXT);
+        color.setText(style == null ? "#FFFFFF" : style.optString("color", "#FFFFFF"));
+        panel.addView(text("Kolor tekstu", 11, MUTED, true));
+        panel.addView(color);
+
+        String selectedId = selectedNativeElementId;
+        panel.addView(actionButton("Zastosuj właściwości", () -> {
+            try {
+                JSONObject current = nativeEditorElements.optJSONObject(selectedId);
+                JSONObject config = current == null ? null : current.optJSONObject("created");
+                if (current == null || config == null) return;
+                String destination = href.getText().toString().trim();
+                if (!destination.isEmpty() && !destination.startsWith("/") && !destination.startsWith("https://")) {
+                    Toast.makeText(this, "Adres musi zaczynać się od / albo https://", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                String[] xy = position.getText().toString().split(",");
+                String[] wh = size.getText().toString().split(",");
+                if (xy.length != 2 || wh.length != 2) throw new NumberFormatException("Wpisz dwie liczby w polach X,Y i szerokość,wysokość.");
+                config.put("text", elementText.getText().toString());
+                config.put("href", destination);
+                config.put("x", Math.max(-1000, Math.min(1000, Integer.parseInt(xy[0].trim()))));
+                config.put("y", Math.max(-1000, Math.min(1800, Integer.parseInt(xy[1].trim()))));
+                config.put("width", Math.max(24, Math.min(1000, Integer.parseInt(wh[0].trim()))));
+                config.put("height", Math.max(24, Math.min(1000, Integer.parseInt(wh[1].trim()))));
+                Color.parseColor(background.getText().toString().trim());
+                Color.parseColor(color.getText().toString().trim());
+                JSONObject newStyle = current.optJSONObject("style");
+                if (newStyle == null) newStyle = new JSONObject();
+                newStyle.put("backgroundColor", background.getText().toString().trim());
+                newStyle.put("color", color.getText().toString().trim());
+                current.put("style", newStyle);
+                renderNativeEditor(nativeEditorElements);
+                setStatus("Zastosowano właściwości. Naciśnij „Zapisz wszystkie zmiany”, aby utrwalić je w bazie.");
+            } catch (Exception error) {
+                Toast.makeText(this, "Nieprawidłowe właściwości: " + error.getMessage(), Toast.LENGTH_LONG).show();
+            }
+        }));
+        panel.addView(actionButton("Usuń element", () -> {
+            nativeEditorElements.remove(selectedId);
+            selectedNativeElementId = null;
+            renderNativeEditor(nativeEditorElements);
+        }));
+        if ("image".equals(created.optString("type"))) {
+            panel.addView(actionButton("Wybierz / zmień obraz", this::chooseNativeImage));
+        }
+        addCard(panel);
+    }
+
+    private void saveNativeEditor() {
+        if (!currentMe.optBoolean("isAdmin")) {
+            Toast.makeText(this, "Brak uprawnień administratora.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            JSONObject document = new JSONObject();
+            document.put("elements", nativeEditorElements);
+            JSONObject payload = new JSONObject();
+            payload.put("path", "/native-home");
+            payload.put("document", document);
+            setStatus("Zapisywanie projektu ekranu…");
+            io.execute(() -> {
+                try {
+                    api.post("/api/site-builder", payload);
+                    runOnUiThread(() -> {
+                        setStatus("Zapisano elementy i ich właściwości w PostgreSQL.");
+                        Toast.makeText(this, "Zapisano wszystkie zmiany.", Toast.LENGTH_SHORT).show();
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> setStatus("Błąd zapisu: " + error.getMessage()));
+                }
+            });
+        } catch (JSONException error) {
+            setStatus("Nie udało się przygotować dokumentu edytora.");
+        }
     }
 
     private void addEditorField(JSONObject elements, String id, String label, String fallback) {
@@ -1123,7 +1483,7 @@ public final class MainActivity extends Activity {
         field.setMinLines(2);
         field.setText(existing);
         panel.addView(field);
-        panel.addView(actionButton("Zapisz zmianę", () -> saveEditorText(elements, id, field.getText().toString())));
+        panel.addView(actionButton("Zapisz tekst", () -> saveEditorText(elements, id, field.getText().toString())));
         addCard(panel);
     }
 
@@ -1133,25 +1493,95 @@ public final class MainActivity extends Activity {
             if (item == null) item = new JSONObject();
             item.put("text", value);
             elements.put(id, item);
-            JSONObject document = new JSONObject();
-            document.put("elements", elements);
-            JSONObject payload = new JSONObject();
-            payload.put("path", "/native-home");
-            payload.put("document", document);
-            setStatus("Zapisywanie…");
-            io.execute(() -> {
-                try {
-                    api.post("/api/site-builder", payload);
-                    runOnUiThread(() -> {
-                        setStatus("Zapisano ustawienia natywnego ekranu.");
-                        Toast.makeText(this, "Zapisano.", Toast.LENGTH_SHORT).show();
-                    });
-                } catch (Exception error) {
-                    runOnUiThread(() -> setStatus("Błąd zapisu: " + error.getMessage()));
-                }
-            });
+            nativeEditorElements = elements;
+            saveNativeEditor();
         } catch (JSONException error) {
             setStatus("Nie udało się przygotować danych do zapisu.");
+        }
+    }
+
+    private void renderNativeHomeElements(JSONObject elements) {
+        if (elements == null) return;
+        JSONArray names = elements.names();
+        if (names == null) return;
+        FrameLayout layout = new FrameLayout(this);
+        layout.setBackground(rounded(SURFACE_ALT, 18, Color.rgb(60, 49, 74)));
+        int maxHeight = 72;
+        boolean any = false;
+        for (int i = 0; i < names.length(); i++) {
+            String id = names.optString(i);
+            JSONObject item = elements.optJSONObject(id);
+            JSONObject created = item == null ? null : item.optJSONObject("created");
+            if (created == null || item.optBoolean("hidden") || item.optBoolean("deleted")) continue;
+            any = true;
+            maxHeight = Math.max(maxHeight, Math.min(1200, created.optInt("y", 24) + created.optInt("height", 72) + 24));
+            View view = createNativeElementView(id, item, false);
+            if (view == null) continue;
+            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                    dp(Math.max(24, Math.min(1000, created.optInt("width", 220)))),
+                    dp(Math.max(24, Math.min(1000, created.optInt("height", 72)))),
+                    Gravity.TOP | Gravity.LEFT);
+            params.leftMargin = dp(created.optInt("x", 24));
+            params.topMargin = dp(created.optInt("y", 24));
+            layout.addView(view, params);
+        }
+        if (any) {
+            layout.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(maxHeight)));
+            addCard(layout);
+        }
+    }
+
+    private void openNativeHref(String href) {
+        if (href == null || href.trim().isEmpty()) return;
+        String path = href.trim();
+        if (path.startsWith("/")) {
+            if (path.startsWith("/missions")) openSection("missions");
+            else if (path.startsWith("/achievements")) openSection("achievements");
+            else if (path.startsWith("/rewards")) openSection("rewards");
+            else if (path.startsWith("/market")) openSection("market");
+            else if (path.startsWith("/wallet")) openSection("wallet");
+            else if (path.startsWith("/inventory")) openSection("inventory");
+            else if (path.startsWith("/profile")) openSection("profile");
+            else if (path.startsWith("/rankings")) openSection("rankings");
+            else if (path.startsWith("/friends")) openSection("friends");
+            else if (path.startsWith("/")) openSection("home");
+        } else {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(path)));
+            } catch (Exception error) {
+                Toast.makeText(this, "Nie można otworzyć tego adresu.", Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PICK_NATIVE_IMAGE || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        try (InputStream input = getContentResolver().openInputStream(uri);
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            if (input == null) throw new IOException("Nie można odczytać wybranego pliku.");
+            byte[] buffer = new byte[8192];
+            int total = 0;
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                total += read;
+                if (total > 2500000) throw new IOException("Grafika jest za duża. Maksymalny rozmiar to 2,5 MB.");
+                output.write(buffer, 0, read);
+            }
+            String mime = getContentResolver().getType(uri);
+            if (!"image/png".equals(mime) && !"image/jpeg".equals(mime) &&
+                    !"image/webp".equals(mime) && !"image/gif".equals(mime)) mime = "image/jpeg";
+            String image = "data:" + mime + ";base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP);
+            JSONObject item = nativeEditorElements.optJSONObject(selectedNativeElementId);
+            JSONObject created = item == null ? null : item.optJSONObject("created");
+            if (created == null) throw new IOException("Najpierw zaznacz element obrazu.");
+            created.put("image", image);
+            item.put("image", image);
+            renderNativeEditor(nativeEditorElements);
+            saveNativeEditor();
+        } catch (Exception error) {
+            Toast.makeText(this, "Błąd grafiki: " + error.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 
