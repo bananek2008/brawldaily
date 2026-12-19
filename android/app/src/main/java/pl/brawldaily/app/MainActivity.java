@@ -918,6 +918,333 @@ public final class MainActivity extends Activity {
                 }).show();
     }
 
+    private void renderAdminSeasonContent(JSONObject data) {
+        pageContent.removeAllViews();
+        addTextCard("Zarządzaj zadaniami, kosmetykami i przyznawaniem nagród sezonowych. Ograniczenia kategorii, XP, terminów i kosmetyków weryfikuje serwer.", MUTED);
+        LinearLayout actions = card();
+        actions.addView(actionButton("+ Dodaj zadanie sezonowe", () -> showSeasonTaskDialog(null)));
+        actions.addView(actionButton("+ Dodaj kosmetyk", () -> showSeasonCosmeticDialog(null)));
+        actions.addView(actionButton("Przyznaj nagrodę użytkownikowi", this::showSeasonGrantDialog));
+        addCard(actions);
+
+        JSONArray tasks = data.optJSONArray("tasks");
+        TextView taskHeading = text("Zadania sezonowe", 18, ACCENT, true);
+        taskHeading.setPadding(0, dp(14), 0, dp(8));
+        addCard(taskHeading);
+        if (tasks == null || tasks.length() == 0) addTextCard("Brak zdefiniowanych zadań.", MUTED);
+        else for (int i = 0; i < tasks.length(); i++) {
+            JSONObject task = tasks.optJSONObject(i);
+            if (task == null) continue;
+            LinearLayout panel = card();
+            panel.addView(text(task.optString("title", task.optString("id")), 14, WHITE, true));
+            panel.addView(text(task.optString("category") + " · +" + task.optString("xp_reward") +
+                    " XP · " + task.optString("difficulty"), 11, ACCENT, true));
+            panel.addView(text(task.optString("description", ""), 11, MUTED, false));
+            panel.addView(text(task.optString("source_type") + " · cel: " + task.optString("target_count") +
+                    " · " + (task.optBoolean("active") ? "Aktywne" : "Wyłączone"), 10, MUTED, false));
+            panel.addView(actionButton("Edytuj zadanie", () -> showSeasonTaskDialog(task)));
+            if (task.optBoolean("active")) panel.addView(actionButton("Wyłącz zadanie", () -> deactivateSeasonTask(task.optString("id"))));
+            addCard(panel);
+        }
+
+        JSONArray cosmetics = data.optJSONArray("cosmetics");
+        TextView cosmeticHeading = text("Kosmetyki sezonowe", 18, ACCENT, true);
+        cosmeticHeading.setPadding(0, dp(14), 0, dp(8));
+        addCard(cosmeticHeading);
+        if (cosmetics == null || cosmetics.length() == 0) addTextCard("Brak zdefiniowanych kosmetyków.", MUTED);
+        else for (int i = 0; i < cosmetics.length(); i++) {
+            JSONObject cosmetic = cosmetics.optJSONObject(i);
+            if (cosmetic == null) continue;
+            LinearLayout panel = card();
+            panel.addView(text(cosmetic.optString("name", cosmetic.optString("id")), 14, WHITE, true));
+            panel.addView(text(cosmetic.optString("category") + " · " + cosmetic.optString("rarity"), 11, ACCENT, true));
+            panel.addView(text(cosmetic.optString("description", ""), 11, MUTED, false));
+            panel.addView(text("Sezon: " + cosmetic.optString("season_id", "Wspólny") +
+                    " · " + (cosmetic.optBoolean("active") ? "Aktywny" : "Wyłączony") +
+                    " · " + (cosmetic.optBoolean("visible") ? "Widoczny" : "Ukryty") +
+                    " · " + (cosmetic.optBoolean("equippable") ? "Można założyć" : "Tylko podgląd"), 10, MUTED, false));
+            panel.addView(actionButton("Edytuj kosmetyk", () -> showSeasonCosmeticDialog(cosmetic)));
+            addCard(panel);
+        }
+
+        JSONArray assets = data.optJSONArray("assets");
+        TextView assetHeading = text("Zapisane grafiki sezonowe", 18, ACCENT, true);
+        assetHeading.setPadding(0, dp(14), 0, dp(8));
+        addCard(assetHeading);
+        if (assets == null || assets.length() == 0) addTextCard("Brak zapisanych grafik sezonowych.", MUTED);
+        else for (int i = 0; i < assets.length(); i++) {
+            JSONObject asset = assets.optJSONObject(i);
+            if (asset == null) continue;
+            LinearLayout panel = card();
+            panel.addView(text(asset.optString("name", "Grafika"), 13, WHITE, true));
+            panel.addView(text(asset.optString("id"), 10, MUTED, false));
+            panel.addView(actionButton("Usuń grafikę", () -> deleteSeasonAsset(asset.optString("id"))));
+            addCard(panel);
+        }
+    }
+
+    private void showSeasonTaskDialog(JSONObject existing) {
+        JSONObject item = existing == null ? new JSONObject() : existing;
+        LinearLayout form = vertical();
+        EditText seasonId = input("Id sezonu, np. season-2027-01", InputType.TYPE_CLASS_TEXT);
+        EditText category = input("daily / weekly / seasonal / special", InputType.TYPE_CLASS_TEXT);
+        EditText title = input("Tytuł zadania", InputType.TYPE_CLASS_TEXT);
+        EditText description = input("Opis", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        description.setSingleLine(false);
+        description.setMinLines(2);
+        EditText source = input("mission_claims / login_days / daily_bonus / market_purchases / achievement_claims / battle_count / market_visit / inventory_visit", InputType.TYPE_CLASS_TEXT);
+        EditText difficulty = input("easy / normal / hard / expert", InputType.TYPE_CLASS_TEXT);
+        EditText xp = input("Nagroda XP", InputType.TYPE_CLASS_NUMBER);
+        EditText target = input("Wymagana liczba", InputType.TYPE_CLASS_NUMBER);
+        EditText start = input("YYYY-MM-DDTHH:mm", InputType.TYPE_CLASS_DATETIME);
+        EditText end = input("YYYY-MM-DDTHH:mm", InputType.TYPE_CLASS_DATETIME);
+        EditText imageUrl = input("HTTPS adres grafiki (opcjonalnie)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        CheckBox active = new CheckBox(this);
+        active.setText("Zadanie aktywne");
+        active.setTextColor(WHITE);
+        active.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        active.setChecked(item.optBoolean("active", true));
+
+        seasonId.setText(item.optString("season_id", ""));
+        category.setText(item.optString("category", "daily"));
+        title.setText(item.optString("title", ""));
+        description.setText(item.optString("description", ""));
+        source.setText(item.optString("source_type", "mission_claims"));
+        difficulty.setText(item.optString("difficulty", "normal"));
+        xp.setText(item.optString("xp_reward", "10"));
+        target.setText(item.optString("target_count", "1"));
+        String startsAt = item.optString("starts_at", "");
+        String endsAt = item.optString("ends_at", "");
+        start.setText(startsAt.length() >= 16 ? startsAt.substring(0, 16) : startsAt);
+        end.setText(endsAt.length() >= 16 ? endsAt.substring(0, 16) : endsAt);
+        imageUrl.setText(item.optString("image_url", ""));
+
+        form.addView(seasonId); form.addView(category); form.addView(title); form.addView(description);
+        form.addView(source); form.addView(difficulty); form.addView(xp); form.addView(target);
+        form.addView(start); form.addView(end); form.addView(imageUrl); form.addView(active);
+        new android.app.AlertDialog.Builder(this).setTitle(existing == null ? "Nowe zadanie" : "Edytuj zadanie")
+                .setView(form).setNegativeButton("Anuluj", null)
+                .setPositiveButton("Zapisz", (dialog, which) -> saveSeasonTask(
+                        item.optString("id", ""), seasonId.getText().toString(), category.getText().toString(),
+                        title.getText().toString(), description.getText().toString(), source.getText().toString(),
+                        difficulty.getText().toString(), xp.getText().toString(), target.getText().toString(),
+                        start.getText().toString(), end.getText().toString(), imageUrl.getText().toString(), active.isChecked()))
+                .show();
+    }
+
+    private void saveSeasonTask(String id, String seasonId, String category, String title, String description,
+                                String source, String difficulty, String xp, String target,
+                                String startsAt, String endsAt, String imageUrl, boolean active) {
+        if (requestInProgress) return;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("action", "save_task");
+            if (id != null && !id.isEmpty()) body.put("id", id);
+            body.put("seasonId", seasonId.trim());
+            body.put("category", category.trim().toLowerCase());
+            body.put("title", title.trim());
+            body.put("description", description.trim());
+            body.put("sourceType", source.trim().toLowerCase());
+            body.put("difficulty", difficulty.trim().toLowerCase());
+            body.put("xpReward", Integer.parseInt(xp.trim()));
+            body.put("targetCount", Integer.parseInt(target.trim()));
+            body.put("startsAt", startsAt.trim());
+            body.put("endsAt", endsAt.trim());
+            body.put("imageUrl", imageUrl.trim().isEmpty() ? JSONObject.NULL : imageUrl.trim());
+            body.put("active", active);
+            requestInProgress = true;
+            io.execute(() -> {
+                try {
+                    api.post("/api/admin/seasons/features", body);
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, "Zapisano zadanie sezonowe.", Toast.LENGTH_SHORT).show();
+                        loadModule(findModule("admin-season-content"));
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                    });
+                }
+            });
+        } catch (Exception error) {
+            Toast.makeText(this, "Sprawdź daty, XP i liczbę wymaganych działań.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void deactivateSeasonTask(String id) {
+        if (requestInProgress || id == null || id.isEmpty()) return;
+        new android.app.AlertDialog.Builder(this).setTitle("Wyłączyć zadanie?")
+                .setMessage("Zadanie nie będzie już dostępne dla użytkowników. Historia postępów zostanie zachowana.")
+                .setNegativeButton("Anuluj", null)
+                .setPositiveButton("Wyłącz", (dialog, which) -> {
+                    requestInProgress = true;
+                    io.execute(() -> {
+                        try {
+                            JSONObject body = new JSONObject();
+                            body.put("action", "delete_task");
+                            body.put("id", id);
+                            api.post("/api/admin/seasons/features", body);
+                            runOnUiThread(() -> {
+                                requestInProgress = false;
+                                Toast.makeText(this, "Wyłączono zadanie.", Toast.LENGTH_SHORT).show();
+                                loadModule(findModule("admin-season-content"));
+                            });
+                        } catch (Exception error) {
+                            runOnUiThread(() -> {
+                                requestInProgress = false;
+                                Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                            });
+                        }
+                    });
+                }).show();
+    }
+
+    private void showSeasonCosmeticDialog(JSONObject existing) {
+        JSONObject item = existing == null ? new JSONObject() : existing;
+        LinearLayout form = vertical();
+        EditText name = input("Nazwa kosmetyku", InputType.TYPE_CLASS_TEXT);
+        EditText description = input("Opis", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        description.setSingleLine(false);
+        description.setMinLines(2);
+        EditText season = input("Id sezonu albo puste dla wspólnego", InputType.TYPE_CLASS_TEXT);
+        EditText category = input("badge / avatar_frame / profile_theme / ui_theme / visual_effect / title / decoration / profile_icon / cosmetic_set", InputType.TYPE_CLASS_TEXT);
+        EditText rarity = input("common / rare / epic / legendary / exclusive", InputType.TYPE_CLASS_TEXT);
+        EditText imageUrl = input("HTTPS adres grafiki (opcjonalnie)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        CheckBox active = new CheckBox(this); active.setText("Aktywny"); active.setTextColor(WHITE);
+        CheckBox visible = new CheckBox(this); visible.setText("Widoczny"); visible.setTextColor(WHITE);
+        CheckBox equippable = new CheckBox(this); equippable.setText("Możliwy do założenia"); equippable.setTextColor(WHITE);
+        active.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        visible.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        equippable.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        name.setText(item.optString("name", ""));
+        description.setText(item.optString("description", ""));
+        season.setText(item.optString("season_id", ""));
+        category.setText(item.optString("category", "badge"));
+        rarity.setText(item.optString("rarity", "rare"));
+        imageUrl.setText(item.optString("image_url", ""));
+        active.setChecked(item.optBoolean("active", true));
+        visible.setChecked(item.optBoolean("visible", true));
+        equippable.setChecked(item.optBoolean("equippable", true));
+        form.addView(name); form.addView(description); form.addView(season); form.addView(category);
+        form.addView(rarity); form.addView(imageUrl); form.addView(active); form.addView(visible); form.addView(equippable);
+        new android.app.AlertDialog.Builder(this).setTitle(existing == null ? "Nowy kosmetyk" : "Edytuj kosmetyk")
+                .setView(form).setNegativeButton("Anuluj", null)
+                .setPositiveButton("Zapisz", (dialog, which) -> saveSeasonCosmetic(
+                        item.optString("id", ""), name.getText().toString(), description.getText().toString(),
+                        season.getText().toString(), category.getText().toString(), rarity.getText().toString(),
+                        imageUrl.getText().toString(), active.isChecked(), visible.isChecked(), equippable.isChecked()))
+                .show();
+    }
+
+    private void saveSeasonCosmetic(String id, String name, String description, String seasonId,
+                                    String category, String rarity, String imageUrl,
+                                    boolean active, boolean visible, boolean equippable) {
+        if (requestInProgress) return;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("action", "save_cosmetic");
+            if (id != null && !id.isEmpty()) body.put("id", id);
+            body.put("name", name.trim());
+            body.put("description", description.trim());
+            body.put("seasonId", seasonId.trim().isEmpty() ? JSONObject.NULL : seasonId.trim());
+            body.put("category", category.trim().toLowerCase());
+            body.put("rarity", rarity.trim().toLowerCase());
+            body.put("imageUrl", imageUrl.trim().isEmpty() ? JSONObject.NULL : imageUrl.trim());
+            body.put("active", active);
+            body.put("visible", visible);
+            body.put("equippable", equippable);
+            requestInProgress = true;
+            io.execute(() -> {
+                try {
+                    api.post("/api/admin/seasons/features", body);
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, "Zapisano kosmetyk sezonowy.", Toast.LENGTH_SHORT).show();
+                        loadModule(findModule("admin-season-content"));
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                    });
+                }
+            });
+        } catch (JSONException error) {
+            Toast.makeText(this, "Nie udało się przygotować kosmetyku.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void showSeasonGrantDialog() {
+        LinearLayout form = vertical();
+        EditText username = input("Nazwa użytkownika BrawlDaily", InputType.TYPE_CLASS_TEXT);
+        EditText kind = input("brawlcoins / season_xp / cosmetic", InputType.TYPE_CLASS_TEXT);
+        EditText amount = input("Liczba BC albo XP", InputType.TYPE_CLASS_NUMBER);
+        EditText seasonId = input("Id sezonu (wymagany dla XP/kosmetyku)", InputType.TYPE_CLASS_TEXT);
+        EditText cosmeticId = input("Id kosmetyku (dla kind=cosmetic)", InputType.TYPE_CLASS_TEXT);
+        form.addView(username); form.addView(kind); form.addView(amount); form.addView(seasonId); form.addView(cosmeticId);
+        new android.app.AlertDialog.Builder(this).setTitle("Przyznaj nagrodę użytkownikowi")
+                .setView(form).setNegativeButton("Anuluj", null)
+                .setPositiveButton("Przyznaj", (dialog, which) -> {
+                    try {
+                        JSONObject body = new JSONObject();
+                        body.put("action", "grant_user");
+                        body.put("username", username.getText().toString().trim());
+                        body.put("kind", kind.getText().toString().trim().toLowerCase());
+                        if (!amount.getText().toString().trim().isEmpty()) body.put("amount", Integer.parseInt(amount.getText().toString().trim()));
+                        body.put("seasonId", seasonId.getText().toString().trim());
+                        body.put("cosmeticId", cosmeticId.getText().toString().trim());
+                        if (requestInProgress) return;
+                        requestInProgress = true;
+                        io.execute(() -> {
+                            try {
+                                api.post("/api/admin/seasons/features", body);
+                                runOnUiThread(() -> {
+                                    requestInProgress = false;
+                                    Toast.makeText(this, "Przyznano nagrodę użytkownikowi.", Toast.LENGTH_SHORT).show();
+                                    loadModule(findModule("admin-season-content"));
+                                });
+                            } catch (Exception error) {
+                                runOnUiThread(() -> {
+                                    requestInProgress = false;
+                                    Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                                });
+                            }
+                        });
+                    } catch (Exception error) {
+                        Toast.makeText(this, "Sprawdź ilość BC/XP.", Toast.LENGTH_LONG).show();
+                    }
+                }).show();
+    }
+
+    private void deleteSeasonAsset(String id) {
+        if (requestInProgress || id == null || id.isEmpty()) return;
+        new android.app.AlertDialog.Builder(this).setTitle("Usunąć grafikę sezonową?")
+                .setNegativeButton("Anuluj", null)
+                .setPositiveButton("Usuń", (dialog, which) -> {
+                    requestInProgress = true;
+                    io.execute(() -> {
+                        try {
+                            JSONObject body = new JSONObject();
+                            body.put("action", "delete_asset");
+                            body.put("id", id);
+                            api.post("/api/admin/seasons/features", body);
+                            runOnUiThread(() -> {
+                                requestInProgress = false;
+                                Toast.makeText(this, "Usunięto grafikę.", Toast.LENGTH_SHORT).show();
+                                loadModule(findModule("admin-season-content"));
+                            });
+                        } catch (Exception error) {
+                            runOnUiThread(() -> {
+                                requestInProgress = false;
+                                Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                            });
+                        }
+                    });
+                }).show();
+    }
+
     private void renderAdminRewards(JSONObject data) {
         pageContent.removeAllViews();
         addTextCard("Pełna konfiguracja programu nagród BrawlDaily. Edytujesz strukturę JSON walidowaną przez serwer. Przed zapisem sprawdź nazwy pól i odwołania do przedmiotów Marketu.", MUTED);
