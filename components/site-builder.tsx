@@ -69,6 +69,7 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
     }
     for(const [id,item] of Object.entries(model.elements)){
       let node=d.querySelector<HTMLElement>('[data-editor-id="'+CSS.escape(id)+'"]')
+      if(item.deleted){node?.remove();continue}
       if(item.created&&!node){
         const c=item.created
         node=d.createElement(c.type==='button'?'a':c.type==='image'?'img':'div')
@@ -76,9 +77,13 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
         node.dataset.builderCreated='true'
         node.style.boxSizing='border-box'
         node.style.zIndex='10'
+        if(c.type==='text')node.style.fontSize='20px'
+        if(c.type==='button')node.style.cssText+='display:flex;align-items:center;justify-content:center;border-radius:12px;background:#7c3aed;color:white;font-weight:700;text-decoration:none;padding:12px'
+        if(c.type==='panel')node.style.cssText+='border:1px solid #ffffff35;border-radius:18px;background:#171421;padding:16px;color:white'
+        if(c.type==='shape')node.style.cssText+='border-radius:16px;background:#7c3aed'
+        if(c.type==='image')node.style.objectFit='contain'
       }
       if(!node)continue
-      if(item.deleted){node.remove();continue}
 
       if(item.created){
         const c=item.created
