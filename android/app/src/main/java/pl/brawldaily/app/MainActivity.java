@@ -16,6 +16,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
@@ -55,7 +56,9 @@ public final class MainActivity extends Activity {
     private JSONObject nativeEditorElements = new JSONObject();
     private String selectedNativeElementId = null;
     private FrameLayout nativeEditorCanvas;
+    private String pendingScreenLockImageDataUri = null;
     private static final int PICK_NATIVE_IMAGE = 4107;
+    private static final int PICK_SCREEN_LOCK_IMAGE = 4108;
 
     private static final class Module {
         final String id, title, route;
@@ -80,7 +83,12 @@ public final class MainActivity extends Activity {
         new Module("favorites", "Ulubione", "/api/favorites"),
         new Module("analytics", "Statystyki", "/api/analytics"),
         new Module("reports", "Zgłoszenia", "/api/reports"),
-        new Module("admin", "Panel administratora", "/api/admin")
+        new Module("admin", "Panel administratora", "/api/admin"),
+        new Module("admin-testers", "Konta testerów", "/api/admin/testers"),
+        new Module("admin-screen-lock", "Blokada ekranu", "/api/admin/screen-lock"),
+        new Module("admin-seasons", "Zarządzanie sezonami", "/api/admin/seasons"),
+        new Module("admin-market", "Zarządzanie Marketem", "/api/admin/market"),
+        new Module("admin-rewards", "Konfiguracja nagród", "/api/admin/rewards")
     };
 
     @Override protected void onCreate(Bundle state) {
@@ -97,7 +105,7 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if (me.optBoolean("authenticated")) {
                         currentMe = me;
-                        openSection("home");
+                        checkTesterScreenLock();
                     } else showLogin(null);
                 });
             } catch (Exception error) {
@@ -278,7 +286,7 @@ public final class MainActivity extends Activity {
             addTextCard("Ta sekcja nie została jeszcze podłączona.", MUTED);
             return;
         }
-        if ("admin".equals(id) && !currentMe.optBoolean("isAdmin")) {
+        if (("admin".equals(id) || id.startsWith("admin-")) && !currentMe.optBoolean("isAdmin")) {
             addTextCard("To konto nie ma uprawnień administratora.", Color.rgb(255, 139, 139));
             return;
         }
@@ -495,6 +503,11 @@ public final class MainActivity extends Activity {
                     else if ("favorites".equals(module.id)) renderFavorites(data);
                     else if ("rankings".equals(module.id)) renderRankings(data);
                     else if ("admin".equals(module.id)) renderAdmin(data, finalCatalog);
+                    else if ("admin-testers".equals(module.id)) renderTesters(data);
+                    else if ("admin-screen-lock".equals(module.id)) renderScreenLock(data);
+                    else if ("admin-seasons".equals(module.id)) renderSeasonAdmin(data);
+                    else if ("admin-market".equals(module.id)) renderAdminMarket(data);
+                    else if ("admin-rewards".equals(module.id)) renderAdminRewards(data);
                     else renderJson(data, module.title);
                     setStatus("Dane pobrane z istniejącego API BrawlDaily.");
                 });
@@ -1641,7 +1654,7 @@ public final class MainActivity extends Activity {
         pageContent.removeAllViews();
         addTextCard("Wybierz sekcję. Dane są pobierane z istniejącego API BrawlDaily.", MUTED);
         for (Module module : modules) {
-            if ("admin".equals(module.id) && !currentMe.optBoolean("isAdmin")) continue;
+            if (("admin".equals(module.id) || module.id.startsWith("admin-")) && !currentMe.optBoolean("isAdmin")) continue;
             LinearLayout panel = card();
             panel.addView(text(module.title, 15, WHITE, true));
             panel.addView(actionButton("Otwórz moduł", () -> openSection(module.id)));
