@@ -36,6 +36,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -3123,6 +3124,7 @@ public final class MainActivity extends Activity {
         nativeEditorCanvas.setPadding(dp(6), dp(6), dp(6), dp(6));
         addCard(nativeEditorCanvas);
         renderNativeCanvas();
+        renderNativeLayers();
 
         renderNativeProperties();
 
@@ -3318,6 +3320,33 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void renderNativeLayers() {
+        TextView heading = text("Warstwy i elementy", 16, ACCENT, true);
+        heading.setPadding(0, dp(12), 0, dp(6));
+        addCard(heading);
+        JSONArray names = nativeEditorElements.names();
+        if (names == null || names.length() == 0) {
+            addTextCard("Nie ma jeszcze elementów na planszy.", MUTED);
+            return;
+        }
+        for (int i = 0; i < names.length(); i++) {
+            String id = names.optString(i);
+            JSONObject item = nativeEditorElements.optJSONObject(id);
+            JSONObject created = item == null ? null : item.optJSONObject("created");
+            if (created == null || item.optBoolean("deleted")) continue;
+            String label = created.optString("type", "element") + "  ·  " +
+                    created.optString("text", "").trim();
+            if (label.length() > 54) label = label.substring(0, 54) + "…";
+            if (item.optBoolean("hidden")) label += "  ·  ukryty";
+            final String elementId = id;
+            addCard(actionButton((elementId.equals(selectedNativeElementId) ? "✓ " : "") +
+                    label + "  [" + elementId + "]", () -> {
+                selectedNativeElementId = elementId;
+                renderNativeEditor(nativeEditorElements);
+            }));
+        }
+    }
+
     private void renderNativeProperties() {
         if (selectedNativeElementId == null) {
             addTextCard("Zaznacz element na planszy albo dodaj nowy, aby edytować jego właściwości.", MUTED);
@@ -3357,6 +3386,33 @@ public final class MainActivity extends Activity {
         panel.addView(elementAction);
         panel.addView(text("Element, którym steruje przycisk", 11, MUTED, true));
         panel.addView(targetId);
+        panel.addView(actionButton("Wybierz element z listy", () -> {
+            ArrayList<String> ids = new ArrayList<>();
+            ArrayList<String> labels = new ArrayList<>();
+            JSONArray candidates = nativeEditorElements.names();
+            if (candidates != null) {
+                for (int i = 0; i < candidates.length(); i++) {
+                    String id = candidates.optString(i);
+                    if (id.equals(selectedId)) continue;
+                    JSONObject candidate = nativeEditorElements.optJSONObject(id);
+                    JSONObject candidateCreated = candidate == null ? null : candidate.optJSONObject("created");
+                    if (candidateCreated == null || candidate.optBoolean("deleted")) continue;
+                    String summary = candidateCreated.optString("text", "").trim();
+                    if (summary.length() > 26) summary = summary.substring(0, 26) + "…";
+                    ids.add(id);
+                    labels.add(candidateCreated.optString("type", "element") + " · " +
+                            (summary.isEmpty() ? id : summary) + "  [" + id + "]");
+                }
+            }
+            if (ids.isEmpty()) {
+                Toast.makeText(this, "Dodaj najpierw drugi element, który ma być celem akcji.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String[] options = labels.toArray(new String[0]);
+            String[] values = ids.toArray(new String[0]);
+            new android.app.AlertDialog.Builder(this).setTitle("Wybierz element docelowy")
+                    .setItems(options, (dialog, which) -> targetId.setText(values[which])).show();
+        }));
         panel.addView(text("Animacja otwierania", 11, MUTED, true));
         panel.addView(openAnimation);
         panel.addView(text("Animacja kliknięcia", 11, MUTED, true));
