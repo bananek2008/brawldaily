@@ -428,17 +428,20 @@ export function AppShell({ children, isTester: serverIsTester, isAdmin: serverIs
       e.preventDefault()
       if(d.mode==='move'){
         selectedNode.style.translate=(d.left+dx)+'px '+(d.top+dy)+'px'
-        const threshold=9
-        let rect=selectedNode.getBoundingClientRect()
+        const guideRange=9
+        const magnetRange=26
+        const rect=selectedNode.getBoundingClientRect()
         const viewportCenterX=window.innerWidth/2,viewportCenterY=window.innerHeight/2
         const deltaX=viewportCenterX-(rect.left+rect.width/2)
         const deltaY=viewportCenterY-(rect.top+rect.height/2)
-        const snapX=Math.abs(deltaX)<=threshold,snapY=Math.abs(deltaY)<=threshold
-        if(snapX||snapY){
+        const magnetX=Math.abs(deltaX)<=magnetRange,magnetY=Math.abs(deltaY)<=magnetRange
+        if(magnetX||magnetY){
           const current=parseTranslate(selectedNode.style.translate)
-          selectedNode.style.translate=(current.x+(snapX?deltaX:0))+'px '+(current.y+(snapY?deltaY:0))+'px'
+          const correctionX=magnetX?(Math.abs(deltaX)<=guideRange?deltaX:deltaX*0.32):0
+          const correctionY=magnetY?(Math.abs(deltaY)<=guideRange?deltaY:deltaY*0.32):0
+          selectedNode.style.translate=(current.x+correctionX)+'px '+(current.y+correctionY)+'px'
         }
-        updateCenterGuides(snapX,snapY)
+        updateCenterGuides(Math.abs(deltaX)<=guideRange,Math.abs(deltaY)<=guideRange)
       }
       else if(d.mode==='rotate'){const angle=Math.atan2(e.clientY-d.centerY,e.clientX-d.centerX)*180/Math.PI;selectedNode.style.rotate=(d.angle+angle-d.startAngle)+'deg'}
       else{let w=d.width,h=d.height;if(d.mode.includes('e'))w=Math.max(8,d.width+dx);if(d.mode.includes('w'))w=Math.max(8,d.width-dx);if(d.mode.includes('s'))h=Math.max(8,d.height+dy);if(d.mode.includes('n'))h=Math.max(8,d.height-dy);const hasDirectText=Array.from(selectedNode.childNodes).some(n=>n.nodeType===Node.TEXT_NODE&&(n.textContent||'').trim());if(hasDirectText&&!(selectedNode instanceof HTMLImageElement)){const base=parseFloat(getComputedStyle(selectedNode).fontSize)||16;const factor=Math.max(w/d.width,h/d.height);selectedNode.style.setProperty('font-size',Math.max(6,base*factor)+'px','important')}else{selectedNode.style.setProperty('width',w+'px','important');selectedNode.style.setProperty('height',h+'px','important');selectedNode.style.setProperty('max-width','none','important');selectedNode.style.setProperty('max-height','none','important');selectedNode.style.setProperty('min-width','0','important');selectedNode.style.setProperty('min-height','0','important');selectedNode.style.setProperty('box-sizing','border-box','important');if(selectedNode instanceof HTMLImageElement){selectedNode.style.setProperty('object-fit',selectedNode.style.objectFit||'contain');selectedNode.style.setProperty('flex','none','important')}else{const imgs=selectedNode.querySelectorAll<HTMLImageElement>('img');if(imgs.length===1&&selectedNode.children.length===1){const img=imgs[0];img.style.setProperty('width','100%','important');img.style.setProperty('height','100%','important');img.style.setProperty('max-width','none','important');img.style.setProperty('max-height','none','important');img.style.setProperty('object-fit',img.style.objectFit||'contain')}}}}
