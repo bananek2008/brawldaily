@@ -34,6 +34,8 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -59,6 +61,8 @@ public final class MainActivity extends Activity {
     private JSONObject nativeEditorElements = new JSONObject();
     private String selectedNativeElementId = null;
     private FrameLayout nativeEditorCanvas;
+    private JSONObject nativeHomeElements = new JSONObject();
+    private final Map<String, View> nativeHomeElementViews = new HashMap<>();
     private String pendingScreenLockImageDataUri = null;
     private String pendingRewardItemId = null;
     private String pendingRewardEmoji = "🎁";
@@ -3185,14 +3189,14 @@ public final class MainActivity extends Activity {
                 image.setContentDescription("Wybierz grafikę w panelu właściwości");
             }
             if (stroke != Color.TRANSPARENT) image.setBackground(rounded(SURFACE, 12, stroke));
-            if (!editorMode) image.setOnClickListener(v -> openNativeHref(created.optString("href")));
+            if (!editorMode) image.setOnClickListener(v -> performNativeElementAction(id, item, created.optString("href")));
             return image;
         }
 
         if ("shape".equals(type)) {
             View shape = new View(this);
             shape.setBackground(rounded(background, 12, stroke));
-            if (!editorMode) shape.setOnClickListener(v -> openNativeHref(created.optString("href")));
+            if (!editorMode) shape.setOnClickListener(v -> performNativeElementAction(id, item, created.optString("href")));
             return shape;
         }
 
@@ -3204,7 +3208,7 @@ public final class MainActivity extends Activity {
         if ("button".equals(type)) view.setBackground(rounded(background, 16, stroke));
         else if ("panel".equals(type)) view.setBackground(rounded(background, 14, stroke));
         else if (stroke != Color.TRANSPARENT) view.setBackground(rounded(SURFACE, 12, stroke));
-        if (!editorMode) view.setOnClickListener(v -> openNativeHref(created.optString("href")));
+        if (!editorMode) view.setOnClickListener(v -> performNativeElementAction(id, item, created.optString("href")));
         return view;
     }
 
@@ -3458,6 +3462,8 @@ public final class MainActivity extends Activity {
 
     private void renderNativeHomeElements(JSONObject elements) {
         if (elements == null) return;
+        nativeHomeElements = elements;
+        nativeHomeElementViews.clear();
         JSONArray names = elements.names();
         if (names == null) return;
         FrameLayout layout = new FrameLayout(this);
@@ -3468,7 +3474,7 @@ public final class MainActivity extends Activity {
             String id = names.optString(i);
             JSONObject item = elements.optJSONObject(id);
             JSONObject created = item == null ? null : item.optJSONObject("created");
-            if (created == null || item.optBoolean("hidden") || item.optBoolean("deleted")) continue;
+            if (created == null || item.optBoolean("deleted")) continue;
             any = true;
             maxHeight = Math.max(maxHeight, Math.min(1200, created.optInt("y", 24) + created.optInt("height", 72) + 24));
             View view = createNativeElementView(id, item, false);
@@ -3480,10 +3486,48 @@ public final class MainActivity extends Activity {
             params.leftMargin = dp(created.optInt("x", 24));
             params.topMargin = dp(created.optInt("y", 24));
             layout.addView(view, params);
+            view.setVisibility(item.optBoolean("hidden") ? View.GONE : View.VISIBLE);
+            nativeHomeElementViews.put(id, view);
         }
         if (any) {
             layout.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(maxHeight)));
             addCard(layout);
+        }
+    }
+
+    private void performNativeElementAction(String elementId, JSONObject element, String href) {
+        String action = element == null ? "" : element.optString("action", "");
+        String targetId = element == null ? "" : element.optString("targetId", "");
+        if (!"open".equals(action) && !"close".equals(action) && !"toggle".equals(action)) {
+            openNativeHref(href);
+            return;
+        }
+        if (targetId.isEmpty() || targetId.equals(elementId)) {
+            Toast.makeText(this, "Przycisk nie ma prawidłowo wskazanego elementu docelowego.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        JSONObject target = nativeHomeElements.optJSONObject(targetId);
+        if (target == null || target.optJSONObject("created") == null || target.optBoolean("deleted")) {
+            Toast.makeText(this, "Nie znaleziono elementu docelowego: " + targetId, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        boolean currentlyHidden = target.optBoolean("hidden");
+        boolean hide = "close".equals(action) || ("toggle".equals(action) && !currentlyHidden);
+        try {
+            target.put("hidden", hide);
+            View targetView = nativeHomeElementViews.get(targetId);
+            if (targetView != null) {
+                targetView.setVisibility(hide ? View.GONE : View.VISIBLE);
+                if (!hide) {
+                    String animation = element.optString("openAnimation", "fade");
+                    if (!"none".equals(animation)) {
+                        targetView.setAlpha("zoom".equals(animation) ? 0.75f : 0f);
+                        targetView.animate().alpha(1f).setDuration("slide-up".equals(animation) ? 240 : 180).start();
+                    }
+                }
+            }
+        } catch (JSONException error) {
+            Toast.makeText(this, "Nie udało się zmienić widoczności elementu.", Toast.LENGTH_SHORT).show();
         }
     }
 
