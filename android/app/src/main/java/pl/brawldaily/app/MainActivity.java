@@ -1665,38 +1665,6 @@ public final class MainActivity extends Activity {
         }
     }
 
-    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != PICK_NATIVE_IMAGE || resultCode != RESULT_OK || data == null || data.getData() == null) return;
-        Uri uri = data.getData();
-        try (InputStream input = getContentResolver().openInputStream(uri);
-             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            if (input == null) throw new IOException("Nie można odczytać wybranego pliku.");
-            byte[] buffer = new byte[8192];
-            int total = 0;
-            int read;
-            while ((read = input.read(buffer)) != -1) {
-                total += read;
-                if (total > 2500000) throw new IOException("Grafika jest za duża. Maksymalny rozmiar to 2,5 MB.");
-                output.write(buffer, 0, read);
-            }
-            String mime = getContentResolver().getType(uri);
-            if (!"image/png".equals(mime) && !"image/jpeg".equals(mime) &&
-                    !"image/webp".equals(mime) && !"image/gif".equals(mime)) mime = "image/jpeg";
-            String dataUri = "data:" + mime + ";base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP);
-            JSONObject item = nativeEditorElements.optJSONObject(selectedNativeElementId);
-            if (item == null) throw new IOException("Nie zaznaczono elementu graficznego.");
-            JSONObject created = item.optJSONObject("created");
-            if (created == null) throw new IOException("Wybrany element nie obsługuje grafiki.");
-            created.put("image", dataUri);
-            item.put("image", dataUri);
-            renderNativeEditor(nativeEditorElements);
-            saveNativeEditor();
-        } catch (Exception error) {
-            Toast.makeText(this, "Błąd grafiki: " + error.getMessage(), Toast.LENGTH_LONG).show();
-        }
-    }
-
     private void renderNativeProperties() {
         if (selectedNativeElementId == null) {
             addTextCard("Zaznacz element na planszy albo dodaj nowy, aby edytować jego właściwości.", MUTED);
