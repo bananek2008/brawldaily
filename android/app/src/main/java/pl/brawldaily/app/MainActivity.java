@@ -441,6 +441,7 @@ public final class MainActivity extends Activity {
         String heroDescription = editorText(elements, "builder:native-home-subtitle",
                 "Codzienne misje, osiągnięcia i nagrody dla graczy Brawl Stars.");
         addHero(heroTitle, heroDescription);
+        renderNativeHomeElements(elements);
 
         JSONObject user = me.optJSONObject("user");
         JSONObject profile = me.optJSONObject("profile");
