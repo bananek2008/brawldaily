@@ -66,6 +66,7 @@ public final class MainActivity extends Activity {
     private JSONObject adminSeasonsCache = new JSONObject();
     private String selectedAdminSeasonId = "";
     private JSONObject nativeEditorElements = new JSONObject();
+    private String selectedNativeEditorPath = "/native-home";
     private String selectedNativeElementId = null;
     private FrameLayout nativeEditorCanvas;
     private JSONObject nativeHomeElements = new JSONObject();
@@ -750,6 +751,11 @@ public final class MainActivity extends Activity {
             try {
                 JSONObject data = api.get(module.route);
                 JSONObject catalog = null;
+                JSONObject nativePageDocument = null;
+                String nativePagePath = nativeEditorPathForSection(module.id);
+                if (nativePagePath != null) {
+                    nativePageDocument = api.get("/api/site-builder?path=" + Uri.encode(nativePagePath)).optJSONObject("document");
+                }
                 JSONObject seasonTasks = null;
                 JSONObject seasonCosmetics = null;
                 JSONObject endedSeason = null;
@@ -762,6 +768,7 @@ public final class MainActivity extends Activity {
                     endedSeason = api.get("/api/seasons/ended");
                 }
                 JSONObject finalCatalog = catalog;
+                JSONObject finalNativePageDocument = nativePageDocument;
                 JSONObject finalSeasonTasks = seasonTasks;
                 JSONObject finalSeasonCosmetics = seasonCosmetics;
                 JSONObject finalEndedSeason = endedSeason;
@@ -794,6 +801,9 @@ public final class MainActivity extends Activity {
                     else if ("admin-site-assets".equals(module.id)) renderAdminSiteAssets(data);
                     else if ("admin-brawlers".equals(module.id)) renderAdminBrawlerAssets(data);
                     else renderJson(data, module.title);
+                    if (finalNativePageDocument != null) {
+                        renderNativeHomeElements(finalNativePageDocument.optJSONObject("elements"));
+                    }
                     setStatus("Dane pobrane z istniejącego API BrawlDaily.");
                 });
             } catch (Exception error) {
@@ -4143,22 +4153,59 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private String nativeEditorPathForSection(String section) {
+        switch (section) {
+            case "home": return "/native-home";
+            case "connect": return "/native-connect";
+            case "missions": return "/native-missions";
+            case "achievements": return "/native-achievements";
+            case "rewards": return "/native-rewards";
+            case "wallet": return "/native-wallet";
+            case "market": return "/native-market";
+            case "seasons": return "/native-seasons";
+            case "inventory": return "/native-inventory";
+            case "rankings": return "/native-rankings";
+            case "friends": return "/native-friends";
+            case "profile": return "/native-profile";
+            case "favorites": return "/native-favorites";
+            case "analytics": return "/native-analytics";
+            case "reports": return "/native-reports";
+            default: return null;
+        }
+    }
+
+    private String[] nativeEditorPaths() {
+        return new String[]{"/native-home", "/native-connect", "/native-missions", "/native-achievements",
+                "/native-rewards", "/native-wallet", "/native-market", "/native-seasons", "/native-inventory",
+                "/native-rankings", "/native-friends", "/native-profile", "/native-favorites",
+                "/native-analytics", "/native-reports"};
+    }
+
+    private String[] nativeEditorLabels() {
+        return new String[]{"Ekran główny", "Konto Brawl Stars", "Misje", "Osiągnięcia", "Dropy i nagrody",
+                "BrawlCoins", "Market", "Karnet sezonowy", "Ekwipunek", "Rankingi",
+                "Znajomi", "Profil", "Ulubione", "Statystyki", "Zgłoszenia"};
+    }
+
     private void loadEditor() {
         if (!currentMe.optBoolean("isAdmin")) {
             addTextCard("Brak uprawnień administratora.", Color.rgb(255, 139, 139));
             return;
         }
-        setStatus("Wczytywanie ustawień natywnego ekranu…");
+        setStatus("Wczytywanie ustawień edytora…");
         io.execute(() -> {
             try {
-                JSONObject response = api.get("/api/site-builder?path=%2Fnative-home");
+                JSONObject response = api.get("/api/site-builder?path=" + Uri.encode(selectedNativeEditorPath));
                 JSONObject doc = response.optJSONObject("document");
                 JSONObject elements = doc == null ? new JSONObject() : doc.optJSONObject("elements");
                 if (elements == null) elements = new JSONObject();
                 JSONObject values = elements;
                 runOnUiThread(() -> renderNativeEditor(values));
             } catch (Exception error) {
-                runOnUiThread(() -> addTextCard("Błąd wczytywania edytora: " + error.getMessage(), Color.rgb(255, 139, 139)));
+                runOnUiThread(() -> {
+                    pageContent.removeAllViews();
+                    addTextCard("Błąd wczytywania edytora: " + error.getMessage(), Color.rgb(255, 139, 139));
+                });
             }
         });
     }
@@ -4166,7 +4213,26 @@ public final class MainActivity extends Activity {
     private void renderNativeEditor(JSONObject elements) {
         nativeEditorElements = elements == null ? new JSONObject() : elements;
         pageContent.removeAllViews();
-        addTextCard("Edytor natywnego ekranu. Dodawaj elementy, zaznaczaj je, przeciągaj po obszarze roboczym i zmieniaj ich tekst, adres, kolor oraz rozmiar. Zmiany zapisują się w dotychczasowej bazie PostgreSQL.", MUTED);
+        addTextCard("Edytor wizualny aplikacji. Każda sekcja ma oddzielny dokument i własne elementy. Dodawaj, zaznaczaj, przeciągaj i edytuj komponenty; zapis trafia do istniejącej bazy PostgreSQL.", MUTED);
+
+        LinearLayout pageSelectPanel = card();
+        pageSelectPanel.addView(text("Edytowana sekcja aplikacji", 14, ACCENT, true));
+        String[] pagePaths = nativeEditorPaths();
+        String[] pageLabels = nativeEditorLabels();
+        Spinner pageSpinner = nativeSpinner(pageLabels);
+        int selectedIndex = 0;
+        for (int i = 0; i < pagePaths.length; i++) if (pagePaths[i].equals(selectedNativeEditorPath)) selectedIndex = i;
+        pageSpinner.setSelection(selectedIndex, false);
+        pageSelectPanel.addView(pageSpinner);
+        pageSelectPanel.addView(actionButton("Wczytaj wybraną sekcję", () -> {
+            int index = pageSpinner.getSelectedItemPosition();
+            if (index >= 0 && index < pagePaths.length) {
+                if (!pagePaths[index].equals(selectedNativeEditorPath)) selectedNativeElementId = null;
+                selectedNativeEditorPath = pagePaths[index];
+                loadEditor();
+            }
+        }));
+        addCard(pageSelectPanel);
 
         LinearLayout tools = new LinearLayout(this);
         tools.setOrientation(LinearLayout.HORIZONTAL);
@@ -4190,12 +4256,14 @@ public final class MainActivity extends Activity {
 
         renderNativeProperties();
 
-        TextView homeTitle = text("Stałe elementy ekranu startowego", 17, ACCENT, true);
-        homeTitle.setPadding(0, dp(14), 0, dp(8));
-        addCard(homeTitle);
-        addEditorField(nativeEditorElements, "builder:native-home-title", "Nagłówek ekranu", "Witaj w BrawlDaily");
-        addEditorField(nativeEditorElements, "builder:native-home-subtitle", "Opis ekranu",
-                "Codzienne misje, osiągnięcia i nagrody dla graczy Brawl Stars.");
+        if ("/native-home".equals(selectedNativeEditorPath)) {
+            TextView homeTitle = text("Stałe elementy ekranu startowego", 17, ACCENT, true);
+            homeTitle.setPadding(0, dp(14), 0, dp(8));
+            addCard(homeTitle);
+            addEditorField(nativeEditorElements, "builder:native-home-title", "Nagłówek ekranu", "Witaj w BrawlDaily");
+            addEditorField(nativeEditorElements, "builder:native-home-subtitle", "Opis ekranu",
+                    "Codzienne misje, osiągnięcia i nagrody dla graczy Brawl Stars.");
+        }
 
         LinearLayout saveRow = new LinearLayout(this);
         saveRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -4608,14 +4676,14 @@ public final class MainActivity extends Activity {
             JSONObject document = new JSONObject();
             document.put("elements", nativeEditorElements);
             JSONObject payload = new JSONObject();
-            payload.put("path", "/native-home");
+            payload.put("path", selectedNativeEditorPath);
             payload.put("document", document);
             setStatus("Zapisywanie projektu ekranu…");
             io.execute(() -> {
                 try {
                     api.post("/api/site-builder", payload);
                     runOnUiThread(() -> {
-                        setStatus("Zapisano elementy i ich właściwości w PostgreSQL.");
+                        setStatus("Zapisano elementy sekcji " + selectedNativeEditorPath + " w PostgreSQL.");
                         Toast.makeText(this, "Zapisano wszystkie zmiany.", Toast.LENGTH_SHORT).show();
                     });
                 } catch (Exception error) {
