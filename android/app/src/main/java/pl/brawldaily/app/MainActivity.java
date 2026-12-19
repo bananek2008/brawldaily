@@ -3393,7 +3393,8 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if ((requestCode != PICK_NATIVE_IMAGE && requestCode != PICK_SCREEN_LOCK_IMAGE) ||
+        if ((requestCode != PICK_NATIVE_IMAGE && requestCode != PICK_SCREEN_LOCK_IMAGE &&
+                requestCode != PICK_REWARD_IMAGE) ||
                 resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         try (InputStream input = getContentResolver().openInputStream(uri);
@@ -3404,10 +3405,17 @@ public final class MainActivity extends Activity {
             int read;
             while ((read = input.read(buffer)) != -1) {
                 total += read;
+                if (requestCode == PICK_REWARD_IMAGE && total > 900000) {
+                    throw new IOException("Grafika nagrody jest za duża. Wybierz obraz do 900 KB.");
+                }
                 if (total > 2500000) throw new IOException("Grafika jest za duża. Maksymalny rozmiar to 2,5 MB.");
                 output.write(buffer, 0, read);
             }
             String mime = getContentResolver().getType(uri);
+            if (requestCode == PICK_REWARD_IMAGE &&
+                    !"image/png".equals(mime) && !"image/jpeg".equals(mime) && !"image/webp".equals(mime)) {
+                throw new IOException("Grafiki nagród muszą być w formacie PNG, JPEG lub WebP.");
+            }
             if (!"image/png".equals(mime) && !"image/jpeg".equals(mime) &&
                     !"image/webp".equals(mime) && !"image/gif".equals(mime)) mime = "image/jpeg";
             String image = "data:" + mime + ";base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP);
@@ -3418,6 +3426,16 @@ public final class MainActivity extends Activity {
                     if (bitmap != null) screenLockImagePreview.setImageBitmap(bitmap);
                 }
                 Toast.makeText(this, "Grafika blokady wybrana. Zapisz ustawienia, aby ją opublikować.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (requestCode == PICK_REWARD_IMAGE) {
+                String rewardId = pendingRewardItemId;
+                String rewardEmoji = pendingRewardEmoji;
+                String rewardLabel = pendingRewardLabel;
+                pendingRewardItemId = null;
+                pendingRewardEmoji = "🎁";
+                pendingRewardLabel = "";
+                saveRewardAsset(rewardId, rewardEmoji, rewardLabel, image);
                 return;
             }
             JSONObject item = nativeEditorElements.optJSONObject(selectedNativeElementId);
