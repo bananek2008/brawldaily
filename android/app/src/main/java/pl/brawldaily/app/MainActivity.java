@@ -3663,14 +3663,24 @@ public final class MainActivity extends Activity {
         if (path.startsWith("/")) {
             if (path.startsWith("/missions")) openSection("missions");
             else if (path.startsWith("/achievements")) openSection("achievements");
-            else if (path.startsWith("/rewards")) openSection("rewards");
+            else if (path.startsWith("/rewards") || path.startsWith("/drops")) openSection("rewards");
             else if (path.startsWith("/market")) openSection("market");
-            else if (path.startsWith("/wallet")) openSection("wallet");
+            else if (path.startsWith("/wallet") || path.startsWith("/brawlcoins")) openSection("wallet");
             else if (path.startsWith("/inventory")) openSection("inventory");
             else if (path.startsWith("/profile")) openSection("profile");
             else if (path.startsWith("/rankings")) openSection("rankings");
             else if (path.startsWith("/friends")) openSection("friends");
-            else if (path.startsWith("/")) openSection("home");
+            else if (path.startsWith("/seasons") || path.startsWith("/season-pass")) openSection("seasons");
+            else if (path.startsWith("/favorites")) openSection("favorites");
+            else if (path.startsWith("/reports")) openSection("reports");
+            else if (path.startsWith("/analytics") || path.startsWith("/stats")) openSection("analytics");
+            else if (path.startsWith("/admin/testers")) openSection("admin-testers");
+            else if (path.startsWith("/admin/screen-lock")) openSection("admin-screen-lock");
+            else if (path.startsWith("/admin/seasons")) openSection("admin-seasons");
+            else if (path.startsWith("/admin/market")) openSection("admin-market");
+            else if (path.startsWith("/admin/rewards")) openSection("admin-rewards");
+            else if (path.startsWith("/admin")) openSection("admin");
+            else openSection("home");
         } else {
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(path)));
