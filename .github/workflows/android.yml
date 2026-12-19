@@ -61,14 +61,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Package preview and source
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
         run: |
           set -euo pipefail
           mkdir -p release
           cp android/app/build/outputs/apk/debug/app-debug.apk release/BrawlDaily-Preview.apk
           zip -qr release/BrawlDaily-source.zip . -x "./.git/*" "./release/*"
       - name: Publish preview release
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: native-preview-${{ github.run_number }}
