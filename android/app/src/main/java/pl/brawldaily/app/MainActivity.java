@@ -993,8 +993,7 @@ public final class MainActivity extends Activity {
         final int exportLength = pendingExportJson.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
         addTextCard("Plik zostanie zapisany lokalnie jako brawldaily-export.json. Rozmiar kopii: " +
                 String.format(Locale.ROOT, "%.1f KB", exportLength / 1024.0), MUTED);
-        addCard(actionButton("Zapisz eksport JSON na telefonie", this::chooseExportDestination),
-                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)));
+        addCard(actionButton("Zapisz eksport JSON na telefonie", this::chooseExportDestination));
         addTextCard("Eksport zawiera prywatne dane konta. Zapisz plik w bezpiecznym miejscu i nie udostępniaj go publicznie.", Color.rgb(255, 190, 110));
     }
 
@@ -3127,8 +3126,7 @@ public final class MainActivity extends Activity {
         }
         String seasonId = season.optString("id", "");
         if (!seasonId.isEmpty()) {
-            addCard(actionButton("Odbierz wszystkie zaległe nagrody", () -> claimEndedSeasonRewards(seasonId)),
-                    new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+            addCard(actionButton("Odbierz wszystkie zaległe nagrody", () -> claimEndedSeasonRewards(seasonId)));
         }
     }
 
