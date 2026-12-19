@@ -107,7 +107,10 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
       }
 
       if(item.countdown===true)node.dataset.editorCountdown='true'
-      else if(item.countdown===false&&node.dataset.builderCreated==='true')delete node.dataset.editorCountdown
+      else if(item.countdown===false){
+        delete node.dataset.editorCountdown
+        delete node.dataset.editorCountdownEnd
+      }
       if(item.countdownEnd)node.dataset.editorCountdownEnd=item.countdownEnd
       if(item.hidden!=null)node.hidden=item.hidden
       if(item.text!=null&&node.tagName!=='IMG')setDirectText(node,item.text)
