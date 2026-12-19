@@ -4334,7 +4334,7 @@ public final class MainActivity extends Activity {
                 String id = names.optString(i);
                 JSONObject item = nativeEditorElements.optJSONObject(id);
                 JSONObject created = item == null ? null : item.optJSONObject("created");
-                if (created == null || item.optBoolean("hidden") || item.optBoolean("deleted")) continue;
+                if (created == null || item.optBoolean("deleted")) continue;
                 maxHeight = Math.max(maxHeight, Math.min(1800, created.optInt("y", 24) + created.optInt("height", 72) + 32));
                 View view = createNativeElementView(id, item, true);
                 if (view == null) continue;
@@ -4344,6 +4344,7 @@ public final class MainActivity extends Activity {
                 params.leftMargin = dp(created.optInt("x", 24));
                 params.topMargin = dp(created.optInt("y", 24));
                 nativeEditorCanvas.addView(view, params);
+                if (item.optBoolean("hidden")) view.setAlpha(0.35f);
                 attachNativeDrag(view, id);
             }
         }
@@ -4548,6 +4549,13 @@ public final class MainActivity extends Activity {
         panel.addView(text("Tekst", 11, MUTED, true));
         panel.addView(elementText);
 
+        CheckBox hiddenCheck = new CheckBox(this);
+        hiddenCheck.setText("Element ukryty na ekranie aplikacji");
+        hiddenCheck.setTextColor(WHITE);
+        hiddenCheck.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        hiddenCheck.setChecked(item.optBoolean("hidden"));
+        panel.addView(hiddenCheck);
+
         EditText href = input("np. /missions albo https://…", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         href.setText(created.optString("href", ""));
         panel.addView(text("Adres po kliknięciu (gdy nie sterujesz elementem)", 11, MUTED, true));
@@ -4675,6 +4683,7 @@ public final class MainActivity extends Activity {
                 String[] wh = size.getText().toString().split(",");
                 if (xy.length != 2 || wh.length != 2) throw new NumberFormatException("Wpisz dwie liczby w polach X,Y i szerokość,wysokość.");
                 config.put("text", elementText.getText().toString());
+                current.put("hidden", hiddenCheck.isChecked());
                 config.put("href", destination);
                 if ("none".equals(actionValue)) {
                     current.remove("action");
@@ -4726,11 +4735,11 @@ public final class MainActivity extends Activity {
                 Toast.makeText(this, "Zapis już trwa.", Toast.LENGTH_SHORT).show();
                 return;
             }
-            JSONObject document = new JSONObject();
-            document.put("elements", nativeEditorElements);
-            JSONObject payload = new JSONObject();
             String savePath = selectedNativeEditorPath;
             String savedSnapshot = nativeEditorElements.toString();
+            JSONObject document = new JSONObject();
+            document.put("elements", new JSONObject(savedSnapshot));
+            JSONObject payload = new JSONObject();
             payload.put("path", savePath);
             payload.put("document", document);
             nativeEditorSaveInFlight = true;
