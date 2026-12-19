@@ -920,6 +920,84 @@ public final class MainActivity extends Activity {
                 }).show();
     }
 
+    private void renderAdminNavigation(JSONObject data) {
+        pageContent.removeAllViews();
+        addTextCard("Edytuj pozycje nawigacji widoczne w aplikacji i serwisie. Zmiany zapisują się w ustawieniach BrawlDaily.", MUTED);
+        JSONArray items = data.optJSONArray("items");
+        if (items == null || items.length() == 0) {
+            addTextCard("API nie zwróciło pozycji nawigacji.", Color.rgb(255, 139, 139));
+            return;
+        }
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.optJSONObject(i);
+            if (item == null) continue;
+            LinearLayout panel = card();
+            panel.addView(text(item.optString("pl", item.optString("href")), 14, WHITE, true));
+            panel.addView(text(item.optString("en") + "  ·  " + item.optString("icon") +
+                    "  ·  " + item.optString("href"), 10, MUTED, false));
+            panel.addView(text(item.optBoolean("visible", true) ? "Widoczna" : "Ukryta", 10,
+                    item.optBoolean("visible", true) ? Color.rgb(134, 218, 172) : MUTED, true));
+            panel.addView(actionButton("Edytuj pozycję", () -> showNavigationItemDialog(item)));
+            addCard(panel);
+        }
+    }
+
+    private void showNavigationItemDialog(JSONObject item) {
+        EditText pl = input("Etykieta PL", InputType.TYPE_CLASS_TEXT);
+        EditText en = input("Label EN", InputType.TYPE_CLASS_TEXT);
+        EditText icon = input("Ikona z listy NAV_ICONS", InputType.TYPE_CLASS_TEXT);
+        CheckBox visible = new CheckBox(this);
+        visible.setText("Pozycja widoczna");
+        visible.setTextColor(WHITE);
+        visible.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        pl.setText(item.optString("pl", ""));
+        en.setText(item.optString("en", ""));
+        icon.setText(item.optString("icon", ""));
+        visible.setChecked(item.optBoolean("visible", true));
+        LinearLayout form = vertical();
+        form.addView(text(item.optString("href"), 11, MUTED, true));
+        form.addView(pl);
+        form.addView(en);
+        form.addView(icon);
+        form.addView(visible);
+        new android.app.AlertDialog.Builder(this).setTitle("Edytuj nawigację")
+                .setView(form).setNegativeButton("Anuluj", null)
+                .setPositiveButton("Zapisz", (dialog, which) -> saveNavigationItem(
+                        item.optString("href"), pl.getText().toString(), en.getText().toString(),
+                        icon.getText().toString(), visible.isChecked()))
+                .show();
+    }
+
+    private void saveNavigationItem(String href, String pl, String en, String icon, boolean visible) {
+        if (requestInProgress) return;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("href", href);
+            body.put("pl", pl.trim());
+            body.put("en", en.trim());
+            body.put("icon", icon.trim());
+            body.put("visible", visible);
+            requestInProgress = true;
+            io.execute(() -> {
+                try {
+                    api.post("/api/admin/nav-config", body);
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, "Zapisano nawigację.", Toast.LENGTH_SHORT).show();
+                        loadModule(findModule("admin-navigation"));
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                    });
+                }
+            });
+        } catch (JSONException error) {
+            Toast.makeText(this, "Nie udało się przygotować ustawień nawigacji.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private void renderAdminSeasonContent(JSONObject data) {
         pageContent.removeAllViews();
         addTextCard("Zarządzaj zadaniami, kosmetykami i przyznawaniem nagród sezonowych. Ograniczenia kategorii, XP, terminów i kosmetyków weryfikuje serwer.", MUTED);
