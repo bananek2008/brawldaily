@@ -454,7 +454,7 @@ public final class MainActivity extends Activity {
             try {
                 JSONObject data = api.get(module.route);
                 JSONObject catalog = null;
-                if ("missions".equals(module.id) || "achievements".equals(module.id)) {
+                if ("missions".equals(module.id) || "achievements".equals(module.id) || "admin".equals(module.id)) {
                     catalog = api.get("/api/native/catalog");
                 }
                 JSONObject finalCatalog = catalog;
@@ -466,7 +466,7 @@ public final class MainActivity extends Activity {
                     else if ("wallet".equals(module.id)) renderWallet(data);
                     else if ("rewards".equals(module.id)) renderRewards(data);
                     else if ("inventory".equals(module.id)) renderInventory(data);
-                    else if ("admin".equals(module.id)) renderAdmin(data);
+                    else if ("admin".equals(module.id)) renderAdmin(data, finalCatalog);
                     else renderJson(data, module.title);
                     setStatus("Dane pobrane z istniejącego API BrawlDaily.");
                 });
