@@ -53,6 +53,7 @@ public final class MainActivity extends Activity {
     private String activeSection = "home";
     private JSONObject currentMe = new JSONObject();
     private boolean requestInProgress = false;
+    private boolean screenLockActive = false;
     private JSONObject nativeEditorElements = new JSONObject();
     private String selectedNativeElementId = null;
     private FrameLayout nativeEditorCanvas;
@@ -112,6 +113,72 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> showLogin("Nie udało się połączyć. Sprawdź internet i spróbuj ponownie."));
             }
         });
+    }
+
+    private void checkTesterScreenLock() {
+        io.execute(() -> {
+            try {
+                JSONObject lock = api.get("/api/screen-lock");
+                runOnUiThread(() -> {
+                    if (lock.optBoolean("enabled")) showScreenLock(lock);
+                    else openSection("home");
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> openSection("home"));
+            }
+        });
+    }
+
+    private void showScreenLock(JSONObject config) {
+        screenLockActive = true;
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.setGravity(Gravity.CENTER);
+        outer.setPadding(dp(20), dp(28), dp(20), dp(28));
+        outer.setBackgroundColor(Color.rgb(38, 41, 47));
+
+        LinearLayout frame = new LinearLayout(this);
+        frame.setOrientation(LinearLayout.VERTICAL);
+        frame.setPadding(dp(20), dp(22), dp(20), dp(22));
+        frame.setBackground(rounded(Color.rgb(56, 59, 66), 24, Color.rgb(92, 96, 105)));
+        TextView mark = text("BrawlDaily", 14, ACCENT, true);
+        mark.setGravity(Gravity.CENTER);
+        mark.setPadding(0, 0, 0, dp(12));
+        frame.addView(mark);
+
+        Bitmap lockBitmap = decodeEditorImage(config.optString("imageDataUrl", ""));
+        if (lockBitmap != null) {
+            ImageView image = new ImageView(this);
+            image.setImageBitmap(lockBitmap);
+            image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            frame.addView(image, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(190)));
+        }
+
+        TextView heading = text(config.optString("heading", "Wrócimy wkrótce"), 23, WHITE, true);
+        heading.setGravity(Gravity.CENTER);
+        heading.setPadding(0, dp(18), 0, dp(8));
+        frame.addView(heading);
+        TextView message = text(config.optString("message", "Aplikacja jest obecnie aktualizowana."), 14, Color.rgb(218, 218, 222), false);
+        message.setGravity(Gravity.CENTER);
+        message.setPadding(0, dp(4), 0, dp(18));
+        frame.addView(message);
+        TextView deadline = text("Planowane zakończenie: " + config.optString("endsAt", "—"), 11, MUTED, false);
+        deadline.setGravity(Gravity.CENTER);
+        frame.addView(deadline);
+
+        if (currentMe.optBoolean("isAdmin")) {
+            Button admin = actionButton("Przełącz konto administratora", this::signOut);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+            params.topMargin = dp(18);
+            frame.addView(admin, params);
+        }
+        outer.addView(frame, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        setContentView(outer);
+    }
+
+    @Override public void onBackPressed() {
+        if (screenLockActive) return;
+        super.onBackPressed();
     }
 
     private int dp(float value) {
