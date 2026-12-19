@@ -3531,6 +3531,9 @@ public final class MainActivity extends Activity {
                 if (requestCode == PICK_SEASON_ASSET_IMAGE && total > 5000000) {
                     throw new IOException("Obraz jest za duży do konwersji. Maksymalny rozmiar wejściowy to 5 MB.");
                 }
+                if (requestCode == PICK_SCREEN_LOCK_IMAGE && total > 1800000) {
+                    throw new IOException("Grafika blokady jest za duża. Wybierz obraz do 1,8 MB, aby zmieścić się w limicie serwera.");
+                }
                 if (total > 2500000) throw new IOException("Grafika jest za duża. Maksymalny rozmiar to 2,5 MB.");
                 output.write(buffer, 0, read);
             }
