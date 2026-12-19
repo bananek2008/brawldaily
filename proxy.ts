@@ -9,6 +9,12 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname
   const beforeLaunch = Date.now() < RELEASE_AT
 
+  // Keep the authenticated API online for the native Android client while
+  // hiding the legacy browser application when API-only rollout is enabled.
+  if (process.env.BRAWLDAILY_API_ONLY === '1' && !path.startsWith('/api/')) {
+    return new NextResponse(null, { status: 404 })
+  }
+
   if (beforeLaunch && path === '/sign-up') {
     return NextResponse.redirect(new URL('/sign-in', request.url))
   }
