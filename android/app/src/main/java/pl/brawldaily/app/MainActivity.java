@@ -1,10 +1,15 @@
 package pl.brawldaily.app;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Bundle;
+import android.util.Base64;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -12,7 +17,9 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
@@ -23,7 +30,9 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -43,6 +52,10 @@ public final class MainActivity extends Activity {
     private String activeSection = "home";
     private JSONObject currentMe = new JSONObject();
     private boolean requestInProgress = false;
+    private JSONObject nativeEditorElements = new JSONObject();
+    private String selectedNativeElementId = null;
+    private FrameLayout nativeEditorCanvas;
+    private static final int PICK_NATIVE_IMAGE = 4107;
 
     private static final class Module {
         final String id, title, route;
