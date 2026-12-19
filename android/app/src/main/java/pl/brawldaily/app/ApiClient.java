@@ -28,6 +28,7 @@ final class ApiClient {
 
     JSONObject get(String path) throws IOException, JSONException { return request("GET", path, null); }
     JSONObject post(String path, JSONObject body) throws IOException, JSONException { return request("POST", path, body); }
+    JSONObject patch(String path, JSONObject body) throws IOException, JSONException { return request("PATCH", path, body); }
     void clearSession() { preferences.edit().remove(COOKIE_KEY).apply(); }
 
     private JSONObject request(String method, String path, JSONObject payload) throws IOException, JSONException {
