@@ -3544,6 +3544,13 @@ public final class MainActivity extends Activity {
     }
 
     private void performNativeElementAction(String elementId, JSONObject element, String href) {
+        View sourceView = nativeHomeElementViews.get(elementId);
+        String clickAnimation = element == null ? "none" : element.optString("clickAnimation", "press");
+        if (sourceView != null && !"none".equals(clickAnimation)) {
+            float scale = "pulse".equals(clickAnimation) ? 1.06f : 0.94f;
+            sourceView.animate().scaleX(scale).scaleY(scale).setDuration(85).withEndAction(() ->
+                    sourceView.animate().scaleX(1f).scaleY(1f).setDuration(105).start()).start();
+        }
         String action = element == null ? "" : element.optString("action", "");
         String targetId = element == null ? "" : element.optString("targetId", "");
         if (!"open".equals(action) && !"close".equals(action) && !"toggle".equals(action)) {
