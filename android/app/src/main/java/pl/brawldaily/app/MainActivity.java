@@ -926,6 +926,98 @@ public final class MainActivity extends Activity {
                 }).show();
     }
 
+    private void renderAdminRewardAssets(JSONObject data) {
+        pageContent.removeAllViews();
+        addTextCard("Zarządzaj grafikami i etykietami przedmiotów wykorzystywanych przez program nagród. Pliki graficzne są zapisywane w obecnym magazynie danych BrawlDaily.", MUTED);
+        addCard(actionButton("+ Dodaj grafikę nagrody", () -> showRewardAssetDialog(null)));
+        JSONArray items = data.optJSONArray("items");
+        if (items == null || items.length() == 0) {
+            addTextCard("Brak zapisanych grafik nagród.", MUTED);
+            return;
+        }
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.optJSONObject(i);
+            if (item == null) continue;
+            LinearLayout panel = card();
+            panel.addView(text(item.optString("emoji", "🎁") + "  " +
+                    item.optString("display_name", item.optString("item_id")), 14, WHITE, true));
+            panel.addView(text("ID: " + item.optString("item_id") + "  ·  " +
+                    (item.optString("image_data_url").isEmpty() ? "Brak grafiki" : "Grafika zapisana"), 10, MUTED, false));
+            panel.addView(actionButton("Edytuj / podmień grafikę", () -> showRewardAssetDialog(item)));
+            addCard(panel);
+        }
+    }
+
+    private void showRewardAssetDialog(JSONObject item) {
+        JSONObject source = item == null ? new JSONObject() : item;
+        EditText itemId = input("Identyfikator nagrody", InputType.TYPE_CLASS_TEXT);
+        EditText emoji = input("Emoji", InputType.TYPE_CLASS_TEXT);
+        EditText label = input("Etykieta wyświetlana", InputType.TYPE_CLASS_TEXT);
+        itemId.setText(source.optString("item_id", ""));
+        emoji.setText(source.optString("emoji", "🎁"));
+        label.setText(source.optString("display_name", ""));
+        itemId.setEnabled(item == null);
+        LinearLayout form = vertical();
+        form.addView(itemId); form.addView(emoji); form.addView(label);
+        new android.app.AlertDialog.Builder(this).setTitle(item == null ? "Nowa grafika nagrody" : "Edytuj grafikę nagrody")
+                .setView(form).setNegativeButton("Anuluj", null)
+                .setNeutralButton("Zapisz etykietę", (dialog, which) ->
+                        saveRewardAsset(itemId.getText().toString(), emoji.getText().toString(),
+                                label.getText().toString(), null))
+                .setPositiveButton("Wybierz obraz", (dialog, which) -> {
+                    String id = itemId.getText().toString().trim();
+                    if (!id.matches("[a-z0-9_-]{1,100}")) {
+                        Toast.makeText(this, "Identyfikator: tylko małe litery, cyfry, _ i -.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    pendingRewardItemId = id;
+                    pendingRewardEmoji = emoji.getText().toString().trim();
+                    pendingRewardLabel = label.getText().toString().trim();
+                    try {
+                        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                        intent.setType("image/*");
+                        startActivityForResult(Intent.createChooser(intent, "Wybierz grafikę nagrody"), PICK_REWARD_IMAGE);
+                    } catch (Exception error) {
+                        Toast.makeText(this, "Nie udało się otworzyć wyboru grafiki.", Toast.LENGTH_SHORT).show();
+                    }
+                }).show();
+    }
+
+    private void saveRewardAsset(String itemId, String emoji, String label, String imageData) {
+        if (requestInProgress) return;
+        if (itemId == null || !itemId.trim().matches("[a-z0-9_-]{1,100}") ||
+                emoji == null || emoji.trim().isEmpty() || emoji.trim().length() > 16 ||
+                label != null && label.trim().length() > 80) {
+            Toast.makeText(this, "Sprawdź ID, emoji i etykietę.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            JSONObject body = new JSONObject();
+            body.put("itemId", itemId.trim());
+            body.put("emoji", emoji.trim());
+            body.put("label", label == null ? "" : label.trim());
+            if (imageData != null) body.put("dataUrl", imageData);
+            requestInProgress = true;
+            io.execute(() -> {
+                try {
+                    api.post("/api/admin/reward-assets", body);
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, imageData == null ? "Zapisano etykietę nagrody." : "Zapisano grafikę nagrody.", Toast.LENGTH_SHORT).show();
+                        loadModule(findModule("admin-reward-assets"));
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        requestInProgress = false;
+                        Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                    });
+                }
+            });
+        } catch (JSONException error) {
+            Toast.makeText(this, "Nie udało się przygotować grafiki.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private void renderAdminNavigation(JSONObject data) {
         pageContent.removeAllViews();
         addTextCard("Edytuj pozycje nawigacji widoczne w aplikacji i serwisie. Zmiany zapisują się w ustawieniach BrawlDaily.", MUTED);
