@@ -58,6 +58,11 @@ public final class MainActivity extends Activity {
     private String selectedNativeElementId = null;
     private FrameLayout nativeEditorCanvas;
     private String pendingScreenLockImageDataUri = null;
+    private CheckBox screenLockEnabledCheck;
+    private EditText screenLockHeadingInput;
+    private EditText screenLockMessageInput;
+    private EditText screenLockEndsAtInput;
+    private ImageView screenLockImagePreview;
     private static final int PICK_NATIVE_IMAGE = 4107;
     private static final int PICK_SCREEN_LOCK_IMAGE = 4108;
 
