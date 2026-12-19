@@ -2392,7 +2392,8 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != PICK_NATIVE_IMAGE || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        if ((requestCode != PICK_NATIVE_IMAGE && requestCode != PICK_SCREEN_LOCK_IMAGE) ||
+                resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         try (InputStream input = getContentResolver().openInputStream(uri);
              ByteArrayOutputStream output = new ByteArrayOutputStream()) {
@@ -2409,6 +2410,15 @@ public final class MainActivity extends Activity {
             if (!"image/png".equals(mime) && !"image/jpeg".equals(mime) &&
                     !"image/webp".equals(mime) && !"image/gif".equals(mime)) mime = "image/jpeg";
             String image = "data:" + mime + ";base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP);
+            if (requestCode == PICK_SCREEN_LOCK_IMAGE) {
+                pendingScreenLockImageDataUri = image;
+                if (screenLockImagePreview != null) {
+                    Bitmap bitmap = BitmapFactory.decodeByteArray(output.toByteArray(), 0, output.size());
+                    if (bitmap != null) screenLockImagePreview.setImageBitmap(bitmap);
+                }
+                Toast.makeText(this, "Grafika blokady wybrana. Zapisz ustawienia, aby ją opublikować.", Toast.LENGTH_SHORT).show();
+                return;
+            }
             JSONObject item = nativeEditorElements.optJSONObject(selectedNativeElementId);
             JSONObject created = item == null ? null : item.optJSONObject("created");
             if (created == null) throw new IOException("Najpierw zaznacz element obrazu.");
