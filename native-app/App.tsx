@@ -575,7 +575,7 @@ export default function App() {
       </Pressable>
       <View style={styles.headerRight}>
         <View style={styles.balancePill}><Text style={styles.balanceIcon}>◈</Text><Text style={styles.balanceText}>{Number(me?.balance ?? 0).toLocaleString('pl-PL')}</Text></View>
-        <Pressable style={[styles.menuButton, menuOpen && styles.menuButtonActive]} onPress={() => setMenuOpen((value) => !value)}
+        <Pressable style={[styles.menuButton, menuOpen && styles.menuButtonActive]} onPress={() => setMenuOpen((value) => !value)}>
           <Text style={styles.menuButtonText}>{menuOpen ? '×' : '•••'}</Text>
         </Pressable>
       </View>
