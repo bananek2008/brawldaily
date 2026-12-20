@@ -25,3 +25,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+# Expo prebuild output is generated on each Android build
+native-app/android/
+native-app/ios/
+native-app/node_modules/
+native-app/.expo/
+native-app/release/
