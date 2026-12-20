@@ -254,6 +254,11 @@ export default function App() {
   const [adminBcAmount, setAdminBcAmount] = useState('');
   const [adminBcReason, setAdminBcReason] = useState('');
   const [adminJsonAction, setAdminJsonAction] = useState('');
+  const [lockEnabled, setLockEnabled] = useState(false);
+  const [lockHeading, setLockHeading] = useState('Wrócimy wkrótce');
+  const [lockMessage, setLockMessage] = useState('Aplikacja jest obecnie aktualizowana.');
+  const [lockEndsAt, setLockEndsAt] = useState(new Date(Date.now() + 86400000).toISOString());
+  const [lockImage, setLockImage] = useState<string | null>(null);
   const [adminJsonPayload, setAdminJsonPayload] = useState('{}');
   const [actionBusy, setActionBusy] = useState(false);
   const [editorLoading, setEditorLoading] = useState(false);
@@ -304,6 +309,17 @@ export default function App() {
     try {
       const data = await api(definition.route);
       const bundle: Bundle = { data };
+      if (id === 'admin-screen-lock') {
+        const config = safeObject(data?.config);
+        setLockEnabled(config.enabled === true);
+        setLockHeading(String(config.heading || 'Wrócimy wkrótce'));
+        setLockMessage(String(config.message || 'Aplikacja jest obecnie aktualizowana.'));
+        setLockEndsAt(new Date(config.ends_at || Date.now() + 86400000).toISOString());
+        setLockImage(typeof config.image_data_url === 'string' ? config.image_data_url : null);
+      }
+      if (id === 'admin-rewards') {
+        setAdminJsonPayload(JSON.stringify(data?.config ?? {}, null, 2));
+      }
       if (id === 'missions' || id === 'achievements') {
         bundle.catalog = await api('/api/native/catalog');
       }
@@ -819,8 +835,85 @@ export default function App() {
     );
   };
 
+  const renderScreenLockAdmin = () => (
+    <View style={{ gap: 12 }}>
+      <Panel style={{ backgroundColor: '#242424', borderColor: '#454545' }}>
+        <View style={styles.accountRow}>
+          <View style={styles.flexOne}>
+            <Text style={styles.cardTitle}>Blokada dla kont testerów</Text>
+            <Text style={styles.mutedText}>Blokada pojawia się wyłącznie na kontach testowych, nie na zwykłych kontach użytkowników.</Text>
+          </View>
+          <View style={[styles.goodBadge, { backgroundColor: lockEnabled ? '#49303A' : '#183F38' }]}>
+            <Text style={[styles.goodBadgeText, { color: lockEnabled ? C.red : C.green }]}>{lockEnabled ? 'WŁĄCZONA' : 'WYŁĄCZONA'}</Text>
+          </View>
+        </View>
+        <View style={styles.editorNumberRow}>
+          <PrimaryButton title={lockEnabled ? 'Wyłącz blokadę' : 'Włącz blokadę'} onPress={() => setLockEnabled((value) => !value)} secondary={!lockEnabled} danger={lockEnabled} />
+          <PrimaryButton title="Podgląd" secondary onPress={() => Alert.alert(lockHeading, lockMessage + '\n\nKoniec: ' + shortDate(lockEndsAt))} />
+        </View>
+      </Panel>
+      <Panel>
+        <Text style={styles.cardTitle}>Treść ekranu blokady</Text>
+        <Field label="Nagłówek" value={lockHeading} onChangeText={setLockHeading} placeholder="Wrócimy wkrótce" />
+        <Field label="Komunikat" value={lockMessage} onChangeText={setLockMessage} placeholder="Krótka informacja dla testerów" multiline />
+        <Field label="Koniec blokady · data i godzina ISO" value={lockEndsAt} onChangeText={setLockEndsAt} placeholder="2026-12-21T18:00:00.000Z" />
+        {lockImage ? <Image source={{ uri: lockImage }} style={{ width: '100%', height: 150, borderRadius: 13, backgroundColor: '#252525' }} resizeMode="contain" /> : <View style={styles.lockImagePlaceholder}><Text style={styles.mutedText}>Nie dodano grafiki</Text></View>}
+        <View style={styles.editorNumberRow}>
+          <PrimaryButton title={lockImage ? 'Zmień grafikę' : 'Dodaj grafikę'} secondary onPress={() => void (async () => { const image = await chooseImage(); if (image) setLockImage(image); })()} />
+          <PrimaryButton title="Usuń grafikę" secondary danger disabled={!lockImage} onPress={() => setLockImage(null)} />
+        </View>
+        <PrimaryButton title="Zapisz ustawienia blokady" onPress={() => {
+          const parsed = new Date(lockEndsAt);
+          if (!lockHeading.trim() || !lockMessage.trim() || !Number.isFinite(parsed.getTime())) {
+            Alert.alert('Nieprawidłowe dane', 'Uzupełnij nagłówek, komunikat i prawidłową datę zakończenia.');
+            return;
+          }
+          void performAction('/api/admin/screen-lock', 'POST', {
+            enabled: lockEnabled, heading: lockHeading.trim(), message: lockMessage.trim(),
+            endsAt: parsed.toISOString(), imageDataUrl: lockImage,
+          }, 'Zapisano blokadę ekranu.');
+        }} disabled={actionBusy || !lockHeading.trim() || !lockMessage.trim()} />
+      </Panel>
+      <Panel>
+        <Text style={styles.cardTitle}>Jak działa blokada</Text>
+        <Text style={styles.mutedText}>Zapisane ustawienia są odczytywane przez aplikację po zalogowaniu konta testera. Wyłączenie blokady przywraca normalne korzystanie z aplikacji.</Text>
+      </Panel>
+    </View>
+  );
+
+  const renderAdminRewards = () => (
+    <View style={{ gap: 12 }}>
+      <Panel>
+        <Text style={styles.cardTitle}>Konfiguracja programu Dropów i Boxów</Text>
+        <Text style={styles.mutedText}>Edytujesz pełny zapis konfiguracji używany przez serwer. Zachowaj prawidłowy format JSON i identyfikatory przedmiotów z Marketu.</Text>
+        <Field label="Konfiguracja programu nagród (JSON)" value={adminJsonPayload} onChangeText={setAdminJsonPayload} multiline placeholder="Wczytywanie konfiguracji…" />
+        <PrimaryButton title="Zapisz konfigurację nagród" onPress={() => {
+          try {
+            const config = JSON.parse(adminJsonPayload);
+            void performAction('/api/admin/rewards', 'POST', { config }, 'Konfiguracja Dropów i Boxów została zapisana.');
+          } catch {
+            Alert.alert('Nieprawidłowy JSON', 'Popraw konfigurację przed zapisaniem.');
+          }
+        }} disabled={actionBusy || !adminJsonPayload.trim()} />
+        <PrimaryButton title="Przywróć wersję z serwera" secondary onPress={() => void loadSection('admin-rewards')} />
+      </Panel>
+      <Panel>
+        <Text style={styles.cardTitle}>Elementy konfiguracji</Text>
+        <JsonSummary value={{
+          dropPool: safeObject(moduleBundle?.data?.config).dropPool,
+          boxPool: safeObject(moduleBundle?.data?.config).boxPool,
+          calendarDays: asArray(safeObject(moduleBundle?.data?.config).calendar).length,
+          milestones: asArray(safeObject(moduleBundle?.data?.config).milestones).length,
+          vaultItems: asArray(safeObject(moduleBundle?.data?.config).vault).length,
+        }} />
+      </Panel>
+    </View>
+  );
+
   const renderGenericModule = (id: string, data: any) => {
     if (id === 'admin-testers') return renderTestersAdmin(data);
+    if (id === 'admin-screen-lock') return renderScreenLockAdmin();
+    if (id === 'admin-rewards') return renderAdminRewards();
     if (id === 'admin') return renderAdminDashboard(data);
     if (id === 'market') return renderMarket(data);
     if (id === 'seasons') return renderSeasons(data, moduleBundle?.tasks, moduleBundle?.cosmetics, moduleBundle?.ended);
@@ -1221,6 +1314,7 @@ const styles = StyleSheet.create({
   editorHint: { color: C.muted, fontSize: 9, textAlign: 'center' },
   editorNumberRow: { flexDirection: 'row', gap: 10 },
   editorFooter: { flexDirection: 'row', gap: 10, backgroundColor: C.bg, padding: 10, borderTopWidth: 1, borderTopColor: C.line },
+  lockImagePlaceholder: { height: 120, borderRadius: 13, borderWidth: 1, borderColor: '#555555', borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', backgroundColor: '#252525' },
   lockOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: '#171717', alignItems: 'center', justifyContent: 'center', padding: 28, zIndex: 100, gap: 14 },
   lockImage: { width: 180, height: 140 },
   lockIcon: { width: 92, height: 92, borderRadius: 24, backgroundColor: '#252525', alignItems: 'center', justifyContent: 'center' },
