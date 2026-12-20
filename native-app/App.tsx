@@ -751,7 +751,7 @@ export default function App() {
             <Metric label="POZIOM" value={seasonData.level || 1} accent />
             <Metric label="ŁĄCZNE XP" value={Number(seasonData.xp || 0).toLocaleString('pl-PL')} />
           </View>
-          <View style={styles.progressTrack}><View style={[styles.progressFill, { width: progressPercent + '%' }]} /></View>
+          <View style={styles.progressTrack}><View style={[styles.progressFill, { width: (progressPercent + '%') as `${number}%` }]} /></View>
           <Text style={styles.mutedText}>{seasonData.nextXp ? 'Do następnego poziomu: ' + Math.max(0, Number(seasonData.nextXp) - Number(seasonData.xp || 0)) + ' XP' : 'Maksymalny poziom sezonu.'}</Text>
           <View style={styles.recordFacts}>
             <View style={styles.recordFact}><Text style={styles.recordFactLabel}>Koniec sezonu</Text><Text style={styles.recordFactValue}>{shortDate(season.ends_at)}</Text></View>
