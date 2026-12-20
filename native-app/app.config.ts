@@ -27,7 +27,6 @@ const config: ExpoConfig = {
       foregroundImage: './assets/adaptive-icon.png',
       backgroundColor: '#070D1C',
     },
-    edgeToEdgeEnabled: true,
   },
   ios: {
     bundleIdentifier: 'pl.brawldaily.app',
