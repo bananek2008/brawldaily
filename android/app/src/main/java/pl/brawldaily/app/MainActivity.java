@@ -72,6 +72,8 @@ public final class MainActivity extends Activity {
     private boolean allowEditorNavigationOnce = false;
     private String selectedNativeElementId = null;
     private FrameLayout nativeEditorCanvas;
+    private View nativeVerticalCenterGuide;
+    private View nativeHorizontalCenterGuide;
     private JSONObject nativeHomeElements = new JSONObject();
     private final Map<String, View> nativeHomeElementViews = new HashMap<>();
     private final Map<String, CountDownTimer> nativeCountdownTimers = new HashMap<>();
@@ -4350,7 +4352,30 @@ public final class MainActivity extends Activity {
         }
         nativeEditorCanvas.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(maxHeight)));
+        addNativeCenterGuides();
         nativeEditorCanvas.invalidate();
+    }
+
+    private void addNativeCenterGuides() {
+        if (nativeEditorCanvas == null) return;
+        nativeVerticalCenterGuide = new View(this);
+        nativeVerticalCenterGuide.setBackgroundColor(Color.rgb(255, 200, 61));
+        nativeVerticalCenterGuide.setAlpha(0.78f);
+        nativeVerticalCenterGuide.setVisibility(View.GONE);
+        nativeHorizontalCenterGuide = new View(this);
+        nativeHorizontalCenterGuide.setBackgroundColor(Color.rgb(255, 200, 61));
+        nativeHorizontalCenterGuide.setAlpha(0.78f);
+        nativeHorizontalCenterGuide.setVisibility(View.GONE);
+        int centerX = nativeEditorCanvas.getWidth() / 2;
+        int centerY = nativeEditorCanvas.getHeight() / 2;
+        FrameLayout.LayoutParams vertical = new FrameLayout.LayoutParams(dp(1), ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.TOP | Gravity.LEFT);
+        vertical.leftMargin = centerX;
+        FrameLayout.LayoutParams horizontal = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1),
+                Gravity.TOP | Gravity.LEFT);
+        horizontal.topMargin = centerY;
+        nativeEditorCanvas.addView(nativeVerticalCenterGuide, vertical);
+        nativeEditorCanvas.addView(nativeHorizontalCenterGuide, horizontal);
     }
 
     private View createNativeElementView(String id, JSONObject item, boolean editorMode) {
@@ -4437,13 +4462,23 @@ public final class MainActivity extends Activity {
                     int dx = Math.round(event.getRawX() - downX);
                     int dy = Math.round(event.getRawY() - downY);
                     if (Math.abs(dx) + Math.abs(dy) > dp(4)) moved = true;
-                    params.leftMargin = Math.max(-dp(80), Math.min(nativeEditorCanvas.getWidth() - target.getWidth() + dp(40), startLeft + dx));
-                    params.topMargin = Math.max(-dp(80), Math.min(dp(1800), startTop + dy));
+                    int proposedLeft = Math.max(-dp(80), Math.min(nativeEditorCanvas.getWidth() - target.getWidth() + dp(40), startLeft + dx));
+                    int proposedTop = Math.max(-dp(80), Math.min(dp(1800), startTop + dy));
+                    int canvasCenterX = nativeEditorCanvas.getWidth() / 2;
+                    int canvasCenterY = nativeEditorCanvas.getHeight() / 2;
+                    boolean snapX = Math.abs(proposedLeft + target.getWidth() / 2 - canvasCenterX) <= dp(14);
+                    boolean snapY = Math.abs(proposedTop + target.getHeight() / 2 - canvasCenterY) <= dp(14);
+                    params.leftMargin = snapX ? canvasCenterX - target.getWidth() / 2 : proposedLeft;
+                    params.topMargin = snapY ? canvasCenterY - target.getHeight() / 2 : proposedTop;
+                    if (nativeVerticalCenterGuide != null) nativeVerticalCenterGuide.setVisibility(snapX ? View.VISIBLE : View.GONE);
+                    if (nativeHorizontalCenterGuide != null) nativeHorizontalCenterGuide.setVisibility(snapY ? View.VISIBLE : View.GONE);
                     nativeEditorCanvas.updateViewLayout(target, params);
                     return true;
                 }
                 if (event.getAction() == android.view.MotionEvent.ACTION_UP ||
                         event.getAction() == android.view.MotionEvent.ACTION_CANCEL) {
+                    if (nativeVerticalCenterGuide != null) nativeVerticalCenterGuide.setVisibility(View.GONE);
+                    if (nativeHorizontalCenterGuide != null) nativeHorizontalCenterGuide.setVisibility(View.GONE);
                     JSONObject item = nativeEditorElements.optJSONObject(elementId);
                     JSONObject created = item == null ? null : item.optJSONObject("created");
                     if (created != null) {
