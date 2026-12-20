@@ -1,0 +1,1153 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator, Alert, BackHandler, Image, KeyboardAvoidingView, PanResponder,
+  Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text,
+  TextInput, View, useWindowDimensions
+} from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { API_BASE_URL, authClient } from './lib/auth-client';
+import type { EditorDocument, EditorElement, MeResponse, ModuleDefinition } from './lib/types';
+
+const C = {
+  bg: '#0B0813',
+  surface: '#181322',
+  surface2: '#221B2E',
+  surface3: '#2B2238',
+  line: '#3A304A',
+  text: '#F9F6FF',
+  muted: '#AEA6BE',
+  blue: '#4D86FF',
+  blueDark: '#244C9E',
+  gold: '#FFC83D',
+  green: '#59D69B',
+  red: '#FF687D',
+};
+
+const MODULES: ModuleDefinition[] = [
+  { id: 'tester-tools', title: 'Narzędzia testera', description: 'Testowe nagrody, reset i narzędzia konta.', route: '/api/tester/tools', icon: '🧪', testerOnly: true },
+  { id: 'connect', title: 'Konto Brawl Stars', description: 'Połącz konto i zsynchronizuj postępy.', route: '/api/connect', icon: '🔗' },
+  { id: 'data-export', title: 'Eksport danych', description: 'Pobierz kopię danych swojego konta.', route: '/api/export', icon: '📦' },
+  { id: 'missions', title: 'Misje', description: 'Wykonuj zadania i odbieraj BrawlCoins.', route: '/api/missions/progress', icon: '🎯' },
+  { id: 'achievements', title: 'Osiągnięcia', description: 'Odblokowuj cele i zdobywaj nagrody.', route: '/api/achievements', icon: '🏆' },
+  { id: 'rewards', title: 'Dropy i Boxy', description: 'Program nagród, dropy i skrzynki.', route: '/api/rewards', icon: '🎁' },
+  { id: 'wallet', title: 'BrawlCoins', description: 'Saldo i historia transakcji.', route: '/api/wallet', icon: '🪙' },
+  { id: 'market', title: 'Market', description: 'Przedmioty, zestawy i kolekcje.', route: '/api/market', icon: '🛍️' },
+  { id: 'seasons', title: 'Karnet sezonowy', description: 'Postęp sezonu, zadania i nagrody.', route: '/api/seasons', icon: '🎟️' },
+  { id: 'inventory', title: 'Ekwipunek', description: 'Twoje przedmioty i wyposażenie.', route: '/api/inventory', icon: '🎒' },
+  { id: 'rankings', title: 'Rankingi', description: 'Porównuj wyniki społeczności.', route: '/api/rankings', icon: '📊' },
+  { id: 'friends', title: 'Znajomi', description: 'Znajdź graczy i zarządzaj znajomościami.', route: '/api/friends', icon: '👥' },
+  { id: 'profile', title: 'Profil', description: 'Twoje statystyki i ustawienia profilu.', route: '/api/profile', icon: '👤' },
+  { id: 'favorites', title: 'Ulubione', description: 'Zapisane profile i elementy.', route: '/api/favorites', icon: '⭐' },
+  { id: 'analytics', title: 'Statystyki', description: 'Analiza aktywności i postępów.', route: '/api/analytics', icon: '📈' },
+  { id: 'reports', title: 'Zgłoszenia', description: 'Zgłoś problem i sprawdź status.', route: '/api/reports', icon: '🚩' },
+  { id: 'admin', title: 'Panel administratora', description: 'Zarządzanie platformą BrawlDaily.', route: '/api/admin', icon: '🛠️', adminOnly: true },
+  { id: 'admin-testers', title: 'Konta testerów', description: 'Dostęp testowy i hasła tymczasowe.', route: '/api/admin/testers', icon: '🧪', adminOnly: true },
+  { id: 'admin-screen-lock', title: 'Blokada ekranu', description: 'Komunikat i blokada dla testerów.', route: '/api/admin/screen-lock', icon: '🔒', adminOnly: true },
+  { id: 'admin-seasons', title: 'Zarządzanie sezonami', description: 'Publikacja, poziomy i ekonomia sezonów.', route: '/api/admin/seasons', icon: '🗓️', adminOnly: true },
+  { id: 'admin-market', title: 'Zarządzanie Marketem', description: 'Przedmioty, ceny i oferty.', route: '/api/admin/market', icon: '🛒', adminOnly: true },
+  { id: 'admin-rewards', title: 'Konfiguracja nagród', description: 'Ustawienia systemu Dropów i Boxów.', route: '/api/admin/rewards', icon: '🎁', adminOnly: true },
+  { id: 'admin-season-content', title: 'Zadania i kosmetyki sezonowe', description: 'Treści i nagrody karnetu.', route: '/api/admin/seasons/features', icon: '✨', adminOnly: true },
+  { id: 'admin-navigation', title: 'Edytor nawigacji', description: 'Widoczność i nazwy elementów menu.', route: '/api/nav-config', icon: '🧭', adminOnly: true },
+  { id: 'admin-reward-assets', title: 'Grafiki nagród', description: 'Grafiki przedmiotów i nagród.', route: '/api/admin/reward-assets', icon: '🖼️', adminOnly: true },
+  { id: 'admin-site-assets', title: 'Grafiki aplikacji', description: 'Logo i wspólne zasoby graficzne.', route: '/api/site-assets', icon: '🎨', adminOnly: true },
+  { id: 'admin-brawlers', title: 'Grafiki Brawlerów', description: 'Grafiki i etykiety postaci.', route: '/api/admin/brawlers', icon: '⭐', adminOnly: true },
+];
+
+const ADMIN_IDS = MODULES.filter((m) => m.adminOnly).map((m) => m.id);
+const HOME_SHORTCUTS = ['missions', 'achievements', 'rewards', 'wallet', 'market', 'seasons'];
+
+type Screen = 'home' | 'login' | 'signup' | 'module' | 'editor';
+type Bundle = { data: any; catalog?: any; tasks?: any; cosmetics?: any; ended?: any };
+type ScreenLock = { enabled?: boolean; heading?: string; message?: string; imageDataUrl?: string; endsAt?: string };
+
+async function api(path: string, method: string = 'GET', payload?: unknown): Promise<any> {
+  const cookie = await authClient.getCookie();
+  const response = await fetch(API_BASE_URL + path, {
+    method,
+    headers: {
+      Accept: 'application/json',
+      ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(cookie ? { Cookie: cookie } : {}),
+      'X-Requested-With': 'BrawlDaily-Expo',
+    },
+    credentials: 'omit',
+    cache: 'no-store',
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+  });
+  const result = await response.json().catch(() => ({ error: 'Nie udało się odczytać odpowiedzi serwera.' }));
+  if (!response.ok) {
+    const message = result.error || result.message || 'Błąd połączenia z serwerem.';
+    throw new Error(String(message));
+  }
+  return result;
+}
+
+function safeObject(value: any): Record<string, any> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+}
+function titleFromKey(value: string): string {
+  return value.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
+}
+function displayValue(value: any): string {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'boolean') return value ? 'Tak' : 'Nie';
+  if (typeof value === 'object') return Array.isArray(value) ? value.length + ' elementów' : 'Szczegóły';
+  return String(value);
+}
+function pickText(object: any, keys: string[], fallback: string): string {
+  const source = safeObject(object);
+  for (const key of keys) {
+    if (source[key] !== undefined && source[key] !== null && String(source[key]).trim()) return String(source[key]);
+  }
+  return fallback;
+}
+function asArray(value: any): any[] {
+  return Array.isArray(value) ? value : [];
+}
+function shortDate(value: any): string {
+  if (!value) return '';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString('pl-PL');
+}
+
+function PrimaryButton({ title, onPress, secondary = false, disabled = false, loading = false, danger = false }: {
+  title: string; onPress: () => void; secondary?: boolean; disabled?: boolean; loading?: boolean; danger?: boolean;
+}) {
+  return (
+    <Pressable onPress={onPress} disabled={disabled || loading} style={({ pressed }) => [
+      styles.button, secondary && styles.buttonSecondary, danger && styles.buttonDanger,
+      (disabled || loading) && styles.buttonDisabled, pressed && !(disabled || loading) && styles.buttonPressed,
+    ]}>
+      {loading ? <ActivityIndicator size="small" color={secondary ? C.text : C.bg} /> : <Text style={[styles.buttonText, secondary && styles.buttonTextSecondary, danger && styles.buttonTextDanger]}>{title}</Text>}
+    </Pressable>
+  );
+}
+
+function Field({ label, value, onChangeText, placeholder, secure = false, multiline = false, keyboardType = 'default' }: {
+  label: string; value: string; onChangeText: (value: string) => void; placeholder?: string;
+  secure?: boolean; multiline?: boolean; keyboardType?: 'default' | 'email-address' | 'numeric';
+}) {
+  return (
+    <View style={styles.fieldWrap}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={C.muted}
+        secureTextEntry={secure}
+        multiline={multiline}
+        keyboardType={keyboardType}
+        autoCapitalize={keyboardType === 'email-address' ? 'none' : 'sentences'}
+        autoCorrect={false}
+        textAlignVertical={multiline ? 'top' : 'center'}
+        style={[styles.input, multiline && styles.inputMultiline]}
+      />
+    </View>
+  );
+}
+
+function Panel({ children, style }: { children: React.ReactNode; style?: any }) {
+  return <View style={[styles.panel, style]}>{children}</View>;
+}
+function SectionHeading({ title, subtitle, action, onAction }: { title: string; subtitle?: string; action?: string; onAction?: () => void }) {
+  return (
+    <View style={styles.sectionHeading}>
+      <View style={styles.flexOne}>
+        <Text style={styles.sectionTitle}>{title}</Text>
+        {subtitle ? <Text style={styles.sectionSubtitle}>{subtitle}</Text> : null}
+      </View>
+      {action && onAction ? <Pressable onPress={onAction}><Text style={styles.linkText}>{action}</Text></Pressable> : null}
+    </View>
+  );
+}
+function Metric({ label, value, accent = false }: { label: string; value: string | number; accent?: boolean }) {
+  return (
+    <View style={styles.metric}>
+      <Text style={styles.metricLabel}>{label}</Text>
+      <Text style={[styles.metricValue, accent && { color: C.gold }]} numberOfLines={1}>{String(value)}</Text>
+    </View>
+  );
+}
+function EmptyState({ title, message }: { title: string; message: string }) {
+  return <Panel style={styles.emptyState}><Text style={styles.emptyMark}>✦</Text><Text style={styles.emptyTitle}>{title}</Text><Text style={styles.mutedText}>{message}</Text></Panel>;
+}
+
+function RecordCard({ item, index, action, actionTitle, actionDisabled = false }: {
+  item: any; index: number; action?: () => void; actionTitle?: string; actionDisabled?: boolean;
+}) {
+  const object = safeObject(item);
+  const title = pickText(object, ['name', 'title', 'label', 'username', 'email', 'id'], 'Element ' + (index + 1));
+  const subtitle = pickText(object, ['description', 'subtitle', 'category', 'status', 'reason'], '');
+  const pairs = Object.entries(object).filter(([key, value]) =>
+    !['name', 'title', 'label', 'username', 'email', 'id', 'description', 'subtitle', 'category', 'status', 'reason', 'image', 'image_url', 'image_data', 'image_data_url'].includes(key) &&
+    (typeof value !== 'object' || value === null)
+  ).slice(0, 4);
+  return (
+    <Panel style={styles.recordCard}>
+      <View style={styles.recordHeader}>
+        <View style={styles.recordIcon}><Text style={styles.recordIconText}>{String(title).slice(0, 1).toUpperCase()}</Text></View>
+        <View style={styles.flexOne}>
+          <Text style={styles.recordTitle} numberOfLines={2}>{title}</Text>
+          {subtitle ? <Text style={styles.recordSubtitle} numberOfLines={2}>{subtitle}</Text> : null}
+        </View>
+      </View>
+      {pairs.length ? <View style={styles.recordFacts}>{pairs.map(([key, value]) => (
+        <View key={key} style={styles.recordFact}><Text style={styles.recordFactLabel}>{titleFromKey(key)}</Text><Text style={styles.recordFactValue}>{displayValue(value)}</Text></View>
+      ))}</View> : null}
+      {action && actionTitle ? <PrimaryButton title={actionTitle} onPress={action} disabled={actionDisabled} /> : null}
+    </Panel>
+  );
+}
+
+function JsonSummary({ value, depth = 0 }: { value: any; depth?: number }) {
+  if (value === null || value === undefined) return null;
+  if (Array.isArray(value)) {
+    if (!value.length) return <Text style={styles.mutedText}>Brak danych.</Text>;
+    return <View style={{ gap: 9 }}>{value.slice(0, 30).map((item, index) => (
+      <RecordCard key={String(item?.id ?? item?.name ?? index)} item={item} index={index} />
+    ))}{value.length > 30 ? <Text style={styles.mutedText}>Wyświetlono 30 z {value.length} elementów.</Text> : null}</View>;
+  }
+  if (typeof value !== 'object') return <Text style={styles.bodyText}>{displayValue(value)}</Text>;
+  const entries = Object.entries(value).filter(([key]) => !['image', 'image_url', 'image_data', 'image_data_url', 'password', 'token', 'secret'].includes(key));
+  return (
+    <View style={{ gap: 8 }}>
+      {entries.slice(0, 24).map(([key, child]) => {
+        if (child === null || child === undefined || typeof child !== 'object') {
+          return <View key={key} style={styles.keyValue}><Text style={styles.keyLabel}>{titleFromKey(key)}</Text><Text style={styles.keyValueText}>{displayValue(child)}</Text></View>;
+        }
+        if (Array.isArray(child)) {
+          return <View key={key} style={styles.nestedGroup}><Text style={styles.nestedTitle}>{titleFromKey(key)} · {child.length}</Text><JsonSummary value={child} depth={depth + 1} /></View>;
+        }
+        return <View key={key} style={styles.nestedGroup}><Text style={styles.nestedTitle}>{titleFromKey(key)}</Text><JsonSummary value={child} depth={depth + 1} /></View>;
+      })}
+      {entries.length > 24 ? <Text style={styles.mutedText}>Pozostałe pola ukryto.</Text> : null}
+    </View>
+  );
+}
+
+export default function App() {
+  const { width: windowWidth } = useWindowDimensions();
+  const [me, setMe] = useState<MeResponse | null>(null);
+  const [screen, setScreen] = useState<Screen>('home');
+  const [section, setSection] = useState('missions');
+  const [booting, setBooting] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [moduleLoading, setModuleLoading] = useState(false);
+  const [moduleError, setModuleError] = useState('');
+  const [moduleBundle, setModuleBundle] = useState<Bundle | null>(null);
+  const [homeStats, setHomeStats] = useState<any>(null);
+  const [screenLock, setScreenLock] = useState<ScreenLock | null>(null);
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authName, setAuthName] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [testerPassword, setTesterPassword] = useState('');
+  const [testerPasswordAgain, setTesterPasswordAgain] = useState('');
+  const [adminTesterEmail, setAdminTesterEmail] = useState('');
+  const [adminTesterName, setAdminTesterName] = useState('');
+  const [adminBcUsername, setAdminBcUsername] = useState('');
+  const [adminBcAmount, setAdminBcAmount] = useState('');
+  const [adminBcReason, setAdminBcReason] = useState('');
+  const [adminJsonAction, setAdminJsonAction] = useState('');
+  const [adminJsonPayload, setAdminJsonPayload] = useState('{}');
+  const [actionBusy, setActionBusy] = useState(false);
+  const [editorLoading, setEditorLoading] = useState(false);
+  const [editorSaving, setEditorSaving] = useState(false);
+  const [editorElements, setEditorElements] = useState<Record<string, EditorElement>>({});
+  const [editorSelectedId, setEditorSelectedId] = useState('');
+  const [editorVerticalGuide, setEditorVerticalGuide] = useState(false);
+  const [editorHorizontalGuide, setEditorHorizontalGuide] = useState(false);
+  const [editorMessage, setEditorMessage] = useState('');
+  const dragStart = useRef<{ id: string; x: number; y: number }>({ id: '', x: 0, y: 0 });
+  const canvasWidth = Math.min(Math.max(windowWidth - 36, 280), 520);
+  const canvasHeight = 500;
+
+  const visibleModules = useMemo(() => MODULES.filter((module) =>
+    (!module.adminOnly || me?.isAdmin) && (!module.testerOnly || me?.isTester)
+  ), [me?.isAdmin, me?.isTester]);
+  const activeModule = useMemo(() => MODULES.find((module) => module.id === section), [section]);
+
+  const refreshMe = useCallback(async () => {
+    const result = await api('/api/me');
+    setMe(result as MeResponse);
+    if (result.authenticated && result.isTester) {
+      const lock = await api('/api/screen-lock').catch(() => ({ enabled: false }));
+      setScreenLock(lock.enabled ? lock : null);
+    } else {
+      setScreenLock(null);
+    }
+    return result as MeResponse;
+  }, []);
+
+  const loadHomeStats = useCallback(async () => {
+    try {
+      const [progress, wallet] = await Promise.all([
+        api('/api/missions/progress'),
+        api('/api/wallet'),
+      ]);
+      setHomeStats({ progress, wallet });
+    } catch {
+      setHomeStats(null);
+    }
+  }, []);
+
+  const loadSection = useCallback(async (id: string) => {
+    const definition = MODULES.find((module) => module.id === id);
+    if (!definition) return;
+    setModuleLoading(true);
+    setModuleError('');
+    try {
+      const data = await api(definition.route);
+      const bundle: Bundle = { data };
+      if (id === 'missions' || id === 'achievements') {
+        bundle.catalog = await api('/api/native/catalog');
+      }
+      if (id === 'seasons') {
+        const [tasks, cosmetics, ended] = await Promise.all([
+          api('/api/seasons/tasks'), api('/api/seasons/cosmetics'), api('/api/seasons/ended'),
+        ]);
+        bundle.tasks = tasks;
+        bundle.cosmetics = cosmetics;
+        bundle.ended = ended;
+      }
+      setModuleBundle(bundle);
+    } catch (error) {
+      setModuleBundle(null);
+      setModuleError(error instanceof Error ? error.message : 'Nie udało się pobrać danych.');
+    } finally {
+      setModuleLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    const start = async () => {
+      try {
+        const result = await refreshMe();
+        if (result.authenticated) {
+          await loadHomeStats();
+          if (result.mustChangePassword) setScreen('module');
+          else setScreen('home');
+        } else {
+          setScreen('login');
+        }
+      } catch {
+        setScreen('login');
+      } finally {
+        if (mounted) setBooting(false);
+      }
+    };
+    void start();
+    return () => { mounted = false; };
+  }, [loadHomeStats, refreshMe]);
+
+  useEffect(() => {
+    if (screen === 'module' && me?.authenticated) void loadSection(section);
+  }, [screen, section, me?.authenticated, loadSection]);
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (menuOpen) { setMenuOpen(false); return true; }
+      if (screen === 'editor') { setScreen('home'); return true; }
+      if (screen === 'module') { setScreen('home'); return true; }
+      if (screen === 'signup') { setScreen('login'); return true; }
+      return false;
+    });
+    return () => subscription.remove();
+  }, [menuOpen, screen]);
+
+  const openModule = (id: string) => {
+    setSection(id);
+    setScreen('module');
+    setMenuOpen(false);
+  };
+
+  const refreshAll = async () => {
+    setRefreshing(true);
+    try {
+      await refreshMe();
+      await loadHomeStats();
+      if (screen === 'module') await loadSection(section);
+    } catch (error) {
+      Alert.alert('Odświeżanie', error instanceof Error ? error.message : 'Nie udało się odświeżyć danych.');
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const performAction = async (path: string, method: string, payload: any, success: string, reload = true) => {
+    setActionBusy(true);
+    try {
+      await api(path, method, payload);
+      if (reload && screen === 'module') await loadSection(section);
+      await refreshMe();
+      await loadHomeStats();
+      Alert.alert('Gotowe', success);
+    } catch (error) {
+      Alert.alert('Nie udało się wykonać operacji', error instanceof Error ? error.message : 'Spróbuj ponownie.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const signIn = async () => {
+    setAuthBusy(true); setAuthError('');
+    try {
+      const result = await authClient.signIn.email({ email: authEmail.trim(), password: authPassword });
+      if (result.error) throw new Error(result.error.message || 'Nie udało się zalogować.');
+      setAuthPassword('');
+      const current = await refreshMe();
+      if (!current.authenticated) throw new Error('Serwer nie potwierdził zalogowania.');
+      await loadHomeStats();
+      setScreen(current.mustChangePassword ? 'module' : 'home');
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Nie udało się zalogować.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const signUp = async () => {
+    setAuthBusy(true); setAuthError('');
+    try {
+      const result = await authClient.signUp.email({
+        name: authName.trim(), email: authEmail.trim(), password: authPassword,
+      });
+      if (result.error) throw new Error(result.error.message || 'Rejestracja jest niedostępna.');
+      const current = await refreshMe();
+      if (current.authenticated) setScreen('home');
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Nie udało się utworzyć konta.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const signOut = async () => {
+    try {
+      await authClient.signOut();
+      setMe({ authenticated: false });
+      setScreen('login');
+      setMenuOpen(false);
+      setScreenLock(null);
+    } catch (error) {
+      Alert.alert('Wylogowanie', error instanceof Error ? error.message : 'Nie udało się wylogować.');
+    }
+  };
+
+  const submitTesterPassword = async () => {
+    if (testerPassword.length < 8 || testerPassword !== testerPasswordAgain) {
+      Alert.alert('Nieprawidłowe hasło', 'Wpisz dwa identyczne hasła o długości co najmniej 8 znaków.');
+      return;
+    }
+    setActionBusy(true);
+    try {
+      await api('/api/auth/change-password', 'POST', { newPassword: testerPassword });
+      await api('/api/tester/password', 'POST', { password: testerPassword });
+      setTesterPassword(''); setTesterPasswordAgain('');
+      const current = await refreshMe();
+      if (current.authenticated) setScreen('home');
+      Alert.alert('Hasło zmienione', 'Możesz już korzystać z BrawlDaily.');
+    } catch (error) {
+      Alert.alert('Zmiana hasła', error instanceof Error ? error.message : 'Nie udało się zmienić hasła.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const chooseImage = async (): Promise<string | null> => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert('Dostęp do zdjęć', 'Zezwól aplikacji na dostęp do zdjęć, aby wybrać grafikę.');
+      return null;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'], allowsEditing: false, quality: 0.82, base64: true,
+    });
+    if (result.canceled || !result.assets[0]?.base64) return null;
+    const asset = result.assets[0];
+    const mime = asset.mimeType === 'image/png' || asset.mimeType === 'image/webp' ? asset.mimeType : 'image/jpeg';
+    return 'data:' + mime + ';base64,' + asset.base64;
+  };
+
+  const loadEditor = async () => {
+    if (!me?.isAdmin) return;
+    setEditorLoading(true); setEditorMessage('');
+    try {
+      const result = await api('/api/site-builder?path=%2Fnative-home');
+      setEditorElements(safeObject(result.document?.elements) as Record<string, EditorElement>);
+      setEditorSelectedId('');
+      setScreen('editor');
+    } catch (error) {
+      Alert.alert('Edytor strony', error instanceof Error ? error.message : 'Nie udało się otworzyć edytora.');
+    } finally {
+      setEditorLoading(false);
+    }
+  };
+
+  const updateEditor = (id: string, patch: Partial<EditorElement>, createdPatch?: Record<string, any>, stylePatch?: Record<string, string>) => {
+    setEditorElements((current) => {
+      const existing = current[id] || {};
+      return {
+        ...current,
+        [id]: {
+          ...existing,
+          ...patch,
+          ...(createdPatch ? { created: { ...(existing.created || { type: 'text', x: 24, y: 24, width: 220, height: 72 }), ...createdPatch } } : {}),
+          ...(stylePatch ? { style: { ...(existing.style || {}), ...stylePatch } } : {}),
+        },
+      };
+    });
+  };
+
+  const addEditorElement = (type: 'text' | 'button' | 'panel' | 'shape' | 'image') => {
+    const id = 'builder:' + Date.now() + '-' + Math.floor(Math.random() * 9999);
+    const created: any = { type, text: type === 'button' ? 'Nowy przycisk' : type === 'image' ? '' : 'Nowy element', x: 26, y: 30, width: type === 'button' ? 190 : 220, height: type === 'panel' ? 120 : 68, image: null, href: '' };
+    setEditorElements((current) => ({
+      ...current,
+      [id]: { created, text: created.text, style: { color: '#FFFFFF', backgroundColor: type === 'button' ? '#315FCB' : '#221B2E', fontSize: '16', borderRadius: '14', padding: '10' } },
+    }));
+    setEditorSelectedId(id);
+  };
+
+  const saveEditor = async () => {
+    setEditorSaving(true); setEditorMessage('');
+    try {
+      const result = await api('/api/site-builder', 'POST', {
+        path: '/native-home',
+        document: { elements: editorElements },
+      });
+      setEditorMessage('Zapisano ' + String(result.count ?? Object.keys(editorElements).length) + ' elementów.');
+      Alert.alert('Edytor zapisany', 'Zmiany zapisano w bazie BrawlDaily.');
+    } catch (error) {
+      Alert.alert('Nie udało się zapisać', error instanceof Error ? error.message : 'Spróbuj ponownie.');
+    } finally {
+      setEditorSaving(false);
+    }
+  };
+
+  const renderAuth = () => (
+    <KeyboardAvoidingView style={styles.authWrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={styles.authContent} keyboardShouldPersistTaps="handled">
+        <View style={styles.brandIcon}><Text style={styles.brandStar}>★</Text></View>
+        <Text style={styles.brandKicker}>BRAWL DAILY</Text>
+        <Text style={styles.authTitle}>{screen === 'signup' ? 'Utwórz konto' : 'Witaj ponownie'}</Text>
+        <Text style={styles.authSubtitle}>Twoje postępy, nagrody i społeczność w jednym miejscu.</Text>
+        <Panel style={styles.authPanel}>
+          {screen === 'signup' ? <Field label="Nazwa użytkownika" value={authName} onChangeText={setAuthName} placeholder="Twoja nazwa" /> : null}
+          <Field label="Adres e-mail" value={authEmail} onChangeText={setAuthEmail} placeholder="nazwa@email.com" keyboardType="email-address" />
+          <Field label="Hasło" value={authPassword} onChangeText={setAuthPassword} placeholder="Wpisz hasło" secure />
+          {authError ? <Text style={styles.errorText}>{authError}</Text> : null}
+          <PrimaryButton title={authBusy ? 'Logowanie…' : screen === 'signup' ? 'Zarejestruj się' : 'Zaloguj się'} onPress={() => void (screen === 'signup' ? signUp() : signIn())} disabled={!authEmail.trim() || authPassword.length < 8 || authBusy || (screen === 'signup' && !authName.trim())} loading={authBusy} />
+          <PrimaryButton title={screen === 'signup' ? 'Mam już konto' : 'Utwórz konto'} secondary onPress={() => { setAuthError(''); setScreen(screen === 'signup' ? 'login' : 'signup'); }} />
+        </Panel>
+        <Text style={styles.authFootnote}>Dane konta i postępy są synchronizowane z serwerem BrawlDaily.</Text>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+
+  const renderHeader = () => (
+    <View style={styles.header}>
+      <Pressable style={styles.brandButton} onPress={() => { setScreen('home'); setMenuOpen(false); }}>
+        <View style={styles.miniBrand}><Text style={styles.miniBrandText}>★</Text></View>
+        <View><Text style={styles.headerBrand}>BRAWL DAILY</Text><Text style={styles.headerCaption}>NATIVE APP</Text></View>
+      </Pressable>
+      <View style={styles.headerRight}>
+        <View style={styles.balancePill}><Text style={styles.balanceIcon}>◈</Text><Text style={styles.balanceText}>{Number(me?.balance ?? 0).toLocaleString('pl-PL')}</Text></View>
+        <Pressable style={[styles.menuButton, menuOpen && styles.menuButtonActive]} onPress={() => setMenuOpen((value) => !value}>
+          <Text style={styles.menuButtonText}>{menuOpen ? '×' : '•••'}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+
+  const renderMenu = () => menuOpen ? (
+    <Panel style={styles.menuPanel}>
+      <View style={styles.menuTop}>
+        <View><Text style={styles.menuTitle}>Menu aplikacji</Text><Text style={styles.mutedText}>{me?.user?.name || me?.user?.email}</Text></View>
+        <Pressable onPress={() => setMenuOpen(false)}><Text style={styles.closeText}>✕</Text></Pressable>
+      </View>
+      <ScrollView style={{ maxHeight: 420 }} nestedScrollEnabled>
+        {visibleModules.map((module) => (
+          <Pressable key={module.id} style={styles.menuItem} onPress={() => openModule(module.id)}>
+            <Text style={styles.menuItemIcon}>{module.icon}</Text>
+            <View style={styles.flexOne}><Text style={styles.menuItemTitle}>{module.title}</Text><Text style={styles.menuItemSubtitle}>{module.description}</Text></View>
+            <Text style={styles.menuChevron}>›</Text>
+          </Pressable>
+        ))}
+        {me?.isAdmin ? <Pressable style={styles.menuItem} onPress={() => void loadEditor()}>
+          <Text style={styles.menuItemIcon}>🧩</Text><View style={styles.flexOne}><Text style={styles.menuItemTitle}>Edytor Strony</Text><Text style={styles.menuItemSubtitle}>Ustawiaj elementy ekranu głównego.</Text></View><Text style={styles.menuChevron}>›</Text>
+        </Pressable> : null}
+        <Pressable style={styles.menuItem} onPress={() => void signOut()}>
+          <Text style={styles.menuItemIcon}>↪</Text><View style={styles.flexOne}><Text style={styles.menuItemTitle}>Wyloguj</Text><Text style={styles.menuItemSubtitle}>Zakończ bieżącą sesję.</Text></View><Text style={styles.menuChevron}>›</Text>
+        </Pressable>
+      </ScrollView>
+    </Panel>
+  ) : null;
+
+  const renderHome = () => {
+    const progress = safeObject(homeStats?.progress);
+    const items = safeObject(progress.items);
+    const missionCount = Object.keys(items).length;
+    const balance = Number(me?.balance ?? homeStats?.wallet?.balance ?? 0);
+    const profile = safeObject(me?.profile);
+    return (
+      <ScrollView style={styles.flex} contentContainerStyle={styles.screenContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refreshAll()} tintColor={C.gold} />}>
+        <View style={styles.hero}>
+          <View style={styles.heroTopLine}><Text style={styles.heroKicker}>CENTRUM GRACZA</Text><View style={styles.onlineTag}><View style={styles.onlineDot} /><Text style={styles.onlineText}>ONLINE</Text></View></View>
+          <Text style={styles.heroTitle}>Witaj, {me?.user?.name?.split(' ')[0] || 'Graczu'}!</Text>
+          <Text style={styles.heroCopy}>Twój progres, misje i nagrody czekają na Ciebie.</Text>
+          <View style={styles.heroStats}>
+            <View style={styles.heroBalance}><Text style={styles.heroStatLabel}>TWOJE BRAWLCOINS</Text><Text style={styles.heroBalanceValue}>◈ {balance.toLocaleString('pl-PL')}</Text></View>
+            <View style={styles.heroStatMini}><Text style={styles.heroStatLabel}>MISJE</Text><Text style={styles.heroStatValue}>{missionCount}</Text></View>
+          </View>
+        </View>
+
+        <View style={styles.metricsGrid}>
+          <Metric label="KONTO" value={me?.user?.name || 'Gracz'} />
+          <Metric label="STATUS" value={me?.isAdmin ? 'Administrator' : me?.isTester ? 'Tester' : 'Gracz'} accent />
+        </View>
+
+        <SectionHeading title="Szybki dostęp" subtitle="Najważniejsze funkcje BrawlDaily" />
+        <View style={styles.shortcutGrid}>
+          {HOME_SHORTCUTS.map((id) => {
+            const module = MODULES.find((item) => item.id === id)!;
+            return (
+              <Pressable key={id} style={({ pressed }) => [styles.shortcut, pressed && styles.buttonPressed]} onPress={() => openModule(id)}>
+                <Text style={styles.shortcutIcon}>{module.icon}</Text><Text style={styles.shortcutTitle}>{module.title}</Text><Text style={styles.shortcutArrow}>Otwórz ›</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {me?.isAdmin ? <Panel style={styles.adminBanner}>
+          <View style={styles.adminBannerIcon}><Text style={{ fontSize: 24 }}>🛠️</Text></View>
+          <View style={styles.flexOne}><Text style={styles.adminBannerTitle}>Panel administratora</Text><Text style={styles.mutedText}>Zarządzaj BrawlDaily i edytuj ekran główny.</Text></View>
+          <PrimaryButton title="Otwórz" onPress={() => openModule('admin')} />
+          <PrimaryButton title="Edytor" secondary onPress={() => void loadEditor()} />
+        </Panel> : null}
+
+        <SectionHeading title="Twoje konto" subtitle="Bieżąca sesja i synchronizacja" />
+        <Panel>
+          <View style={styles.accountRow}><View style={styles.avatarLarge}><Text style={styles.avatarLargeText}>{(me?.user?.name || 'G').slice(0, 1).toUpperCase()}</Text></View><View style={styles.flexOne}><Text style={styles.accountName}>{me?.user?.name}</Text><Text style={styles.mutedText}>{me?.user?.email}</Text></View><View style={styles.goodBadge}><Text style={styles.goodBadgeText}>AKTYWNE</Text></View></View>
+          <View style={styles.divider} />
+          <View style={styles.profileFacts}><Text style={styles.mutedText}>Nazwa profilu</Text><Text style={styles.bodyText}>{pickText(profile, ['username', 'display_name'], me?.user?.name || '—')}</Text></View>
+          <PrimaryButton title="Otwórz profil" secondary onPress={() => openModule('profile')} />
+        </Panel>
+      </ScrollView>
+    );
+  };
+
+  const renderMissions = (data: any, catalog: any) => {
+    const missions = asArray(catalog?.missions);
+    const progress = safeObject(data?.items);
+    if (!missions.length) return <JsonSummary value={data} />;
+    return (
+      <View style={{ gap: 10 }}>
+        <View style={styles.metricsGrid}><Metric label="DOSTĘPNE ZADANIA" value={missions.length} /><Metric label="SYNCHRONIZACJA" value={pickText(data?.sync, ['status'], 'Gotowe')} accent /></View>
+        {missions.map((mission, index) => {
+          const id = String(mission.id);
+          const state = safeObject(progress[id]);
+          const status = pickText(state, ['state', 'status'], 'W toku');
+          const canClaim = state.canClaim === true || status === 'claimable' || status === 'completed';
+          return <RecordCard key={id} item={{ ...mission, status, current: state.current, target: state.target, reward: state.reward ?? mission.reward }} index={index}
+            action={() => void performAction('/api/missions/' + encodeURIComponent(id) + '/claim', 'POST', {}, 'Nagroda za misję została odebrana.')}
+            actionTitle={canClaim ? 'Odbierz nagrodę' : 'Sprawdź postęp'} actionDisabled={!canClaim || actionBusy} />;
+        })}
+      </View>
+    );
+  };
+
+  const renderAchievements = (data: any, catalog: any) => {
+    const achievements = asArray(catalog?.achievements);
+    const states = safeObject(data?.states);
+    if (!achievements.length) return <JsonSummary value={data} />;
+    return (
+      <View style={{ gap: 10 }}>
+        <View style={styles.metricsGrid}><Metric label="OSIĄGNIĘCIA" value={achievements.length} /><Metric label="ODKRYTE" value={Object.keys(states).length} accent /></View>
+        {achievements.map((achievement, index) => {
+          const state = safeObject(states[String(achievement.id)]);
+          const canClaim = state.canClaim === true || state.state === 'claimable' || state.state === 'completed';
+          return <RecordCard key={String(achievement.id)} item={{ ...achievement, status: state.state || 'Nieodblokowane', progress: state.progress, reward: state.reward ?? achievement.reward }} index={index}
+            action={() => void performAction('/api/achievements/' + encodeURIComponent(String(achievement.id)) + '/claim', 'POST', {}, 'Nagroda za osiągnięcie została odebrana.')}
+            actionTitle={canClaim ? 'Odbierz nagrodę' : 'Szczegóły'} actionDisabled={!canClaim || actionBusy} />;
+        })}
+      </View>
+    );
+  };
+
+  const renderMarket = (data: any) => {
+    const items = asArray(data?.items);
+    const bundles = asArray(data?.bundles);
+    const collections = asArray(data?.collections);
+    return (
+      <View style={{ gap: 12 }}>
+        <View style={styles.heroMini}><Text style={styles.heroStatLabel}>TWOJE SALDO</Text><Text style={styles.heroBalanceValue}>◈ {Number(data?.balance ?? me?.balance ?? 0).toLocaleString('pl-PL')}</Text><Text style={styles.heroCopy}>Wybieraj przedmioty, zestawy i uzupełniaj kolekcje.</Text></View>
+        <SectionHeading title="Przedmioty" subtitle={items.length + ' dostępnych ofert'} />
+        {items.length ? items.map((item, index) => <RecordCard key={String(item.id ?? index)} item={item} index={index}
+          action={() => void performAction('/api/market', 'POST', { itemId: item.id }, 'Zakup został zrealizowany.')}
+          actionTitle={item.owned ? 'W posiadaniu' : 'Kup za ' + displayValue(item.price) + ' BC'} actionDisabled={item.owned || actionBusy} />) : <EmptyState title="Brak ofert" message="W Market nie ma obecnie dostępnych przedmiotów." />}
+        {bundles.length ? <><SectionHeading title="Zestawy" subtitle="Kilka przedmiotów w jednej ofercie" />{bundles.map((item, index) => <RecordCard key={String(item.id ?? index)} item={item} index={index} action={() => void performAction('/api/market', 'POST', { bundleId: item.id }, 'Zestaw został kupiony.')} actionTitle="Kup zestaw" actionDisabled={actionBusy || item.available === false} />)}</> : null}
+        {collections.length ? <><SectionHeading title="Kolekcje" subtitle="Uzupełnij kolekcję i odbierz premię" />{collections.map((item, index) => <RecordCard key={String(item.id ?? index)} item={item} index={index} action={() => void performAction('/api/market/collections/claim', 'POST', { collectionId: item.id }, 'Nagroda za kolekcję została odebrana.')} actionTitle={item.claimed ? 'Odebrano' : 'Odbierz nagrodę'} actionDisabled={actionBusy || item.claimed || Number(item.ownedCount) < Number(item.totalCount)} />)}</> : null}
+      </View>
+    );
+  };
+
+  const renderSeasons = (data: any, tasks: any, cosmetics: any, ended: any) => {
+    const seasons = asArray(data?.seasons);
+    const taskItems = asArray(tasks?.tasks);
+    const cosmeticItems = asArray(cosmetics?.cosmetics);
+    return (
+      <View style={{ gap: 12 }}>
+        {seasons.length ? seasons.map((season, index) => <Panel key={String(season.id ?? index)} style={styles.seasonCard}>
+          <Text style={styles.eyebrow}>SEZON BRAWLDAILY</Text><Text style={styles.sectionTitle}>{season.name || 'Aktualny sezon'}</Text>
+          <Text style={styles.bodyText}>{season.subtitle || 'Zdobywaj XP i odblokowuj kolejne poziomy.'}</Text>
+          <View style={styles.recordFacts}><View style={styles.recordFact}><Text style={styles.recordFactLabel}>Koniec sezonu</Text><Text style={styles.recordFactValue}>{shortDate(season.ends_at)}</Text></View><View style={styles.recordFact}><Text style={styles.recordFactLabel}>Status</Text><Text style={styles.recordFactValue}>{season.paused ? 'Wstrzymany' : season.published ? 'Aktywny' : 'Nieopublikowany'}</Text></View></View>
+          <PrimaryButton title="Otwórz karnet" onPress={() => Alert.alert('Karnet sezonowy', 'Szczegółowy widok karnetu pobiera się z Twojego konta.')} secondary />
+        </Panel>) : <EmptyState title="Brak aktywnego sezonu" message="Nowy sezon pojawi się tutaj po publikacji." />}
+        {taskItems.length ? <><SectionHeading title="Zadania sezonowe" subtitle="Zdobywaj XP za aktywność" />{taskItems.map((task, index) => <RecordCard key={String(task.id ?? index)} item={task} index={index} action={() => void performAction('/api/seasons/tasks', 'POST', { action: 'claim', taskId: task.id }, 'Postęp zadania został odebrany.')} actionTitle="Odbierz XP" actionDisabled={actionBusy || task.claimed === true} />)}</> : null}
+        {cosmeticItems.length ? <><SectionHeading title="Kosmetyki" subtitle="Elementy do odblokowania i wyposażenia" />{cosmeticItems.map((item, index) => <RecordCard key={String(item.id ?? index)} item={item} index={index} action={() => void performAction('/api/seasons/cosmetics', 'POST', { action: 'equip', cosmeticId: item.id }, 'Kosmetyk został wyposażony.')} actionTitle="Wyposaż" actionDisabled={actionBusy} />)}</> : null}
+        {ended && Object.keys(safeObject(ended)).length ? <Panel><SectionHeading title="Zakończony sezon" /><JsonSummary value={ended} /><PrimaryButton title="Odbierz nagrody końcowe" secondary onPress={() => void performAction('/api/seasons/ended', 'POST', { action: 'claim' }, 'Nagrody końcowe zostały odebrane.')} /></Panel> : null}
+        {data?.economy ? <Panel><Text style={styles.cardTitle}>Informacje o ekonomii sezonu</Text><JsonSummary value={data.economy} /></Panel> : null}
+      </View>
+    );
+  };
+
+  const renderTestersAdmin = (data: any) => (
+    <View style={{ gap: 12 }}>
+      <Panel>
+        <Text style={styles.cardTitle}>Dodaj konto testera</Text>
+        <Field label="Nazwa użytkownika" value={adminTesterName} onChangeText={setAdminTesterName} placeholder="Nazwa testera" />
+        <Field label="Adres Gmail" value={adminTesterEmail} onChangeText={setAdminTesterEmail} placeholder="tester@gmail.com" keyboardType="email-address" />
+        <PrimaryButton title="Utwórz dostęp testowy" onPress={() => void performAction('/api/admin/testers', 'POST', { name: adminTesterName.trim(), email: adminTesterEmail.trim() }, 'Dostęp testowy został utworzony.')} disabled={!adminTesterName.trim() || !adminTesterEmail.trim() || actionBusy} />
+      </Panel>
+      <SectionHeading title="Konta testerów" subtitle={asArray(data?.testers).length + ' przypisanych kont'} />
+      {asArray(data?.testers).map((item, index) => <RecordCard key={String(item.user_id ?? index)} item={item} index={index} action={() => Alert.alert('Usuń testera', 'Czy na pewno odebrać dostęp temu kontu?', [{ text: 'Anuluj', style: 'cancel' }, { text: 'Usuń', style: 'destructive', onPress: () => void performAction('/api/admin/testers', 'DELETE', { userId: item.user_id }, 'Dostęp testowy został odebrany.') }])} actionTitle="Odbierz dostęp" />)}
+    </View>
+  );
+
+  const renderAdminDashboard = (data: any) => {
+    const counts = safeObject(data?.counts);
+    return (
+      <View style={{ gap: 12 }}>
+        <View style={styles.metricsGrid}>
+          {Object.entries(counts).slice(0, 6).map(([key, value]) => <Metric key={key} label={titleFromKey(key)} value={displayValue(value)} accent={key === 'open_reports'} />)}
+        </View>
+        <Panel>
+          <Text style={styles.cardTitle}>Korekta BrawlCoins</Text>
+          <Field label="Nazwa użytkownika" value={adminBcUsername} onChangeText={setAdminBcUsername} placeholder="username" />
+          <Field label="Kwota (dodatnia lub ujemna)" value={adminBcAmount} onChangeText={setAdminBcAmount} placeholder="np. 250 lub -100" keyboardType="numeric" />
+          <Field label="Powód korekty" value={adminBcReason} onChangeText={setAdminBcReason} placeholder="Krótki opis, minimum 5 znaków" />
+          <PrimaryButton title="Zapisz korektę" onPress={() => void performAction('/api/admin', 'POST', { action: 'adjust_bc', username: adminBcUsername.trim(), amount: Number(adminBcAmount), reason: adminBcReason.trim() }, 'Saldo zostało skorygowane.')} disabled={!adminBcUsername.trim() || !Number(adminBcAmount) || adminBcReason.trim().length < 5 || actionBusy} />
+        </Panel>
+        <SectionHeading title="Ostatnie zgłoszenia" subtitle={asArray(data?.reports).length + ' wpisów'} />
+        {asArray(data?.reports).slice(0, 12).map((item, index) => <RecordCard key={String(item.id ?? index)} item={item} index={index} action={() => Alert.alert('Rozstrzygnij zgłoszenie', 'Wybierz status w panelu administracyjnym strony API.')} actionTitle="Szczegóły" />)}
+        <SectionHeading title="Narzędzia administratora" subtitle="Wybierz obszar zarządzania" />
+        {MODULES.filter((m) => m.adminOnly && m.id !== 'admin').map((module) => (
+          <Pressable key={module.id} style={styles.adminTool} onPress={() => openModule(module.id)}>
+            <Text style={styles.adminToolIcon}>{module.icon}</Text><View style={styles.flexOne}><Text style={styles.adminToolTitle}>{module.title}</Text><Text style={styles.mutedText}>{module.description}</Text></View><Text style={styles.menuChevron}>›</Text>
+          </Pressable>
+        ))}
+        <PrimaryButton title="Otwórz Edytor Strony" secondary onPress={() => void loadEditor()} loading={editorLoading} />
+      </View>
+    );
+  };
+
+  const renderGenericModule = (id: string, data: any) => {
+    if (id === 'admin-testers') return renderTestersAdmin(data);
+    if (id === 'admin') return renderAdminDashboard(data);
+    if (id === 'market') return renderMarket(data);
+    if (id === 'seasons') return renderSeasons(data, moduleBundle?.tasks, moduleBundle?.cosmetics, moduleBundle?.ended);
+    if (id === 'missions') return renderMissions(data, moduleBundle?.catalog);
+    if (id === 'achievements') return renderAchievements(data, moduleBundle?.catalog);
+    if (id === 'wallet') {
+      return <View style={{ gap: 12 }}>
+        <View style={styles.heroMini}><Text style={styles.heroStatLabel}>AKTUALNE SALDO</Text><Text style={styles.heroBalanceValue}>◈ {Number(data?.balance ?? me?.balance ?? 0).toLocaleString('pl-PL')}</Text></View>
+        <SectionHeading title="Historia transakcji" subtitle={asArray(data?.ledger).length + ' transakcji'} />
+        {asArray(data?.ledger).map((item, index) => <RecordCard key={String(item.id ?? index)} item={item} index={index} />)}
+      </View>;
+    }
+    if (id === 'rewards') {
+      const records = [...asArray(data?.rewards), ...asArray(data?.items), ...asArray(data?.history)];
+      return <View style={{ gap: 10 }}>
+        <Panel><Text style={styles.cardTitle}>Program Dropów i Boxów</Text><JsonSummary value={{ balance: data?.balance, streak: data?.streak, progress: data?.progress, config: data?.config }} /></Panel>
+        {records.length ? records.map((item, index) => <RecordCard key={String(item.id ?? index)} item={item} index={index} action={() => void performAction('/api/rewards', 'POST', { action: item.action || 'claim', id: item.id }, 'Nagroda została odebrana.')} actionTitle="Odbierz" actionDisabled={actionBusy || item.claimed === true} />) : <JsonSummary value={data} />}
+      </View>;
+    }
+    if (id === 'profile') {
+      return <View style={{ gap: 12 }}>
+        <Panel><View style={styles.accountRow}><View style={styles.avatarLarge}><Text style={styles.avatarLargeText}>{(me?.user?.name || 'G').slice(0, 1).toUpperCase()}</Text></View><View style={styles.flexOne}><Text style={styles.accountName}>{me?.user?.name}</Text><Text style={styles.mutedText}>{me?.user?.email}</Text></View></View><JsonSummary value={data?.profile || data} /></Panel>
+        <PrimaryButton title="Wyloguj się" secondary danger onPress={() => void signOut()} />
+      </View>;
+    }
+    if (id.startsWith('admin-')) {
+      const listValues = Object.entries(safeObject(data)).filter(([, value]) => Array.isArray(value));
+      return <View style={{ gap: 12 }}>
+        <Panel><Text style={styles.cardTitle}>{activeModule?.title}</Text><Text style={styles.mutedText}>{activeModule?.description}</Text><JsonSummary value={Object.fromEntries(Object.entries(safeObject(data)).filter(([, value]) => !Array.isArray(value)))} /></Panel>
+        {listValues.map(([key, value]) => <View key={key}><SectionHeading title={titleFromKey(key)} subtitle={asArray(value).length + ' elementów'} />{asArray(value).map((item, index) => <RecordCard key={String(item?.id ?? index)} item={item} index={index} />)}</View>)}
+        <Panel>
+          <Text style={styles.cardTitle}>Zaawansowana operacja API</Text>
+          <Text style={styles.mutedText}>Panel używa tych samych zabezpieczonych endpointów administratora. Wpisz obiekt JSON zgodny z operacją wybranej sekcji.</Text>
+          <Field label="Treść żądania JSON" value={adminJsonPayload} onChangeText={setAdminJsonPayload} multiline placeholder='{"action":"..."}' />
+          <PrimaryButton title="Wyślij zmianę" onPress={() => {
+            try {
+              const payload = JSON.parse(adminJsonPayload);
+              void performAction(activeModule?.route || '', 'POST', payload, 'Zmiana została zapisana.');
+            } catch {
+              Alert.alert('Nieprawidłowy JSON', 'Popraw treść żądania i spróbuj ponownie.');
+            }
+          }} disabled={actionBusy} />
+          <PrimaryButton title="Odśwież dane" secondary onPress={() => void loadSection(section)} />
+        </Panel>
+      </View>;
+    }
+    const arrays = Object.entries(safeObject(data)).filter(([, value]) => Array.isArray(value));
+    const scalar = Object.fromEntries(Object.entries(safeObject(data)).filter(([, value]) => !Array.isArray(value)));
+    return (
+      <View style={{ gap: 12 }}>
+        {Object.keys(scalar).length ? <Panel><JsonSummary value={scalar} /></Panel> : null}
+        {arrays.map(([key, value]) => (
+          <View key={key}>
+            <SectionHeading title={titleFromKey(key)} subtitle={asArray(value).length + ' elementów'} />
+            {asArray(value).map((item, index) => <RecordCard key={String(item?.id ?? item?.name ?? index)} item={item} index={index} />)}
+          </View>
+        ))}
+        {!Object.keys(scalar).length && !arrays.length ? <EmptyState title="Brak danych" message="Nie ma jeszcze informacji w tej sekcji." /> : null}
+        <PrimaryButton title="Odśwież" secondary onPress={() => void loadSection(section)} />
+      </View>
+    );
+  };
+
+  const renderModule = () => (
+    <ScrollView style={styles.flex} contentContainerStyle={styles.screenContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refreshAll()} tintColor={C.gold} />}>
+      <View style={styles.pageIntro}>
+        <Pressable onPress={() => setScreen('home')} style={styles.backLine}><Text style={styles.backText}>‹ Wróć do pulpitu</Text></Pressable>
+        <View style={styles.pageTitleRow}><Text style={styles.pageIcon}>{activeModule?.icon || '✦'}</Text><View style={styles.flexOne}><Text style={styles.pageTitle}>{activeModule?.title || 'BrawlDaily'}</Text><Text style={styles.pageCopy}>{activeModule?.description}</Text></View></View>
+      </View>
+      {moduleLoading ? <Panel style={styles.loadingPanel}><ActivityIndicator color={C.gold} size="large" /><Text style={styles.mutedText}>Pobieranie danych z BrawlDaily…</Text></Panel>
+        : moduleError ? <Panel><Text style={styles.errorTitle}>Nie udało się załadować sekcji</Text><Text style={styles.mutedText}>{moduleError}</Text><PrimaryButton title="Spróbuj ponownie" onPress={() => void loadSection(section)} /></Panel>
+          : moduleBundle ? renderGenericModule(section, moduleBundle.data)
+            : <EmptyState title="Brak danych" message="Odśwież sekcję, aby spróbować ponownie." />}
+    </ScrollView>
+  );
+
+  const renderEditor = () => {
+    const ids = Object.keys(editorElements).filter((id) => !editorElements[id]?.deleted && !editorElements[id]?.hidden);
+    const selected = editorElements[editorSelectedId];
+    const selectedCreated = selected?.created || { type: 'text', text: selected?.text || '', x: 0, y: 0, width: 180, height: 60 };
+    const renderCanvasItem = (id: string) => {
+      const element = editorElements[id];
+      const created: any = element.created || { type: 'text', text: element.text || '', x: 24, y: 24, width: 180, height: 60 };
+      const isSelected = editorSelectedId === id;
+      const x = Number(created.x || 0), y = Number(created.y || 0);
+      const w = Number(created.width || 180), h = Number(created.height || 60);
+      const color = element.style?.color || '#FFFFFF';
+      const backgroundColor = element.style?.backgroundColor || (created.type === 'button' ? '#315FCB' : 'transparent');
+      const pan = PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderGrant: () => { dragStart.current = { id, x, y }; setEditorSelectedId(id); },
+        onPanResponderMove: (_event, gesture) => {
+          const start = dragStart.current;
+          if (start.id !== id) return;
+          let nextX = Math.max(0, Math.min(canvasWidth - w, start.x + gesture.dx));
+          let nextY = Math.max(0, Math.min(canvasHeight - h, start.y + gesture.dy));
+          const vertical = Math.abs((nextX + w / 2) - canvasWidth / 2) <= 14;
+          const horizontal = Math.abs((nextY + h / 2) - canvasHeight / 2) <= 14;
+          if (vertical) nextX = canvasWidth / 2 - w / 2;
+          if (horizontal) nextY = canvasHeight / 2 - h / 2;
+          setEditorVerticalGuide(vertical);
+          setEditorHorizontalGuide(horizontal);
+          setEditorElements((current) => ({
+            ...current,
+            [id]: {
+              ...current[id],
+              created: { ...(current[id].created || created), x: Math.round(nextX), y: Math.round(nextY) },
+            },
+          }));
+        },
+        onPanResponderRelease: () => { setEditorVerticalGuide(false); setEditorHorizontalGuide(false); },
+        onPanResponderTerminate: () => { setEditorVerticalGuide(false); setEditorHorizontalGuide(false); },
+      });
+      return (
+        <View key={id} {...pan.panHandlers} style={[
+          styles.editorElement,
+          { left: x, top: y, width: w, height: h, backgroundColor, borderRadius: Number(element.style?.borderRadius || 12) },
+          isSelected && styles.editorElementSelected,
+        ]}>
+          {created.type === 'image' && (created.image || element.image)
+            ? <Image source={{ uri: created.image || element.image }} style={styles.editorImage} resizeMode="cover" />
+            : <Text numberOfLines={4} style={{ color, fontSize: Number(element.style?.fontSize || 16), textAlign: 'center', fontWeight: created.type === 'button' ? '700' : '500' }}>{created.text || element.text || (created.type === 'image' ? 'Wybierz obraz' : 'Element')}</Text>}
+          {isSelected ? <View style={styles.editorSelectionDot} /> : null}
+        </View>
+      );
+    };
+
+    return (
+      <ScrollView style={styles.flex} contentContainerStyle={styles.screenContent} keyboardShouldPersistTaps="handled">
+        <View style={styles.pageIntro}>
+          <Pressable onPress={() => setScreen('home')} style={styles.backLine}><Text style={styles.backText}>‹ Wróć do aplikacji</Text></Pressable>
+          <Text style={styles.pageTitle}>Edytor Strony</Text>
+          <Text style={styles.pageCopy}>Przeciągaj elementy na podglądzie, ustawiaj ich rozmiar i właściwości, a następnie zapisz zmiany.</Text>
+        </View>
+        <Panel style={styles.editorToolbar}>
+          <Text style={styles.cardTitle}>Dodaj element</Text>
+          <View style={styles.editorAddRow}>
+            {(['text', 'button', 'panel', 'shape', 'image'] as const).map((type) => (
+              <Pressable key={type} onPress={() => type === 'image' ? void (async () => { const image = await chooseImage(); if (image) { addEditorElement('image'); } })() : addEditorElement(type)} style={styles.editorAddButton}>
+                <Text style={styles.editorAddIcon}>{type === 'text' ? 'T' : type === 'button' ? '▣' : type === 'panel' ? '▤' : type === 'shape' ? '◯' : '▧'}</Text>
+                <Text style={styles.editorAddLabel}>{type === 'text' ? 'Tekst' : type === 'button' ? 'Przycisk' : type === 'panel' ? 'Panel' : type === 'shape' ? 'Kształt' : 'Obraz'}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </Panel>
+        <View style={styles.editorCanvasFrame}>
+          <View style={styles.editorCanvasTop}><Text style={styles.editorCanvasLabel}>PODGLĄD EKRANU GŁÓWNEGO</Text><Text style={styles.editorCanvasCount}>{ids.length} elementów</Text></View>
+          <View style={[styles.editorCanvas, { width: canvasWidth, height: canvasHeight }]}>
+            <View pointerEvents="none" style={styles.editorCanvasGlow} />
+            <View pointerEvents="none" style={[styles.editorGuideVertical, { opacity: editorVerticalGuide ? 1 : 0 }]} />
+            <View pointerEvents="none" style={[styles.editorGuideHorizontal, { opacity: editorHorizontalGuide ? 1 : 0 }]} />
+            {ids.map(renderCanvasItem)}
+            {!ids.length ? <View style={styles.editorCanvasEmpty}><Text style={styles.mutedText}>Dodaj pierwszy element</Text></View> : null}
+          </View>
+          <Text style={styles.editorHint}>Przyciąganie do środka włącza się automatycznie podczas przeciągania.</Text>
+        </View>
+        {selected ? <Panel>
+          <SectionHeading title="Właściwości elementu" subtitle={editorSelectedId} />
+          <Field label="Treść" value={String(selectedCreated.text || selected.text || '')} onChangeText={(value) => updateEditor(editorSelectedId, { text: value }, { text: value })} placeholder="Wpisz tekst elementu" multiline />
+          <Field label="Adres / akcja po kliknięciu" value={String(selectedCreated.href || selected.href || '')} onChangeText={(value) => updateEditor(editorSelectedId, { href: value }, { href: value })} placeholder="/missions lub https://..." />
+          <View style={styles.editorNumberRow}>
+            <View style={styles.flexOne}><Field label="X" value={String(selectedCreated.x)} onChangeText={(value) => updateEditor(editorSelectedId, {}, { x: Number(value) || 0 })} keyboardType="numeric" /></View>
+            <View style={styles.flexOne}><Field label="Y" value={String(selectedCreated.y)} onChangeText={(value) => updateEditor(editorSelectedId, {}, { y: Number(value) || 0 })} keyboardType="numeric" /></View>
+          </View>
+          <View style={styles.editorNumberRow}>
+            <View style={styles.flexOne}><Field label="Szerokość" value={String(selectedCreated.width)} onChangeText={(value) => updateEditor(editorSelectedId, {}, { width: Math.max(24, Number(value) || 24) })} keyboardType="numeric" /></View>
+            <View style={styles.flexOne}><Field label="Wysokość" value={String(selectedCreated.height)} onChangeText={(value) => updateEditor(editorSelectedId, {}, { height: Math.max(24, Number(value) || 24) })} keyboardType="numeric" /></View>
+          </View>
+          <Field label="Kolor tekstu (HEX)" value={String(selected.style?.color || '#FFFFFF')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { color: value })} placeholder="#FFFFFF" />
+          <Field label="Kolor tła (HEX)" value={String(selected.style?.backgroundColor || '#221B2E')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { backgroundColor: value })} placeholder="#221B2E" />
+          {selectedCreated.type === 'image' ? <PrimaryButton title="Zmień obraz" secondary onPress={() => void (async () => { const image = await chooseImage(); if (image) updateEditor(editorSelectedId, { image }, { image }); })()} /> : null}
+          <PrimaryButton title="Usuń zaznaczony element" secondary danger onPress={() => {
+            setEditorElements((current) => ({ ...current, [editorSelectedId]: { ...current[editorSelectedId], deleted: true } }));
+            setEditorSelectedId('');
+          }} />
+          <PrimaryButton title="Odznacz element" secondary onPress={() => setEditorSelectedId('')} />
+        </Panel> : <EmptyState title="Nic nie zaznaczono" message="Dotknij element na podglądzie, aby edytować jego treść, położenie i wygląd." />}
+        {editorMessage ? <Text style={styles.successText}>{editorMessage}</Text> : null}
+        <PrimaryButton title={editorSaving ? 'Zapisywanie…' : 'Zapisz zmiany'} onPress={() => void saveEditor()} loading={editorSaving} />
+        <PrimaryButton title="Odśwież edytor" secondary onPress={() => void loadEditor()} loading={editorLoading} />
+      </ScrollView>
+    );
+  };
+
+  const renderLock = () => {
+    if (!screenLock?.enabled) return null;
+    const ends = screenLock.endsAt ? new Date(screenLock.endsAt) : null;
+    const remaining = ends && !Number.isNaN(ends.getTime()) ? Math.max(0, ends.getTime() - Date.now()) : 0;
+    const minutes = Math.floor(remaining / 60000);
+    const hours = Math.floor(minutes / 60);
+    return (
+      <View style={styles.lockOverlay}>
+        {screenLock.imageDataUrl ? <Image source={{ uri: screenLock.imageDataUrl }} style={styles.lockImage} resizeMode="contain" /> : <View style={styles.lockIcon}><Text style={{ fontSize: 42 }}>🔧</Text></View>}
+        <Text style={styles.lockTitle}>{screenLock.heading || 'Trwają prace techniczne'}</Text>
+        <Text style={styles.lockCopy}>{screenLock.message || 'Aplikacja jest chwilowo niedostępna.'}</Text>
+        <Text style={styles.lockTime}>Pozostały czas: {hours} godz. {minutes % 60} min</Text>
+      </View>
+    );
+  };
+
+  const renderBottomNav = () => (
+    <View style={styles.bottomNav}>
+      <Pressable style={[styles.bottomNavItem, screen === 'home' && styles.bottomNavActive]} onPress={() => { setScreen('home'); setMenuOpen(false); }}><Text style={styles.bottomNavIcon}>⌂</Text><Text style={styles.bottomNavLabel}>Start</Text></Pressable>
+      <Pressable style={[styles.bottomNavItem, screen === 'module' && section === 'missions' && styles.bottomNavActive]} onPress={() => openModule('missions')}><Text style={styles.bottomNavIcon}>◎</Text><Text style={styles.bottomNavLabel}>Misje</Text></Pressable>
+      <Pressable style={[styles.bottomNavItem, screen === 'module' && section === 'market' && styles.bottomNavActive]} onPress={() => openModule('market')}><Text style={styles.bottomNavIcon}>◇</Text><Text style={styles.bottomNavLabel}>Market</Text></Pressable>
+      <Pressable style={[styles.bottomNavItem, screen === 'module' && section === 'profile' && styles.bottomNavActive]} onPress={() => openModule('profile')}><Text style={styles.bottomNavIcon}>◉</Text><Text style={styles.bottomNavLabel}>Profil</Text></Pressable>
+      <Pressable style={[styles.bottomNavItem, menuOpen && styles.bottomNavActive]} onPress={() => setMenuOpen((value) => !value)}><Text style={styles.bottomNavIcon}>•••</Text><Text style={styles.bottomNavLabel}>Więcej</Text></Pressable>
+    </View>
+  );
+
+  if (booting) {
+    return <SafeAreaView style={styles.safeArea}><StatusBar barStyle="light-content" backgroundColor={C.bg} /><View style={styles.boot}><View style={styles.brandIcon}><Text style={styles.brandStar}>★</Text></View><ActivityIndicator color={C.gold} size="large" /><Text style={styles.mutedText}>Uruchamianie BrawlDaily…</Text></View></SafeAreaView>;
+  }
+
+  if (!me?.authenticated || screen === 'login' || screen === 'signup') {
+    return <SafeAreaView style={styles.safeArea}><StatusBar barStyle="light-content" backgroundColor={C.bg} />{renderAuth()}</SafeAreaView>;
+  }
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar barStyle="light-content" backgroundColor={C.bg} />
+      {renderHeader()}
+      <View style={styles.flex}>
+        {screenLock?.enabled ? renderLock() : screen === 'editor' ? renderEditor() : screen === 'module' ? renderModule() : renderHome()}
+      </View>
+      {renderMenu()}
+      {!screenLock?.enabled && screen !== 'editor' ? renderBottomNav() : null}
+      {screen === 'editor' ? <View style={styles.editorFooter}><PrimaryButton title="Powrót" secondary onPress={() => setScreen('home')} /><PrimaryButton title="Zapisz" onPress={() => void saveEditor()} loading={editorSaving} /></View> : null}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: C.bg },
+  flex: { flex: 1 },
+  flexOne: { flex: 1, minWidth: 0 },
+  boot: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18, backgroundColor: C.bg },
+  header: { minHeight: 66, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: C.line, backgroundColor: C.bg },
+  brandButton: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  miniBrand: { width: 38, height: 38, borderRadius: 13, backgroundColor: '#14284B', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#31558E' },
+  miniBrandText: { color: C.gold, fontSize: 23, fontWeight: '900' },
+  headerBrand: { color: C.text, fontSize: 13, fontWeight: '900', letterSpacing: 1.4 },
+  headerCaption: { color: C.muted, fontSize: 9, letterSpacing: 1.8, marginTop: 2 },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  balancePill: { flexDirection: 'row', gap: 6, alignItems: 'center', paddingHorizontal: 11, paddingVertical: 8, backgroundColor: C.surface2, borderRadius: 18, borderWidth: 1, borderColor: C.line },
+  balanceIcon: { color: C.gold, fontSize: 15, fontWeight: '900' },
+  balanceText: { color: C.text, fontSize: 12, fontWeight: '800' },
+  menuButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.blue, justifyContent: 'center', alignItems: 'center' },
+  menuButtonActive: { backgroundColor: C.red },
+  menuButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '900', letterSpacing: 1.2 },
+  screenContent: { padding: 16, paddingBottom: 28, gap: 16 },
+  hero: { borderRadius: 24, padding: 20, backgroundColor: '#172B4E', borderWidth: 1, borderColor: '#31558E', overflow: 'hidden' },
+  heroTopLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  heroKicker: { color: '#AFC6F8', fontWeight: '900', letterSpacing: 1.8, fontSize: 9 },
+  onlineTag: { flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: '#183F38', borderRadius: 12, paddingHorizontal: 9, paddingVertical: 5 },
+  onlineDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.green },
+  onlineText: { color: C.green, fontWeight: '900', fontSize: 9 },
+  heroTitle: { color: C.text, fontWeight: '900', fontSize: 29, marginTop: 17 },
+  heroCopy: { color: '#CFD9EF', fontSize: 13, lineHeight: 19, marginTop: 5 },
+  heroStats: { flexDirection: 'row', gap: 10, marginTop: 19 },
+  heroBalance: { flex: 1, backgroundColor: '#0D1D35', borderRadius: 15, padding: 13, borderWidth: 1, borderColor: '#3A5F93' },
+  heroStatMini: { width: 88, backgroundColor: '#0D1D35', borderRadius: 15, padding: 13, borderWidth: 1, borderColor: '#3A5F93' },
+  heroStatLabel: { color: '#AFC6F8', fontSize: 9, fontWeight: '900', letterSpacing: 1.2 },
+  heroBalanceValue: { color: C.gold, fontSize: 22, fontWeight: '900', marginTop: 6 },
+  heroStatValue: { color: C.text, fontSize: 22, fontWeight: '900', marginTop: 6 },
+  heroMini: { backgroundColor: '#172B4E', borderRadius: 20, padding: 18, borderWidth: 1, borderColor: '#31558E' },
+  metricsGrid: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
+  metric: { flexGrow: 1, flexBasis: '45%', borderRadius: 17, backgroundColor: C.surface, padding: 14, borderWidth: 1, borderColor: C.line, minWidth: 110 },
+  metricLabel: { color: C.muted, fontSize: 9, fontWeight: '900', letterSpacing: 1.1 },
+  metricValue: { color: C.text, fontSize: 17, fontWeight: '800', marginTop: 7 },
+  sectionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 3, marginBottom: 2, gap: 10 },
+  sectionTitle: { color: C.text, fontSize: 18, fontWeight: '900' },
+  sectionSubtitle: { color: C.muted, fontSize: 11, marginTop: 4, lineHeight: 16 },
+  linkText: { color: C.blue, fontWeight: '800', fontSize: 12 },
+  shortcutGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  shortcut: { width: '48%', minHeight: 120, backgroundColor: C.surface, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 14, justifyContent: 'space-between' },
+  shortcutIcon: { fontSize: 25 },
+  shortcutTitle: { color: C.text, fontWeight: '800', fontSize: 14, marginTop: 13 },
+  shortcutArrow: { color: C.blue, fontWeight: '800', fontSize: 11, marginTop: 5 },
+  panel: { padding: 15, borderRadius: 19, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, gap: 11 },
+  adminBanner: { backgroundColor: '#202B46', borderColor: '#49679E' },
+  adminBannerIcon: { width: 42, height: 42, borderRadius: 13, backgroundColor: '#35496E', alignItems: 'center', justifyContent: 'center' },
+  adminBannerTitle: { color: C.text, fontSize: 15, fontWeight: '900' },
+  accountRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatarLarge: { width: 48, height: 48, borderRadius: 24, backgroundColor: C.blueDark, alignItems: 'center', justifyContent: 'center' },
+  avatarLargeText: { color: '#FFFFFF', fontWeight: '900', fontSize: 20 },
+  accountName: { color: C.text, fontSize: 15, fontWeight: '800' },
+  goodBadge: { backgroundColor: '#183F38', borderRadius: 10, paddingHorizontal: 9, paddingVertical: 5 },
+  goodBadgeText: { color: C.green, fontSize: 9, fontWeight: '900' },
+  divider: { height: 1, backgroundColor: C.line },
+  profileFacts: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  bodyText: { color: C.text, fontSize: 13, lineHeight: 19 },
+  mutedText: { color: C.muted, fontSize: 11, lineHeight: 17 },
+  cardTitle: { color: C.text, fontSize: 15, fontWeight: '900' },
+  fieldWrap: { gap: 6 },
+  fieldLabel: { color: C.muted, fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
+  input: { minHeight: 45, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.surface2, color: C.text, borderWidth: 1, borderColor: C.line, fontSize: 13 },
+  inputMultiline: { minHeight: 100, paddingTop: 11 },
+  button: { minHeight: 44, borderRadius: 13, backgroundColor: C.blue, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  buttonSecondary: { backgroundColor: C.surface2, borderWidth: 1, borderColor: C.line },
+  buttonDanger: { borderColor: '#78404C', backgroundColor: '#3A1D29' },
+  buttonDisabled: { opacity: 0.45 },
+  buttonPressed: { opacity: 0.75, transform: [{ scale: 0.99 }] },
+  buttonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
+  buttonTextSecondary: { color: C.text },
+  buttonTextDanger: { color: '#FF9CAB' },
+  recordCard: { gap: 12 },
+  recordHeader: { flexDirection: 'row', gap: 11, alignItems: 'center' },
+  recordIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: C.surface3, justifyContent: 'center', alignItems: 'center' },
+  recordIconText: { color: C.gold, fontWeight: '900', fontSize: 15 },
+  recordTitle: { color: C.text, fontWeight: '900', fontSize: 14 },
+  recordSubtitle: { color: C.muted, fontSize: 11, marginTop: 4, lineHeight: 16 },
+  recordFacts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  recordFact: { minWidth: '46%', flex: 1, padding: 9, backgroundColor: C.surface2, borderRadius: 11 },
+  recordFactLabel: { color: C.muted, fontSize: 9, fontWeight: '800' },
+  recordFactValue: { color: C.text, fontSize: 11, fontWeight: '700', marginTop: 4 },
+  keyValue: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 7, borderBottomColor: C.line, borderBottomWidth: StyleSheet.hairlineWidth, gap: 10 },
+  keyLabel: { color: C.muted, fontSize: 11, flex: 1 },
+  keyValueText: { color: C.text, fontSize: 11, fontWeight: '700', flex: 1, textAlign: 'right' },
+  nestedGroup: { padding: 10, backgroundColor: C.surface2, borderRadius: 12, gap: 8 },
+  nestedTitle: { color: C.gold, fontWeight: '900', fontSize: 11 },
+  emptyState: { alignItems: 'center', paddingVertical: 27 },
+  emptyMark: { fontSize: 25, color: C.gold },
+  emptyTitle: { fontSize: 15, fontWeight: '900', color: C.text },
+  pageIntro: { gap: 9, marginBottom: 2 },
+  backLine: { alignSelf: 'flex-start', paddingVertical: 4 },
+  backText: { color: C.blue, fontWeight: '800', fontSize: 12 },
+  pageTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pageIcon: { fontSize: 29 },
+  pageTitle: { color: C.text, fontSize: 25, fontWeight: '900' },
+  pageCopy: { color: C.muted, fontSize: 12, lineHeight: 18 },
+  loadingPanel: { alignItems: 'center', paddingVertical: 30 },
+  errorText: { color: C.red, fontSize: 12, lineHeight: 18 },
+  errorTitle: { color: C.red, fontWeight: '900', fontSize: 15 },
+  successText: { color: C.green, fontSize: 12, fontWeight: '800' },
+  pageIntroKicker: { color: C.gold, fontSize: 10, letterSpacing: 1.5, fontWeight: '900' },
+  seasonCard: { backgroundColor: '#1C2945', borderColor: '#3D5A8D' },
+  menuPanel: { position: 'absolute', top: 72, right: 12, left: 12, zIndex: 50, elevation: 18, backgroundColor: '#171323' },
+  menuTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: C.line },
+  menuTitle: { color: C.text, fontSize: 17, fontWeight: '900' },
+  closeText: { color: C.red, fontSize: 22, fontWeight: '900', paddingHorizontal: 8 },
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomColor: C.line, borderBottomWidth: StyleSheet.hairlineWidth },
+  menuItemIcon: { fontSize: 21, width: 32, textAlign: 'center' },
+  menuItemTitle: { color: C.text, fontSize: 13, fontWeight: '800' },
+  menuItemSubtitle: { color: C.muted, fontSize: 10, marginTop: 3, lineHeight: 14 },
+  menuChevron: { color: C.blue, fontSize: 23, fontWeight: '700' },
+  bottomNav: { minHeight: 60, backgroundColor: '#120E1B', borderTopWidth: 1, borderTopColor: C.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 4, paddingBottom: 3 },
+  bottomNavItem: { minWidth: 58, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 5, paddingHorizontal: 7, borderRadius: 12 },
+  bottomNavActive: { backgroundColor: '#202B46' },
+  bottomNavIcon: { color: C.text, fontWeight: '900', fontSize: 18 },
+  bottomNavLabel: { color: C.muted, fontWeight: '700', fontSize: 9 },
+  authWrap: { flex: 1, backgroundColor: C.bg },
+  authContent: { flexGrow: 1, justifyContent: 'center', padding: 22, gap: 14 },
+  brandIcon: { width: 76, height: 76, alignSelf: 'center', borderRadius: 24, backgroundColor: '#14284B', borderWidth: 1, borderColor: '#31558E', alignItems: 'center', justifyContent: 'center' },
+  brandStar: { color: C.gold, fontSize: 43, fontWeight: '900' },
+  brandKicker: { color: C.gold, letterSpacing: 3, fontWeight: '900', textAlign: 'center', fontSize: 10 },
+  authTitle: { color: C.text, fontSize: 29, fontWeight: '900', textAlign: 'center' },
+  authSubtitle: { color: C.muted, fontSize: 13, textAlign: 'center', lineHeight: 19 },
+  authPanel: { marginTop: 8, padding: 18 },
+  authFootnote: { color: C.muted, fontSize: 10, textAlign: 'center', lineHeight: 15 },
+  adminTool: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 13, backgroundColor: C.surface, borderRadius: 15, borderWidth: 1, borderColor: C.line },
+  adminToolIcon: { fontSize: 22, width: 32, textAlign: 'center' },
+  adminToolTitle: { color: C.text, fontSize: 13, fontWeight: '800' },
+  editorToolbar: { gap: 12 },
+  editorAddRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  editorAddButton: { width: '18%', minWidth: 54, flexGrow: 1, alignItems: 'center', paddingVertical: 10, backgroundColor: C.surface2, borderRadius: 12, borderWidth: 1, borderColor: C.line, gap: 5 },
+  editorAddIcon: { color: C.gold, fontSize: 20, fontWeight: '900' },
+  editorAddLabel: { color: C.muted, fontSize: 9, fontWeight: '800' },
+  editorCanvasFrame: { padding: 10, backgroundColor: C.surface, borderRadius: 18, borderWidth: 1, borderColor: C.line, gap: 9, alignItems: 'center' },
+  editorCanvasTop: { width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  editorCanvasLabel: { color: C.muted, fontSize: 9, letterSpacing: 1, fontWeight: '900' },
+  editorCanvasCount: { color: C.gold, fontSize: 10, fontWeight: '800' },
+  editorCanvas: { backgroundColor: '#0D1020', borderRadius: 15, borderWidth: 1, borderColor: '#59617C', overflow: 'hidden' },
+  editorCanvasGlow: { position: 'absolute', width: '70%', height: '45%', left: '15%', top: '25%', backgroundColor: '#172B4E', opacity: 0.22, borderRadius: 150 },
+  editorGuideVertical: { position: 'absolute', left: '50%', top: 0, bottom: 0, width: 1, backgroundColor: C.gold, zIndex: 2 },
+  editorGuideHorizontal: { position: 'absolute', top: '50%', left: 0, right: 0, height: 1, backgroundColor: C.gold, zIndex: 2 },
+  editorElement: { position: 'absolute', alignItems: 'center', justifyContent: 'center', padding: 5, borderWidth: 1, borderColor: 'transparent', zIndex: 3, overflow: 'hidden' },
+  editorElementSelected: { borderColor: C.gold, borderWidth: 2 },
+  editorSelectionDot: { position: 'absolute', right: -1, bottom: -1, width: 9, height: 9, borderRadius: 5, backgroundColor: C.gold },
+  editorImage: { width: '100%', height: '100%' },
+  editorCanvasEmpty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  editorHint: { color: C.muted, fontSize: 9, textAlign: 'center' },
+  editorNumberRow: { flexDirection: 'row', gap: 10 },
+  editorFooter: { flexDirection: 'row', gap: 10, backgroundColor: C.bg, padding: 10, borderTopWidth: 1, borderTopColor: C.line },
+  lockOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: '#171717', alignItems: 'center', justifyContent: 'center', padding: 28, zIndex: 100, gap: 14 },
+  lockImage: { width: 180, height: 140 },
+  lockIcon: { width: 92, height: 92, borderRadius: 24, backgroundColor: '#252525', alignItems: 'center', justifyContent: 'center' },
+  lockTitle: { color: '#FFFFFF', fontSize: 24, fontWeight: '900', textAlign: 'center' },
+  lockCopy: { color: '#D5D5D5', fontSize: 14, lineHeight: 21, textAlign: 'center' },
+  lockTime: { color: C.gold, fontSize: 12, fontWeight: '800', marginTop: 8 },
+});
