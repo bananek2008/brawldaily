@@ -685,11 +685,19 @@ export default function App() {
         {missions.map((mission, index) => {
           const id = String(mission.id);
           const state = safeObject(progress[id]);
-          const status = pickText(state, ['state', 'status'], 'W toku');
-          const canClaim = state.canClaim === true || status === 'claimable' || status === 'completed';
-          return <RecordCard key={id} item={{ ...mission, status, current: state.current, target: state.target, reward: state.reward ?? mission.reward }} index={index}
+          const stateName = String(state.state || state.status || 'idle');
+          const canClaim = stateName === 'ready';
+          const status = stateName === 'ready' ? 'Gotowa do odbioru'
+            : stateName === 'claimed' ? 'Odebrana'
+            : stateName === 'locked' ? 'Zablokowana'
+            : stateName === 'needs_link' ? 'Wymaga połączenia konta'
+            : stateName === 'inactive' ? 'Nieaktywna'
+            : stateName === 'unavailable' ? 'Niedostępna'
+            : stateName === 'in_progress' ? 'W trakcie'
+            : 'Oczekuje';
+          return <RecordCard key={id} item={{ ...mission, status, current: state.value, target: state.target, reward: state.bc ?? mission.bc ?? mission.reward }} index={index}
             action={() => void performAction('/api/missions/' + encodeURIComponent(id) + '/claim', 'POST', {}, 'Nagroda za misję została odebrana.')}
-            actionTitle={canClaim ? 'Odbierz nagrodę' : 'Sprawdź postęp'} actionDisabled={!canClaim || actionBusy} />;
+            actionTitle={canClaim ? 'Odbierz nagrodę' : stateName === 'claimed' ? 'Odebrano' : status} actionDisabled={!canClaim || actionBusy} />;
         })}
       </View>
     );
@@ -703,11 +711,15 @@ export default function App() {
       <View style={{ gap: 10 }}>
         <View style={styles.metricsGrid}><Metric label="OSIĄGNIĘCIA" value={achievements.length} /><Metric label="ODKRYTE" value={Object.keys(states).length} accent /></View>
         {achievements.map((achievement, index) => {
-          const state = safeObject(states[String(achievement.id)]);
-          const canClaim = state.canClaim === true || state.state === 'claimable' || state.state === 'completed';
-          return <RecordCard key={String(achievement.id)} item={{ ...achievement, status: state.state || 'Nieodblokowane', progress: state.progress, reward: state.reward ?? achievement.reward }} index={index}
+          const rawState = states[String(achievement.id)];
+          const state = safeObject(rawState);
+          const stateName = typeof rawState === 'string' ? rawState : String(state.state || state.status || 'locked');
+          const canClaim = stateName === 'unlocked' || state.canClaim === true || stateName === 'ready' || stateName === 'claimable';
+          const claimed = stateName === 'claimed' || state.claimed === true;
+          const status = claimed ? 'Odebrane' : canClaim ? 'Odblokowane · czeka na odbiór' : stateName === 'unavailable' ? 'Niedostępne' : 'Zablokowane';
+          return <RecordCard key={String(achievement.id)} item={{ ...achievement, status, progress: state.progress, reward: state.reward ?? achievement.bc ?? achievement.reward }} index={index}
             action={() => void performAction('/api/achievements/' + encodeURIComponent(String(achievement.id)) + '/claim', 'POST', {}, 'Nagroda za osiągnięcie została odebrana.')}
-            actionTitle={canClaim ? 'Odbierz nagrodę' : 'Szczegóły'} actionDisabled={!canClaim || actionBusy} />;
+            actionTitle={claimed ? 'Odebrano' : canClaim ? 'Odbierz nagrodę' : status} actionDisabled={!canClaim || claimed || actionBusy} />;
         })}
       </View>
     );
@@ -927,10 +939,100 @@ export default function App() {
       </View>;
     }
     if (id === 'rewards') {
-      const records = [...asArray(data?.rewards), ...asArray(data?.items), ...asArray(data?.history)];
-      return <View style={{ gap: 10 }}>
-        <Panel><Text style={styles.cardTitle}>Program Dropów i Boxów</Text><JsonSummary value={{ balance: data?.balance, streak: data?.streak, progress: data?.progress, config: data?.config }} /></Panel>
-        {records.length ? records.map((item, index) => <RecordCard key={String(item.id ?? index)} item={item} index={index} action={() => void performAction('/api/rewards', 'POST', { action: item.action || 'claim', id: item.id }, 'Nagroda została odebrana.')} actionTitle="Odbierz" actionDisabled={actionBusy || item.claimed === true} />) : <JsonSummary value={data} />}
+      const wallet = safeObject(data?.wallet);
+      const milestones = asArray(data?.milestones);
+      const vault = asArray(data?.vault);
+      const calendar = asArray(data?.calendarDays);
+      const history = asArray(data?.claims);
+      const rewardName = (reward: any) => {
+        const value = safeObject(reward);
+        if (value.type === 'bc' || value.type === 'brawlcoins') return Number(value.amount || 0).toLocaleString('pl-PL') + ' BrawlCoins';
+        if (value.type === 'box') return Number(value.amount || 1) + ' × BrawlDaily Box';
+        return pickText(value, ['name', 'label', 'title'], titleFromKey(String(value.type || 'Nagroda')));
+      };
+      return <View style={{ gap: 12 }}>
+        <View style={styles.heroMini}>
+          <Text style={styles.heroStatLabel}>TWÓJ PORTFEL NAGRÓD</Text>
+          <View style={styles.metricsGrid}>
+            <Metric label="BRAWLCOINS" value={Number(data?.balance || 0).toLocaleString('pl-PL')} accent />
+            <Metric label="KLUCZE" value={Number(wallet.brawl_keys || 0)} />
+            <Metric label="BOXY" value={Number(wallet.brawl_boxes || 0)} />
+            <Metric label="FRAGMENTY" value={Number(wallet.box_fragments || 0) + ' / ' + Number(data?.fragmentGoal || 10)} />
+          </View>
+          <Text style={styles.mutedText}>Dzienny limit nagród BC: pozostało {Number(data?.dailyBcRemaining || 0)} z {Number(data?.dailyBcCap || 0)}.</Text>
+        </View>
+
+        <Panel>
+          <SectionHeading title="Dzienny Drop" subtitle={data?.dropClaimed ? 'Dzisiejszy Drop został już odebrany.' : 'Wykonaj co najmniej jedną misję dzienną, aby odblokować Drop.'} />
+          <View style={styles.recordFacts}>
+            <View style={styles.recordFact}><Text style={styles.recordFactLabel}>Aktualna seria</Text><Text style={styles.recordFactValue}>{Number(data?.streak || 0)} dni</Text></View>
+            <View style={styles.recordFact}><Text style={styles.recordFactLabel}>Status</Text><Text style={styles.recordFactValue}>{data?.dropClaimed ? 'Odebrano' : data?.canDailyDrop ? 'Gotowy' : 'Zablokowany'}</Text></View>
+          </View>
+          {asArray(data?.dropOdds).slice(0, 5).map((reward, index) => <View key={'drop-odd-' + index} style={styles.keyValue}><Text style={styles.keyLabel}>{rewardName(reward)}</Text><Text style={styles.keyValueText}>{Number(reward.percent || 0).toFixed(1)}%</Text></View>)}
+          <PrimaryButton title={data?.dropClaimed ? 'Drop odebrany' : 'Otwórz dzienny Drop'} onPress={() => void performAction('/api/rewards', 'POST', { action: 'open', kind: 'drop' }, 'Dzienny Drop został otwarty.')} disabled={!data?.canDailyDrop || actionBusy} />
+        </Panel>
+
+        <Panel>
+          <SectionHeading title="BrawlDaily Box" subtitle="Otwórz posiadany Box lub wymień fragmenty na kolejny." />
+          <View style={styles.recordFacts}>
+            <View style={styles.recordFact}><Text style={styles.recordFactLabel}>Posiadane Boxy</Text><Text style={styles.recordFactValue}>{Number(wallet.brawl_boxes || 0)}</Text></View>
+            <View style={styles.recordFact}><Text style={styles.recordFactLabel}>Fragmenty do wymiany</Text><Text style={styles.recordFactValue}>{Number(wallet.box_fragments || 0)} / {Number(data?.fragmentGoal || 10)}</Text></View>
+          </View>
+          <PrimaryButton title="Otwórz Box" onPress={() => void performAction('/api/rewards', 'POST', { action: 'open', kind: 'crafted_box' }, 'Box został otwarty.')} disabled={Number(wallet.brawl_boxes || 0) < 1 || actionBusy} />
+          <PrimaryButton title="Wymień fragmenty na Box" secondary onPress={() => void performAction('/api/rewards', 'POST', { action: 'exchange_fragments' }, 'Wymieniono fragmenty na Box.')} disabled={Number(wallet.box_fragments || 0) < Number(data?.fragmentGoal || 10) || actionBusy} />
+          {asArray(data?.boxOdds).slice(0, 5).map((entry, index) => <View key={'box-odd-' + index} style={styles.keyValue}><Text style={styles.keyLabel}>{asArray(entry.rewards).map(rewardName).join(' + ')}</Text><Text style={styles.keyValueText}>{Number(entry.percent || 0).toFixed(1)}%</Text></View>)}
+        </Panel>
+
+        <Panel>
+          <SectionHeading title="Nagrody dzienne" subtitle="Odbieraj dostępne bonusy i nagrody za aktywność." />
+          <View style={styles.recordFact}>
+            <Text style={styles.recordFactLabel}>Pierwsze logowanie</Text>
+            <Text style={styles.recordFactValue}>{data?.firstLoginReward ? rewardName(data.firstLoginReward) : 'Brak nagrody'}</Text>
+          </View>
+          <PrimaryButton title={data?.firstLoginAvailable ? 'Odbierz bonus za logowanie' : 'Bonus niedostępny lub odebrany'} onPress={() => void performAction('/api/rewards', 'POST', { action: 'first_login' }, 'Bonus za logowanie został odebrany.')} disabled={!data?.firstLoginAvailable || actionBusy} />
+          <View style={styles.recordFact}>
+            <Text style={styles.recordFactLabel}>Dzień specjalny</Text>
+            <Text style={styles.recordFactValue}>{data?.luckyDay?.reward ? rewardName(data.luckyDay.reward) : data?.nextLuckyDay ? 'Następny bonus: ' + shortDate(data.nextLuckyDay.date) : 'Brak bonusu na dziś'}</Text>
+          </View>
+          <PrimaryButton title={data?.luckyDayAvailable ? 'Odbierz dzisiejszy bonus' : data?.luckyDayActivityRequired ? 'Wykonaj misję dzienną' : 'Bonus niedostępny'} onPress={() => void performAction('/api/rewards', 'POST', { action: 'lucky_day' }, 'Bonus dnia został odebrany.')} disabled={!data?.luckyDayAvailable || actionBusy} />
+          <View style={styles.recordFact}>
+            <Text style={styles.recordFactLabel}>Łańcuch misji dziennych</Text>
+            <Text style={styles.recordFactValue}>{data?.chainReady ? rewardName(data?.chainReward) : data?.chainClaimed ? 'Odebrano dzisiaj' : 'Wykonaj wszystkie wymagane misje'}</Text>
+          </View>
+          <PrimaryButton title={data?.chainClaimed ? 'Łańcuch odebrany' : 'Odbierz nagrodę za łańcuch'} onPress={() => void performAction('/api/rewards', 'POST', { action: 'daily_chain' }, 'Nagroda za łańcuch została odebrana.')} disabled={!data?.chainReady || data?.chainClaimed || actionBusy} />
+          <View style={styles.recordFact}>
+            <Text style={styles.recordFactLabel}>Weekendowa skrzynia</Text>
+            <Text style={styles.recordFactValue}>{Number(data?.weeklyClaims || 0)} / {Number(data?.weekendRequired || 0)} misji tygodniowych</Text>
+          </View>
+          <PrimaryButton title="Odbierz weekendową skrzynię" onPress={() => void performAction('/api/rewards', 'POST', { action: 'weekend' }, 'Weekendowa skrzynia została odebrana.')} disabled={!data?.weekendAvailable || data?.weekendClaimed || actionBusy} />
+        </Panel>
+
+        {calendar.length ? <Panel>
+          <SectionHeading title="Kalendarz nagród" subtitle={'Dzień ' + Number(data?.calendarIndex || 0) + ' w cyklu'} />
+          {calendar.map((day, index) => <RecordCard key={'calendar-' + String(day.day || index)} item={{ title: 'Dzień ' + day.index, description: rewardName(day.reward), status: day.status, date: shortDate(day.day) }} index={index}
+            action={() => void performAction('/api/rewards', 'POST', { action: 'calendar' }, 'Nagroda z kalendarza została odebrana.')}
+            actionTitle={day.status === 'available' ? 'Odbierz nagrodę' : day.status === 'claimed' ? 'Odebrano' : day.status === 'missed' ? 'Pominięto' : 'Oczekuje'}
+            actionDisabled={day.status !== 'available' || actionBusy} />)}
+        </Panel> : null}
+
+        {milestones.length ? <Panel>
+          <SectionHeading title="Kamienie milowe" subtitle="Nagrody za łączną liczbę zdobytych BrawlCoins." />
+          {milestones.map((item, index) => <RecordCard key={'milestone-' + item.id} item={{ title: item.name || 'Kamień milowy', description: rewardName(item.reward), threshold: Number(item.threshold || 0).toLocaleString('pl-PL') + ' BC', status: item.claimed ? 'Odebrano' : item.unlocked ? 'Odblokowano' : 'W trakcie' }} index={index}
+            action={() => void performAction('/api/rewards', 'POST', { action: 'milestone', id: item.id }, 'Nagroda za kamień milowy została odebrana.')}
+            actionTitle={item.claimed ? 'Odebrano' : item.unlocked ? 'Odbierz' : 'Zablokowane'} actionDisabled={!item.unlocked || item.claimed || actionBusy} />)}
+        </Panel> : null}
+
+        {vault.length ? <Panel>
+          <SectionHeading title="Skarbiec" subtitle="Wymieniaj klucze na specjalne nagrody." />
+          {vault.map((item, index) => <RecordCard key={'vault-' + item.id} item={{ title: item.name || 'Nagroda ze skarbca', description: rewardName(item.reward), cost: Number(item.costKeys || 0) + ' kluczy', status: item.owned ? 'Posiadasz' : 'Dostępna' }} index={index}
+            action={() => void performAction('/api/rewards', 'POST', { action: 'vault', id: item.id }, 'Nagroda ze skarbca została odebrana.')}
+            actionTitle={item.owned ? 'Posiadasz' : 'Odbierz'} actionDisabled={item.owned || Number(wallet.brawl_keys || 0) < Number(item.costKeys || 0) || actionBusy} />)}
+        </Panel> : null}
+
+        <Panel>
+          <SectionHeading title="Historia nagród" subtitle={history.length + ' ostatnich wpisów'} />
+          {history.length ? history.map((entry, index) => <RecordCard key={'reward-history-' + String(entry.claim_key || index)} item={{ title: entry.source || 'Nagroda', description: asArray(entry.rewards).map(rewardName).join(', '), date: shortDate(entry.created_at) }} index={index} />) : <EmptyState title="Brak historii" message="Odebrane nagrody pojawią się tutaj." />}
+        </Panel>
       </View>;
     }
     if (id === 'profile') {
