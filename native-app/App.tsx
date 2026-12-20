@@ -248,6 +248,19 @@ export default function App() {
   const [testerCurrentPassword, setTesterCurrentPassword] = useState('');
   const [testerPassword, setTesterPassword] = useState('');
   const [testerPasswordAgain, setTesterPasswordAgain] = useState('');
+  const [marketEditId, setMarketEditId] = useState('');
+  const [marketName, setMarketName] = useState('');
+  const [marketDescription, setMarketDescription] = useState('');
+  const [marketCategory, setMarketCategory] = useState('pin');
+  const [marketRarity, setMarketRarity] = useState('common');
+  const [marketPrice, setMarketPrice] = useState('100');
+  const [marketEmoji, setMarketEmoji] = useState('✨');
+  const [marketOfferType, setMarketOfferType] = useState('standard');
+  const [marketFeatured, setMarketFeatured] = useState(false);
+  const [marketImageUrl, setMarketImageUrl] = useState<string | null>(null);
+  const [marketStartsAt, setMarketStartsAt] = useState('');
+  const [marketEndsAt, setMarketEndsAt] = useState('');
+  const [marketBonusConfig, setMarketBonusConfig] = useState('{}');
   const [adminTesterEmail, setAdminTesterEmail] = useState('');
   const [adminTesterName, setAdminTesterName] = useState('');
   const [adminBcUsername, setAdminBcUsername] = useState('');
@@ -847,6 +860,88 @@ export default function App() {
     );
   };
 
+  const renderAdminMarket = (data: any) => {
+    const categories = asArray(data?.categories).length ? asArray(data.categories) : ['pin', 'spray', 'profile_icon', 'title', 'profile_theme'];
+    const rarities = asArray(data?.rarities).length ? asArray(data.rarities) : ['common', 'rare', 'epic', 'mythic', 'legendary', 'limited'];
+    const offers = asArray(data?.offers).length ? asArray(data.offers) : ['standard', 'new', 'featured', 'limited', 'seasonal', 'rotating'];
+    const beginEdit = (item: any) => {
+      setMarketEditId(String(item.id || ''));
+      setMarketName(String(item.name || ''));
+      setMarketDescription(String(item.description || ''));
+      setMarketCategory(String(item.category || 'pin'));
+      setMarketRarity(String(item.rarity || 'common'));
+      setMarketPrice(String(item.price ?? 100));
+      setMarketEmoji(String(item.emoji || '✨'));
+      setMarketOfferType(String(item.offer_type || 'standard'));
+      setMarketFeatured(item.featured === true);
+      setMarketImageUrl(item.image_url || null);
+      setMarketStartsAt(item.starts_at ? new Date(item.starts_at).toISOString() : '');
+      setMarketEndsAt(item.ends_at ? new Date(item.ends_at).toISOString() : '');
+      setMarketBonusConfig(JSON.stringify(item.bonus_config || {}, null, 2));
+    };
+    const resetEditor = () => {
+      setMarketEditId(''); setMarketName(''); setMarketDescription('');
+      setMarketCategory('pin'); setMarketRarity('common'); setMarketPrice('100');
+      setMarketEmoji('✨'); setMarketOfferType('standard'); setMarketFeatured(false);
+      setMarketImageUrl(null); setMarketStartsAt(''); setMarketEndsAt('');
+      setMarketBonusConfig('{}');
+    };
+    return <View style={{ gap: 12 }}>
+      <Panel>
+        <SectionHeading title={marketEditId ? 'Edytuj przedmiot' : 'Dodaj przedmiot do Marketu'} subtitle={marketEditId ? 'ID: ' + marketEditId : 'Nowa oferta zostanie od razu dodana do katalogu.'} action={marketEditId ? 'Nowy' : undefined} onAction={marketEditId ? resetEditor : undefined} />
+        <Field label="Nazwa przedmiotu" value={marketName} onChangeText={setMarketName} placeholder="np. Złota ramka" />
+        <Field label="Opis" value={marketDescription} onChangeText={setMarketDescription} placeholder="Opis wyświetlany graczom" multiline />
+        <Field label="Emoji" value={marketEmoji} onChangeText={setMarketEmoji} placeholder="✨" />
+        <Text style={styles.fieldLabel}>Kategoria</Text>
+        <View style={styles.marketOptionRow}>{categories.map((value: string) => <PrimaryButton key={value} title={titleFromKey(value)} secondary={marketCategory !== value} onPress={() => setMarketCategory(value)} />)}</View>
+        <Text style={styles.fieldLabel}>Rzadkość</Text>
+        <View style={styles.marketOptionRow}>{rarities.map((value: string) => <PrimaryButton key={value} title={titleFromKey(value)} secondary={marketRarity !== value} onPress={() => setMarketRarity(value)} />)}</View>
+        <Text style={styles.fieldLabel}>Rodzaj oferty</Text>
+        <View style={styles.marketOptionRow}>{offers.map((value: string) => <PrimaryButton key={value} title={titleFromKey(value)} secondary={marketOfferType !== value} onPress={() => setMarketOfferType(value)} />)}</View>
+        <Field label="Cena w BrawlCoins" value={marketPrice} onChangeText={setMarketPrice} placeholder="100" keyboardType="numeric" />
+        <View style={styles.editorNumberRow}>
+          <PrimaryButton title={marketFeatured ? 'Wyróżniony' : 'Zwykły'} secondary={!marketFeatured} onPress={() => setMarketFeatured((value) => !value)} />
+          <PrimaryButton title={marketImageUrl ? 'Zmień grafikę' : 'Dodaj grafikę'} secondary onPress={() => void (async () => { const image = await chooseImage(); if (image) setMarketImageUrl(image); })()} />
+        </View>
+        {marketImageUrl ? <Image source={{ uri: marketImageUrl }} style={{ height: 150, width: '100%', borderRadius: 13, backgroundColor: C.surface2 }} resizeMode="contain" /> : null}
+        {marketImageUrl ? <PrimaryButton title="Usuń grafikę" secondary danger onPress={() => setMarketImageUrl(null)} /> : null}
+        <Field label="Początek oferty · ISO (opcjonalnie)" value={marketStartsAt} onChangeText={setMarketStartsAt} placeholder="2026-12-20T12:00:00.000Z" />
+        <Field label="Koniec oferty · ISO (opcjonalnie)" value={marketEndsAt} onChangeText={setMarketEndsAt} placeholder="2026-12-31T23:59:00.000Z" />
+        <Field label="Bonusy · JSON (daily / weekly / monthly / event)" value={marketBonusConfig} onChangeText={setMarketBonusConfig} multiline placeholder="{}" />
+        <PrimaryButton title={marketEditId ? 'Zapisz zmiany przedmiotu' : 'Dodaj przedmiot'} onPress={() => {
+          try {
+            const bonusConfig = JSON.parse(marketBonusConfig);
+            const price = Number(marketPrice);
+            if (!marketName.trim() || !Number.isInteger(price) || price < 1 || price > 100000) {
+              Alert.alert('Nieprawidłowe dane', 'Podaj nazwę oraz całkowitą cenę od 1 do 100 000 BrawlCoins.');
+              return;
+            }
+            void performAction('/api/admin/market', 'POST', {
+              action: 'save', id: marketEditId || undefined, name: marketName.trim(),
+              description: marketDescription.trim(), category: marketCategory, rarity: marketRarity,
+              price, emoji: marketEmoji.trim() || '✨', imageUrl: marketImageUrl,
+              bonusConfig, offerType: marketOfferType, featured: marketFeatured,
+              startsAt: marketStartsAt || null, endsAt: marketEndsAt || null,
+            }, 'Przedmiot został zapisany.');
+          } catch {
+            Alert.alert('Nieprawidłowy JSON', 'Popraw konfigurację bonusów.');
+          }
+        }} disabled={actionBusy || !marketName.trim()} />
+      </Panel>
+      <SectionHeading title="Przedmioty w Market" subtitle={asArray(data?.items).length + ' pozycji'} />
+      {asArray(data?.items).map((item, index) => <RecordCard key={String(item.id || index)} item={item} index={index}
+        action={() => beginEdit(item)} actionTitle="Edytuj przedmiot" />)}
+      <Panel>
+        <Text style={styles.cardTitle}>Archiwizacja ofert</Text>
+        <Text style={styles.mutedText}>Archiwizacja wyłącza ofertę, ale nie usuwa historii zakupów ani przedmiotów posiadanych przez graczy.</Text>
+        {asArray(data?.items).filter((item) => item.active !== false).map((item, index) => <View key={'archive-' + String(item.id || index)} style={styles.adminTool}>
+          <View style={styles.flexOne}><Text style={styles.adminToolTitle}>{item.name}</Text><Text style={styles.mutedText}>{item.id}</Text></View>
+          <PrimaryButton title="Archiwizuj" secondary danger onPress={() => Alert.alert('Archiwizować ofertę?', String(item.name), [{ text: 'Anuluj', style: 'cancel' }, { text: 'Archiwizuj', style: 'destructive', onPress: () => void performAction('/api/admin/market', 'POST', { action: 'archive', id: item.id }, 'Oferta została zarchiwizowana.') }])} />
+        </View>)}
+      </Panel>
+    </View>;
+  };
+
   const renderScreenLockAdmin = () => (
     <View style={{ gap: 12 }}>
       <Panel style={{ backgroundColor: '#242424', borderColor: '#454545' }}>
@@ -924,6 +1019,7 @@ export default function App() {
 
   const renderGenericModule = (id: string, data: any) => {
     if (id === 'admin-testers') return renderTestersAdmin(data);
+    if (id === 'admin-market') return renderAdminMarket(data);
     if (id === 'admin-screen-lock') return renderScreenLockAdmin();
     if (id === 'admin-rewards') return renderAdminRewards();
     if (id === 'admin') return renderAdminDashboard(data);
@@ -1396,6 +1492,7 @@ const styles = StyleSheet.create({
   adminToolIcon: { fontSize: 22, width: 32, textAlign: 'center' },
   adminToolTitle: { color: C.text, fontSize: 13, fontWeight: '800' },
   editorToolbar: { gap: 12 },
+  marketOptionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   editorAddRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   editorAddButton: { width: '18%', minWidth: 54, flexGrow: 1, alignItems: 'center', paddingVertical: 10, backgroundColor: C.surface2, borderRadius: 12, borderWidth: 1, borderColor: C.line, gap: 5 },
   editorAddIcon: { color: C.gold, fontSize: 20, fontWeight: '900' },
