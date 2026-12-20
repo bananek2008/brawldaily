@@ -1161,6 +1161,7 @@ const styles = StyleSheet.create({
   errorTitle: { color: C.red, fontWeight: '900', fontSize: 15 },
   successText: { color: C.green, fontSize: 12, fontWeight: '800' },
   pageIntroKicker: { color: C.gold, fontSize: 10, letterSpacing: 1.5, fontWeight: '900' },
+  eyebrow: { color: C.gold, fontSize: 9, letterSpacing: 1.4, fontWeight: '900' },
   seasonCard: { backgroundColor: '#1C2945', borderColor: '#3D5A8D' },
   progressTrack: { height: 9, borderRadius: 9, backgroundColor: '#0E1728', overflow: 'hidden' },
   progressFill: { height: 9, borderRadius: 9, backgroundColor: C.gold },
