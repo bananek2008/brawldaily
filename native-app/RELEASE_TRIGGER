@@ -1,0 +1,4 @@
+BrawlDaily native Expo Android release workflow trigger.
+
+The Android app is built from native-app/ with Expo prebuild.
+The generated android/ directory is intentionally not committed.
