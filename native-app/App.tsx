@@ -48,16 +48,16 @@ const MODULES: ModuleDefinition[] = [
   { id: 'admin-market', title: 'Zarządzanie Marketem', description: 'Przedmioty, ceny i oferty.', route: '/api/admin/market', icon: '🛒', adminOnly: true },
   { id: 'admin-rewards', title: 'Konfiguracja nagród', description: 'Ustawienia systemu Dropów i Boxów.', route: '/api/admin/rewards', icon: '🎁', adminOnly: true },
   { id: 'admin-season-content', title: 'Zadania i kosmetyki sezonowe', description: 'Treści i nagrody karnetu.', route: '/api/admin/seasons/features', icon: '✨', adminOnly: true },
-  { id: 'admin-navigation', title: 'Edytor nawigacji', description: 'Widoczność i nazwy elementów menu.', route: '/api/nav-config', icon: '🧭', adminOnly: true },
+  { id: 'admin-navigation', title: 'Edytor nawigacji', description: 'Widoczność i nazwy elementów menu.', route: '/api/nav-config', postRoute: '/api/admin/nav-config', icon: '🧭', adminOnly: true },
   { id: 'admin-reward-assets', title: 'Grafiki nagród', description: 'Grafiki przedmiotów i nagród.', route: '/api/admin/reward-assets', icon: '🖼️', adminOnly: true },
-  { id: 'admin-site-assets', title: 'Grafiki aplikacji', description: 'Logo i wspólne zasoby graficzne.', route: '/api/site-assets', icon: '🎨', adminOnly: true },
+  { id: 'admin-site-assets', title: 'Grafiki aplikacji', description: 'Logo i wspólne zasoby graficzne.', route: '/api/site-assets', postRoute: '/api/admin/site-assets', icon: '🎨', adminOnly: true },
   { id: 'admin-brawlers', title: 'Grafiki Brawlerów', description: 'Grafiki i etykiety postaci.', route: '/api/admin/brawlers', icon: '⭐', adminOnly: true },
 ];
 
 const ADMIN_IDS = MODULES.filter((m) => m.adminOnly).map((m) => m.id);
 const HOME_SHORTCUTS = ['missions', 'achievements', 'rewards', 'wallet', 'market', 'seasons'];
 
-type Screen = 'home' | 'login' | 'signup' | 'module' | 'editor';
+type Screen = 'home' | 'login' | 'signup' | 'module' | 'editor' | 'password';
 type Bundle = { data: any; catalog?: any; tasks?: any; cosmetics?: any; ended?: any };
 type ScreenLock = { enabled?: boolean; heading?: string; message?: string; imageDataUrl?: string; endsAt?: string };
 
@@ -245,6 +245,7 @@ export default function App() {
   const [authName, setAuthName] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [testerCurrentPassword, setTesterCurrentPassword] = useState('');
   const [testerPassword, setTesterPassword] = useState('');
   const [testerPasswordAgain, setTesterPasswordAgain] = useState('');
   const [adminTesterEmail, setAdminTesterEmail] = useState('');
@@ -330,7 +331,7 @@ export default function App() {
         const result = await refreshMe();
         if (result.authenticated) {
           await loadHomeStats();
-          if (result.mustChangePassword) setScreen('module');
+          if (result.mustChangePassword) setScreen('password');
           else setScreen('home');
         } else {
           setScreen('login');
@@ -403,7 +404,7 @@ export default function App() {
       const current = await refreshMe();
       if (!current.authenticated) throw new Error('Serwer nie potwierdził zalogowania.');
       await loadHomeStats();
-      setScreen(current.mustChangePassword ? 'module' : 'home');
+      setScreen(current.mustChangePassword ? 'password' : 'home');
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'Nie udało się zalogować.');
     } finally {
@@ -440,15 +441,15 @@ export default function App() {
   };
 
   const submitTesterPassword = async () => {
-    if (testerPassword.length < 8 || testerPassword !== testerPasswordAgain) {
+    if (!testerCurrentPassword || testerPassword.length < 8 || testerPassword !== testerPasswordAgain) {
       Alert.alert('Nieprawidłowe hasło', 'Wpisz dwa identyczne hasła o długości co najmniej 8 znaków.');
       return;
     }
     setActionBusy(true);
     try {
-      await api('/api/auth/change-password', 'POST', { newPassword: testerPassword });
-      await api('/api/tester/password', 'POST', { password: testerPassword });
-      setTesterPassword(''); setTesterPasswordAgain('');
+      await api('/api/auth/change-password', 'POST', { currentPassword: testerCurrentPassword, newPassword: testerPassword, revokeOtherSessions: true });
+      await api('/api/tester/password', 'POST', { changed: true });
+      setTesterCurrentPassword(''); setTesterPassword(''); setTesterPasswordAgain('');
       const current = await refreshMe();
       if (current.authenticated) setScreen('home');
       Alert.alert('Hasło zmienione', 'Możesz już korzystać z BrawlDaily.');
@@ -504,9 +505,9 @@ export default function App() {
     });
   };
 
-  const addEditorElement = (type: 'text' | 'button' | 'panel' | 'shape' | 'image') => {
+  const addEditorElement = (type: 'text' | 'button' | 'panel' | 'shape' | 'image', image: string | null = null) => {
     const id = 'builder:' + Date.now() + '-' + Math.floor(Math.random() * 9999);
-    const created: any = { type, text: type === 'button' ? 'Nowy przycisk' : type === 'image' ? '' : 'Nowy element', x: 26, y: 30, width: type === 'button' ? 190 : 220, height: type === 'panel' ? 120 : 68, image: null, href: '' };
+    const created: any = { type, text: type === 'button' ? 'Nowy przycisk' : type === 'image' ? '' : 'Nowy element', x: 26, y: 30, width: type === 'button' ? 190 : 220, height: type === 'panel' ? 120 : 68, image, href: '' };
     setEditorElements((current) => ({
       ...current,
       [id]: { created, text: created.text, style: { color: '#FFFFFF', backgroundColor: type === 'button' ? '#315FCB' : '#221B2E', fontSize: '16', borderRadius: '14', padding: '10' } },
@@ -550,6 +551,22 @@ export default function App() {
     </KeyboardAvoidingView>
   );
 
+  const renderPasswordChange = () => (
+    <KeyboardAvoidingView style={styles.authWrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={styles.authContent} keyboardShouldPersistTaps="handled">
+        <View style={styles.brandIcon}><Text style={styles.brandStar}>🔐</Text></View>
+        <Text style={styles.authTitle}>Zmień hasło testera</Text>
+        <Text style={styles.authSubtitle}>To konto ma hasło tymczasowe. Ustaw własne hasło, aby przejść dalej do BrawlDaily.</Text>
+        <Panel style={styles.authPanel}>
+          <Field label="Obecne hasło" value={testerCurrentPassword} onChangeText={setTesterCurrentPassword} placeholder="Hasło tymczasowe" secure />
+          <Field label="Nowe hasło" value={testerPassword} onChangeText={setTesterPassword} placeholder="Minimum 8 znaków" secure />
+          <Field label="Powtórz nowe hasło" value={testerPasswordAgain} onChangeText={setTesterPasswordAgain} placeholder="Wpisz ponownie nowe hasło" secure />
+          <PrimaryButton title="Zapisz nowe hasło i kontynuuj" onPress={() => void submitTesterPassword()} disabled={!testerCurrentPassword || testerPassword.length < 8 || testerPassword !== testerPasswordAgain || actionBusy} loading={actionBusy} />
+        </Panel>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+
   const renderHeader = () => (
     <View style={styles.header}>
       <Pressable style={styles.brandButton} onPress={() => { setScreen('home'); setMenuOpen(false); }}>
@@ -558,7 +575,7 @@ export default function App() {
       </Pressable>
       <View style={styles.headerRight}>
         <View style={styles.balancePill}><Text style={styles.balanceIcon}>◈</Text><Text style={styles.balanceText}>{Number(me?.balance ?? 0).toLocaleString('pl-PL')}</Text></View>
-        <Pressable style={[styles.menuButton, menuOpen && styles.menuButtonActive]} onPress={() => setMenuOpen((value) => !value}>
+        <Pressable style={[styles.menuButton, menuOpen && styles.menuButtonActive]} onPress={() => setMenuOpen((value) => !value)}
           <Text style={styles.menuButtonText}>{menuOpen ? '×' : '•••'}</Text>
         </Pressable>
       </View>
@@ -698,25 +715,70 @@ export default function App() {
   };
 
   const renderSeasons = (data: any, tasks: any, cosmetics: any, ended: any) => {
-    const seasons = asArray(data?.seasons);
+    const seasonData = data?.season;
+    const season = seasonData?.season;
+    const levels = asArray(seasonData?.levels);
     const taskItems = asArray(tasks?.tasks);
-    const cosmeticItems = asArray(cosmetics?.cosmetics);
+    const cosmeticItems = asArray(cosmetics?.items);
+    const endedSeason = ended?.season;
+    const progressPercent = seasonData?.nextXp
+      ? Math.max(0, Math.min(100, ((Number(seasonData.xp || 0) - Number(seasonData.currentXp || 0)) /
+          Math.max(1, Number(seasonData.nextXp) - Number(seasonData.currentXp || 0))) * 100))
+      : 100;
     return (
       <View style={{ gap: 12 }}>
-        {seasons.length ? seasons.map((season, index) => <Panel key={String(season.id ?? index)} style={styles.seasonCard}>
-          <Text style={styles.eyebrow}>SEZON BRAWLDAILY</Text><Text style={styles.sectionTitle}>{season.name || 'Aktualny sezon'}</Text>
+        {season ? <Panel style={styles.seasonCard}>
+          <Text style={styles.eyebrow}>SEZON BRAWLDAILY</Text>
+          <Text style={styles.sectionTitle}>{season.name || 'Aktualny sezon'}</Text>
           <Text style={styles.bodyText}>{season.subtitle || 'Zdobywaj XP i odblokowuj kolejne poziomy.'}</Text>
-          <View style={styles.recordFacts}><View style={styles.recordFact}><Text style={styles.recordFactLabel}>Koniec sezonu</Text><Text style={styles.recordFactValue}>{shortDate(season.ends_at)}</Text></View><View style={styles.recordFact}><Text style={styles.recordFactLabel}>Status</Text><Text style={styles.recordFactValue}>{season.paused ? 'Wstrzymany' : season.published ? 'Aktywny' : 'Nieopublikowany'}</Text></View></View>
-          <PrimaryButton title="Otwórz karnet" onPress={() => Alert.alert('Karnet sezonowy', 'Szczegółowy widok karnetu pobiera się z Twojego konta.')} secondary />
-        </Panel>) : <EmptyState title="Brak aktywnego sezonu" message="Nowy sezon pojawi się tutaj po publikacji." />}
-        {taskItems.length ? <><SectionHeading title="Zadania sezonowe" subtitle="Zdobywaj XP za aktywność" />{taskItems.map((task, index) => <RecordCard key={String(task.id ?? index)} item={task} index={index} action={() => void performAction('/api/seasons/tasks', 'POST', { action: 'claim', taskId: task.id }, 'Postęp zadania został odebrany.')} actionTitle="Odbierz XP" actionDisabled={actionBusy || task.claimed === true} />)}</> : null}
-        {cosmeticItems.length ? <><SectionHeading title="Kosmetyki" subtitle="Elementy do odblokowania i wyposażenia" />{cosmeticItems.map((item, index) => <RecordCard key={String(item.id ?? index)} item={item} index={index} action={() => void performAction('/api/seasons/cosmetics', 'POST', { action: 'equip', cosmeticId: item.id }, 'Kosmetyk został wyposażony.')} actionTitle="Wyposaż" actionDisabled={actionBusy} />)}</> : null}
-        {ended && Object.keys(safeObject(ended)).length ? <Panel><SectionHeading title="Zakończony sezon" /><JsonSummary value={ended} /><PrimaryButton title="Odbierz nagrody końcowe" secondary onPress={() => void performAction('/api/seasons/ended', 'POST', { action: 'claim' }, 'Nagrody końcowe zostały odebrane.')} /></Panel> : null}
-        {data?.economy ? <Panel><Text style={styles.cardTitle}>Informacje o ekonomii sezonu</Text><JsonSummary value={data.economy} /></Panel> : null}
+          <View style={styles.metricsGrid}>
+            <Metric label="POZIOM" value={seasonData.level || 1} accent />
+            <Metric label="ŁĄCZNE XP" value={Number(seasonData.xp || 0).toLocaleString('pl-PL')} />
+          </View>
+          <View style={styles.progressTrack}><View style={[styles.progressFill, { width: progressPercent + '%' }]} /></View>
+          <Text style={styles.mutedText}>{seasonData.nextXp ? 'Do następnego poziomu: ' + Math.max(0, Number(seasonData.nextXp) - Number(seasonData.xp || 0)) + ' XP' : 'Maksymalny poziom sezonu.'}</Text>
+          <View style={styles.recordFacts}>
+            <View style={styles.recordFact}><Text style={styles.recordFactLabel}>Koniec sezonu</Text><Text style={styles.recordFactValue}>{shortDate(season.ends_at)}</Text></View>
+            <View style={styles.recordFact}><Text style={styles.recordFactLabel}>Ścieżka Premium</Text><Text style={styles.recordFactValue}>{seasonData.premium ? 'Aktywna' : 'Nieaktywna'}</Text></View>
+          </View>
+        </Panel> : <EmptyState title="Brak aktywnego sezonu" message="Nowy sezon pojawi się tutaj po publikacji." />}
+        {levels.length ? <>
+          <SectionHeading title="Nagrody karnetu" subtitle={levels.length + ' poziomów · ścieżka darmowa i Premium'} />
+          {levels.slice(0, 60).map((level, index) => {
+            const ready = Number(seasonData?.xp || 0) >= Number(level.xp_required || 0);
+            const free = safeObject(level.free_reward);
+            const premium = safeObject(level.premium_reward);
+            const freeText = pickText(free, ['name'], free.type === 'brawlcoins' ? String(free.amount || 0) + ' BrawlCoins' : titleFromKey(String(free.type || 'Nagroda')));
+            const premiumText = pickText(premium, ['name'], premium.type === 'brawlcoins' ? String(premium.amount || 0) + ' BrawlCoins' : titleFromKey(String(premium.type || 'Nagroda')));
+            return <Panel key={'season-level-' + level.level} style={styles.levelCard}>
+              <View style={styles.levelHeader}><Text style={styles.levelNumber}>POZIOM {level.level}</Text><Text style={styles.mutedText}>{Number(level.xp_required || 0).toLocaleString('pl-PL')} XP</Text></View>
+              <View style={styles.levelReward}><Text style={styles.levelTrack}>DARMOWA</Text><Text style={styles.levelRewardName}>{freeText}</Text></View>
+              <View style={styles.levelRewardPremium}><Text style={styles.levelTrackPremium}>PREMIUM</Text><Text style={styles.levelRewardName}>{premiumText}</Text></View>
+              <View style={styles.levelActions}>
+                <PrimaryButton title={level.freeClaimed ? 'Odebrano' : ready ? 'Odbierz darmową' : 'Zablokowana'} secondary onPress={() => void performAction('/api/seasons/rewards/claim', 'POST', { level: Number(level.level), track: 'free' }, 'Darmowa nagroda została odebrana.')} disabled={!ready || level.freeClaimed || actionBusy} />
+                {seasonData.premium ? <PrimaryButton title={level.premiumClaimed ? 'Odebrano Premium' : ready ? 'Odbierz Premium' : 'Zablokowana'} onPress={() => void performAction('/api/seasons/rewards/claim', 'POST', { level: Number(level.level), track: 'premium' }, 'Nagroda Premium została odebrana.')} disabled={!ready || level.premiumClaimed || actionBusy} /> : null}
+              </View>
+            </Panel>;
+          })}
+        </> : null}
+        {taskItems.length ? <>
+          <SectionHeading title="Zadania sezonowe" subtitle="Wykonuj aktywności, aby zdobywać XP." />
+          {taskItems.map((task, index) => <RecordCard key={String(task.id ?? index)} item={{ ...task, progress: String(task.progress ?? 0) + ' / ' + String(task.target_count ?? 0), status: task.claimed ? 'Odebrano' : task.locked ? 'Zablokowane' : task.complete ? 'Gotowe' : 'W trakcie' }} index={index}
+            action={() => void performAction('/api/seasons/tasks', 'POST', { taskId: task.id }, 'Odebrano XP za zadanie.')}
+            actionTitle={task.claimed ? 'Odebrano' : task.locked ? 'Zablokowane' : task.complete ? 'Odbierz XP' : 'W trakcie'}
+            actionDisabled={actionBusy || task.claimed === true || task.locked === true || task.complete !== true} />)}
+        </> : null}
+        {cosmeticItems.length ? <>
+          <SectionHeading title="Kosmetyki" subtitle="Odblokowane przedmioty można wyposażyć." />
+          {cosmeticItems.map((item, index) => <RecordCard key={String(item.id ?? index)} item={item} index={index}
+            action={() => void performAction('/api/seasons/cosmetics', 'PATCH', { slot: item.category, cosmeticId: item.id }, 'Kosmetyk został wyposażony.')}
+            actionTitle={item.equipped_slot ? 'Wyposażono · ' + item.equipped_slot : item.owned ? 'Wyposaż' : 'Nieodblokowany'}
+            actionDisabled={actionBusy || !item.owned || !item.equippable || !!item.equipped_slot} />)}
+        </> : null}
+        {endedSeason ? <Panel><SectionHeading title="Nagrody z zakończonego sezonu" subtitle={endedSeason.name} /><JsonSummary value={ended?.rewards} /><PrimaryButton title="Odbierz nagrody końcowe" secondary onPress={() => void performAction('/api/seasons/ended', 'POST', { seasonId: endedSeason.id }, 'Nagrody końcowe zostały odebrane.')} /></Panel> : null}
       </View>
     );
   };
-
   const renderTestersAdmin = (data: any) => (
     <View style={{ gap: 12 }}>
       <Panel>
@@ -796,7 +858,7 @@ export default function App() {
           <PrimaryButton title="Wyślij zmianę" onPress={() => {
             try {
               const payload = JSON.parse(adminJsonPayload);
-              void performAction(activeModule?.route || '', 'POST', payload, 'Zmiana została zapisana.');
+              void performAction(activeModule?.postRoute || activeModule?.route || '', 'POST', payload, 'Zmiana została zapisana.');
             } catch {
               Alert.alert('Nieprawidłowy JSON', 'Popraw treść żądania i spróbuj ponownie.');
             }
@@ -898,7 +960,7 @@ export default function App() {
           <Text style={styles.cardTitle}>Dodaj element</Text>
           <View style={styles.editorAddRow}>
             {(['text', 'button', 'panel', 'shape', 'image'] as const).map((type) => (
-              <Pressable key={type} onPress={() => type === 'image' ? void (async () => { const image = await chooseImage(); if (image) { addEditorElement('image'); } })() : addEditorElement(type)} style={styles.editorAddButton}>
+              <Pressable key={type} onPress={() => type === 'image' ? void (async () => { const image = await chooseImage(); if (image) addEditorElement('image', image); })() : addEditorElement(type)} style={styles.editorAddButton}>
                 <Text style={styles.editorAddIcon}>{type === 'text' ? 'T' : type === 'button' ? '▣' : type === 'panel' ? '▤' : type === 'shape' ? '◯' : '▧'}</Text>
                 <Text style={styles.editorAddLabel}>{type === 'text' ? 'Tekst' : type === 'button' ? 'Przycisk' : type === 'panel' ? 'Panel' : type === 'shape' ? 'Kształt' : 'Obraz'}</Text>
               </Pressable>
@@ -976,6 +1038,9 @@ export default function App() {
 
   if (!me?.authenticated || screen === 'login' || screen === 'signup') {
     return <SafeAreaView style={styles.safeArea}><StatusBar barStyle="light-content" backgroundColor={C.bg} />{renderAuth()}</SafeAreaView>;
+  }
+  if (screen === 'password') {
+    return <SafeAreaView style={styles.safeArea}><StatusBar barStyle="light-content" backgroundColor={C.bg} />{renderPasswordChange()}</SafeAreaView>;
   }
 
   return (
@@ -1097,6 +1162,17 @@ const styles = StyleSheet.create({
   successText: { color: C.green, fontSize: 12, fontWeight: '800' },
   pageIntroKicker: { color: C.gold, fontSize: 10, letterSpacing: 1.5, fontWeight: '900' },
   seasonCard: { backgroundColor: '#1C2945', borderColor: '#3D5A8D' },
+  progressTrack: { height: 9, borderRadius: 9, backgroundColor: '#0E1728', overflow: 'hidden' },
+  progressFill: { height: 9, borderRadius: 9, backgroundColor: C.gold },
+  levelCard: { padding: 12, gap: 8 },
+  levelHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  levelNumber: { color: C.gold, fontSize: 11, fontWeight: '900' },
+  levelReward: { backgroundColor: '#1B2A42', borderRadius: 11, padding: 10, gap: 4 },
+  levelRewardPremium: { backgroundColor: '#30253C', borderRadius: 11, padding: 10, gap: 4 },
+  levelTrack: { color: C.green, fontWeight: '900', fontSize: 9, letterSpacing: 0.8 },
+  levelTrackPremium: { color: C.gold, fontWeight: '900', fontSize: 9, letterSpacing: 0.8 },
+  levelRewardName: { color: C.text, fontSize: 12, fontWeight: '800' },
+  levelActions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   menuPanel: { position: 'absolute', top: 72, right: 12, left: 12, zIndex: 50, elevation: 18, backgroundColor: '#171323' },
   menuTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: C.line },
   menuTitle: { color: C.text, fontSize: 17, fontWeight: '900' },
