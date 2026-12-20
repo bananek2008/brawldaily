@@ -15,6 +15,7 @@ export type ModuleDefinition = {
   title: string;
   description: string;
   route: string;
+  postRoute?: string;
   icon: string;
   adminOnly?: boolean;
   testerOnly?: boolean;
