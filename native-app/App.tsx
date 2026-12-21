@@ -166,6 +166,38 @@ function formatCountdown(endValue: string | undefined, now: number): string {
 type Screen = 'home' | 'login' | 'signup' | 'module' | 'editor' | 'password';
 type Bundle = { data: any; catalog?: any; tasks?: any; cosmetics?: any; ended?: any };
 type ScreenLock = { enabled?: boolean; heading?: string; message?: string; imageDataUrl?: string; endsAt?: string };
+type ProfileFormState = {
+  displayName: string;
+  username: string;
+  bio: string;
+  visProfile: 'public' | 'friends' | 'private';
+  visBc: 'public' | 'friends' | 'private';
+  visStats: 'public' | 'friends' | 'private';
+  visAchievements: 'public' | 'friends' | 'private';
+};
+type InventoryLoadout = {
+  pinIds: string[];
+  sprayIds: string[];
+  profileIconId: string | null;
+  titleId: string | null;
+  profileThemeId: string | null;
+};
+const EMPTY_PROFILE_FORM: ProfileFormState = {
+  displayName: '',
+  username: '',
+  bio: '',
+  visProfile: 'public',
+  visBc: 'public',
+  visStats: 'public',
+  visAchievements: 'public',
+};
+const EMPTY_INVENTORY_LOADOUT: InventoryLoadout = {
+  pinIds: [],
+  sprayIds: [],
+  profileIconId: null,
+  titleId: null,
+  profileThemeId: null,
+};
 
 async function api(path: string, method: string = 'GET', payload?: unknown): Promise<any> {
   const cookie = await authClient.getCookie();
@@ -379,6 +411,19 @@ export default function App() {
   const [lockEndsAt, setLockEndsAt] = useState(new Date(Date.now() + 86400000).toISOString());
   const [lockImage, setLockImage] = useState<string | null>(null);
   const [adminJsonPayload, setAdminJsonPayload] = useState('{}');
+  const [connectTag, setConnectTag] = useState('');
+  const [friendUsername, setFriendUsername] = useState('');
+  const [favoriteKind, setFavoriteKind] = useState('brawler');
+  const [favoriteItemId, setFavoriteItemId] = useState('');
+  const [favoriteLabel, setFavoriteLabel] = useState('');
+  const [reportTargetType, setReportTargetType] = useState('profile');
+  const [reportTargetId, setReportTargetId] = useState('');
+  const [reportReason, setReportReason] = useState('');
+  const [rankingScope, setRankingScope] = useState('global');
+  const [analyticsDays, setAnalyticsDays] = useState('30');
+  const [profileForm, setProfileForm] = useState<ProfileFormState>(EMPTY_PROFILE_FORM);
+  const [inventoryLoadout, setInventoryLoadout] = useState<InventoryLoadout>(EMPTY_INVENTORY_LOADOUT);
+  const [accountDeleteConfirmation, setAccountDeleteConfirmation] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
   const [editorLoading, setEditorLoading] = useState(false);
   const [editorSaving, setEditorSaving] = useState(false);
@@ -453,8 +498,35 @@ export default function App() {
     setModuleLoading(true);
     setModuleError('');
     try {
-      const data = await api(definition.route);
+      const moduleRoute = id === 'rankings'
+        ? '/api/rankings?scope=' + encodeURIComponent(rankingScope)
+        : id === 'analytics'
+          ? '/api/analytics?days=' + encodeURIComponent(analyticsDays)
+          : definition.route;
+      const data = await api(moduleRoute);
       const bundle: Bundle = { data };
+      if (id === 'profile') {
+        const profile = safeObject(data?.profile);
+        setProfileForm({
+          displayName: String(profile.display_name || ''),
+          username: String(profile.username || ''),
+          bio: String(profile.bio || ''),
+          visProfile: profile.vis_profile === 'friends' || profile.vis_profile === 'private' ? profile.vis_profile : 'public',
+          visBc: profile.vis_bc === 'friends' || profile.vis_bc === 'private' ? profile.vis_bc : 'public',
+          visStats: profile.vis_stats === 'friends' || profile.vis_stats === 'private' ? profile.vis_stats : 'public',
+          visAchievements: profile.vis_achievements === 'friends' || profile.vis_achievements === 'private' ? profile.vis_achievements : 'public',
+        });
+      }
+      if (id === 'inventory') {
+        const equipped = safeObject(data?.equipped);
+        setInventoryLoadout({
+          pinIds: asArray(equipped.pinIds).filter((value): value is string => typeof value === 'string'),
+          sprayIds: asArray(equipped.sprayIds).filter((value): value is string => typeof value === 'string'),
+          profileIconId: typeof equipped.profileIconId === 'string' ? equipped.profileIconId : null,
+          titleId: typeof equipped.titleId === 'string' ? equipped.titleId : null,
+          profileThemeId: typeof equipped.profileThemeId === 'string' ? equipped.profileThemeId : null,
+        });
+      }
       if (id === 'admin-screen-lock') {
         const config = safeObject(data?.config);
         setLockEnabled(config.enabled === true);
@@ -497,7 +569,7 @@ export default function App() {
     } finally {
       setModuleLoading(false);
     }
-  }, []);
+  }, [rankingScope, analyticsDays]);
 
   useEffect(() => {
     let mounted = true;
@@ -1459,6 +1531,47 @@ export default function App() {
   );
 
   const renderGenericModule = (id: string, data: any) => {
+    const runFriendAction = (action: string, idValue?: number, username?: string) => {
+      const payload: Record<string, unknown> = { action };
+      if (typeof idValue === 'number' && idValue > 0) payload.id = idValue;
+      if (username) payload.username = username.trim();
+      void performAction('/api/friends', 'POST', payload, 'Zaktualizowano listę znajomych.');
+    };
+
+    const toggleInventoryItem = (itemId: string, category: string) => {
+      setInventoryLoadout((current) => {
+        if (category === 'pin' || category === 'spray') {
+          const key = category === 'pin' ? 'pinIds' : 'sprayIds';
+          const selected = current[key];
+          if (selected.includes(itemId)) {
+            return { ...current, [key]: selected.filter((value) => value !== itemId) };
+          }
+          if (selected.length >= 3) {
+            Alert.alert('Limit wyposażenia', category === 'pin' ? 'Możesz założyć maksymalnie 3 piny.' : 'Możesz założyć maksymalnie 3 spraye.');
+            return current;
+          }
+          return { ...current, [key]: [...selected, itemId] };
+        }
+        const key = category === 'profile_icon' ? 'profileIconId'
+          : category === 'title' ? 'titleId'
+            : category === 'profile_theme' ? 'profileThemeId' : null;
+        if (!key) {
+          Alert.alert('Nieobsługiwany przedmiot', 'Tego typu przedmiotu nie można założyć.');
+          return current;
+        }
+        return { ...current, [key]: current[key] === itemId ? null : itemId };
+      });
+    };
+
+    const isInventoryItemEquipped = (itemId: string, category: string) => {
+      if (category === 'pin') return inventoryLoadout.pinIds.includes(itemId);
+      if (category === 'spray') return inventoryLoadout.sprayIds.includes(itemId);
+      if (category === 'profile_icon') return inventoryLoadout.profileIconId === itemId;
+      if (category === 'title') return inventoryLoadout.titleId === itemId;
+      if (category === 'profile_theme') return inventoryLoadout.profileThemeId === itemId;
+      return false;
+    };
+
     if (id === 'admin-testers') return renderTestersAdmin(data);
     if (id === 'admin-market') return renderAdminMarket(data);
     if (id === 'admin-screen-lock') return renderScreenLockAdmin();
@@ -1572,11 +1685,402 @@ export default function App() {
         </Panel>
       </View>;
     }
+    if (id === 'connect') {
+      const linked = data?.linked && typeof data.linked === 'object' ? data.linked : null;
+      const status = String(linked?.status || 'unverified');
+      const statusLabel = status === 'verified' ? 'Zweryfikowane' : status === 'pending' ? 'Oczekuje na zmianę ikony' : 'Wymaga weryfikacji';
+      return (
+        <View style={{ gap: 12 }}>
+          {!linked ? (
+            <Panel>
+              <SectionHeading title="Połącz konto Brawl Stars" subtitle="Podaj tag gracza, aby zsynchronizować prawdziwe statystyki i postępy." />
+              <Field label="Tag gracza" value={connectTag} onChangeText={setConnectTag} placeholder="#ABC123XYZ" autoCapitalize="characters" />
+              <PrimaryButton title="Znajdź i połącz konto" onPress={() => {
+                const tag = connectTag.trim().toUpperCase().replace(/#/g, '').replace(/O/g, '0');
+                if (!/^[0289PYLQGRJCUV]{3,15}$/.test(tag)) {
+                  Alert.alert('Nieprawidłowy tag', 'Sprawdź tag Brawl Stars. Znak # jest opcjonalny.');
+                  return;
+                }
+                void performAction('/api/connect', 'POST', { tag }, 'Połączono konto Brawl Stars.');
+              }} disabled={!connectTag.trim() || actionBusy} />
+              <Text style={styles.mutedText}>Po połączeniu rozpoczniesz weryfikację własności przez zmianę ikony profilu w grze.</Text>
+            </Panel>
+          ) : (
+            <>
+              <Panel>
+                <View style={styles.accountRow}>
+                  <View style={styles.avatarLarge}><Text style={styles.avatarLargeText}>★</Text></View>
+                  <View style={styles.flexOne}>
+                    <Text style={styles.accountName}>{String(linked.name || 'Połączone konto')}</Text>
+                    <Text style={styles.mutedText}>#{String(linked.tag || '')}</Text>
+                  </View>
+                  <View style={[styles.goodBadge, status !== 'verified' && { backgroundColor: '#3B2C19' }]}>
+                    <Text style={[styles.goodBadgeText, status !== 'verified' && { color: C.gold }]}>{statusLabel.toUpperCase()}</Text>
+                  </View>
+                </View>
+                <View style={styles.metricsGrid}>
+                  <Metric label="PUCHARKI" value={Number(linked.trophies || 0).toLocaleString('pl-PL')} accent />
+                  <Metric label="POZIOM XP" value={Number(linked.expLevel || 0)} />
+                </View>
+                <Text style={styles.mutedText}>Klub: {String(linked.clubName || 'Brak klubu')}</Text>
+                <Text style={styles.mutedText}>Ostatnia synchronizacja: {shortDate(linked.refreshedAt || linked.lastSyncAt) || 'Brak danych'}</Text>
+              </Panel>
+              {status === 'verified' ? (
+                <Panel>
+                  <SectionHeading title="Synchronizacja" subtitle="Odśwież dane gracza z API Brawl Stars." />
+                  <PrimaryButton title="Synchronizuj konto teraz" onPress={() => void performAction('/api/sync', 'POST', {}, 'Synchronizacja konta została zakończona.')} disabled={actionBusy} />
+                </Panel>
+              ) : (
+                <Panel>
+                  <SectionHeading title="Weryfikacja własności" subtitle="Potwierdź, że to Twoje konto, zmieniając ikonę profilu w grze." />
+                  {status === 'pending' ? <Text style={styles.mutedText}>Zmień ikonę profilu w Brawl Stars, wróć tutaj i sprawdź, czy zmiana została wykryta.</Text> : <Text style={styles.mutedText}>Najpierw rozpocznij weryfikację, potem zmień ikonę profilu w grze.</Text>}
+                  <PrimaryButton title={status === 'pending' ? 'Sprawdź zmianę ikony' : 'Rozpocznij weryfikację'} onPress={() => void performAction('/api/connect/verify', 'POST', { action: status === 'pending' ? 'check' : 'start' }, status === 'pending' ? 'Sprawdzono ikonę profilu.' : 'Rozpoczęto weryfikację.')} disabled={actionBusy} />
+                </Panel>
+              )}
+              <PrimaryButton title="Rozłącz konto Brawl Stars" secondary danger onPress={() => Alert.alert('Rozłączyć konto?', 'Historia i saldo BrawlDaily pozostaną na koncie.', [
+                { text: 'Anuluj', style: 'cancel' },
+                { text: 'Rozłącz', style: 'destructive', onPress: () => void performAction('/api/connect', 'DELETE', {}, 'Rozłączono konto Brawl Stars.') },
+              ])} disabled={actionBusy} />
+            </>
+          )}
+        </View>
+      );
+    }
+
+    if (id === 'inventory') {
+      const items = asArray(data?.items);
+      return (
+        <View style={{ gap: 12 }}>
+          <Panel>
+            <SectionHeading title="Aktywne wyposażenie" subtitle="Wybierz przedmioty, które mają być przypisane do profilu." />
+            <View style={styles.recordFacts}>
+              <View style={styles.recordFact}><Text style={styles.recordFactLabel}>Piny</Text><Text style={styles.recordFactValue}>{inventoryLoadout.pinIds.length} / 3</Text></View>
+              <View style={styles.recordFact}><Text style={styles.recordFactLabel}>Spraye</Text><Text style={styles.recordFactValue}>{inventoryLoadout.sprayIds.length} / 3</Text></View>
+            </View>
+            <Text style={styles.mutedText}>Wyposażenie profilu zapisuje się po naciśnięciu przycisku.</Text>
+            <PrimaryButton title="Zapisz wyposażenie" onPress={() => void performAction('/api/inventory', 'PATCH', inventoryLoadout, 'Zapisano wyposażenie profilu.')} disabled={actionBusy} />
+          </Panel>
+          {items.length ? items.map((item, index) => {
+            const itemId = String(item.id || '');
+            const category = String(item.category || '');
+            const equipped = isInventoryItemEquipped(itemId, category);
+            return (
+              <Panel key={itemId || String(index)}>
+                <View style={styles.accountRow}>
+                  {typeof item.image_url === 'string' && (item.image_url.startsWith('http') || item.image_url.startsWith('data:image'))
+                    ? <Image source={{ uri: item.image_url }} style={styles.inventoryImage} resizeMode="contain" />
+                    : <Text style={{ fontSize: 28, width: 42, textAlign: 'center' }}>{String(item.emoji || '✦')}</Text>}
+                  <View style={styles.flexOne}>
+                    <Text style={styles.cardTitle}>{String(item.name || 'Przedmiot')}</Text>
+                    <Text style={styles.mutedText}>{String(item.description || '')}</Text>
+                    <Text style={styles.eyebrow}>{category} · {String(item.rarity || '—')}</Text>
+                  </View>
+                </View>
+                <PrimaryButton title={equipped ? 'Zdejmij przedmiot' : 'Załóż przedmiot'} secondary onPress={() => toggleInventoryItem(itemId, category)} disabled={!itemId} />
+              </Panel>
+            );
+          }) : <EmptyState title="Pusty ekwipunek" message="Przedmioty kupione lub zdobyte w nagrodach pojawią się tutaj." />}
+          <Panel>
+            <Text style={styles.cardTitle}>Dodatkowe premie</Text>
+            <JsonSummary value={{ bonuses: data?.bonuses, activeEvents: data?.activeEvents }} />
+          </Panel>
+        </View>
+      );
+    }
+
+    if (id === 'rankings') {
+      const scopes = [
+        { id: 'global', label: 'Globalny' },
+        { id: 'friends', label: 'Znajomi' },
+        { id: 'weekly', label: 'Tydzień' },
+        { id: 'monthly', label: 'Miesiąc' },
+        { id: 'seasonal', label: 'Sezon' },
+      ];
+      const rows = asArray(data?.items);
+      return (
+        <View style={{ gap: 12 }}>
+          <Panel>
+            <SectionHeading title="Rankingi BrawlDaily" subtitle="Porównuj zdobyte BrawlCoins w różnych okresach." />
+            <View style={styles.chipRow}>
+              {scopes.map((scope) => (
+                <Pressable key={scope.id} onPress={() => setRankingScope(scope.id)} style={[styles.scopeChip, rankingScope === scope.id && styles.scopeChipActive]}>
+                  <Text style={[styles.scopeChipText, rankingScope === scope.id && styles.scopeChipTextActive]}>{scope.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={styles.mutedText}>Zakres: {scopes.find((scope) => scope.id === String(data?.scope || rankingScope))?.label || rankingScope}</Text>
+          </Panel>
+          {rows.length ? rows.map((row, index) => (
+            <Panel key={String(row.username || index)}>
+              <View style={styles.accountRow}>
+                <Text style={[styles.rankNumber, row.me && { color: C.gold }]}>#{String(row.rank || index + 1)}</Text>
+                <View style={styles.flexOne}>
+                  <Text style={styles.cardTitle}>{String(row.displayName || row.username || 'Gracz')}</Text>
+                  <Text style={styles.mutedText}>@{String(row.username || '')}</Text>
+                </View>
+                <Text style={styles.rankScore}>{Number(row.score || 0).toLocaleString('pl-PL')} BC</Text>
+              </View>
+            </Panel>
+          )) : <EmptyState title="Brak wyników" message="W tym rankingu nie ma jeszcze graczy do wyświetlenia." />}
+        </View>
+      );
+    }
+
+    if (id === 'friends') {
+      const groups = [
+        { key: 'incoming', title: 'Otrzymane zaproszenia', action: true },
+        { key: 'friends', title: 'Twoi znajomi', action: true },
+        { key: 'outgoing', title: 'Wysłane zaproszenia', action: true },
+        { key: 'blocked', title: 'Zablokowani użytkownicy', action: true },
+      ];
+      return (
+        <View style={{ gap: 12 }}>
+          <Panel>
+            <SectionHeading title="Dodaj znajomego" subtitle="Wpisz nazwę użytkownika BrawlDaily." />
+            <Field label="Nazwa użytkownika" value={friendUsername} onChangeText={setFriendUsername} placeholder="np. gracz_123" autoCapitalize="none" />
+            <PrimaryButton title="Wyślij zaproszenie" onPress={() => {
+              if (!friendUsername.trim()) return;
+              runFriendAction('request', undefined, friendUsername);
+              setFriendUsername('');
+            }} disabled={!friendUsername.trim() || actionBusy} />
+          </Panel>
+          {groups.map((group) => {
+            const rows = asArray(data?.[group.key]);
+            return (
+              <Panel key={group.key}>
+                <SectionHeading title={group.title} subtitle={rows.length + ' pozycji'} />
+                {rows.length ? rows.map((row, index) => (
+                  <View key={String(row.id || index)} style={styles.friendRow}>
+                    <View style={styles.flexOne}>
+                      <Text style={styles.cardTitle}>{String(row.display_name || row.username || 'Użytkownik')}</Text>
+                      <Text style={styles.mutedText}>@{String(row.username || '')}</Text>
+                    </View>
+                    {group.key === 'incoming' ? (
+                      <View style={styles.friendActions}>
+                        <PrimaryButton title="Akceptuj" onPress={() => runFriendAction('accept', Number(row.id))} disabled={actionBusy} />
+                        <PrimaryButton title="Odrzuć" secondary danger onPress={() => runFriendAction('decline', Number(row.id))} disabled={actionBusy} />
+                      </View>
+                    ) : group.key === 'friends' ? (
+                      <View style={styles.friendActions}>
+                        <PrimaryButton title="Usuń" secondary onPress={() => runFriendAction('remove', Number(row.id))} disabled={actionBusy} />
+                        <PrimaryButton title="Zablokuj" secondary danger onPress={() => runFriendAction('block', undefined, String(row.username || ''))} disabled={actionBusy} />
+                      </View>
+                    ) : group.key === 'outgoing' ? (
+                      <PrimaryButton title="Anuluj" secondary onPress={() => runFriendAction('remove', Number(row.id))} disabled={actionBusy} />
+                    ) : (
+                      <PrimaryButton title="Odblokuj" secondary onPress={() => runFriendAction('unblock', Number(row.id))} disabled={actionBusy} />
+                    )}
+                  </View>
+                )) : <EmptyState title="Brak pozycji" message="Ta lista jest obecnie pusta." />}
+              </Panel>
+            );
+          })}
+        </View>
+      );
+    }
+
+    if (id === 'favorites') {
+      const allowedKinds = ['brawler', 'mode', 'map', 'club', 'mission', 'achievement'];
+      return (
+        <View style={{ gap: 12 }}>
+          <Panel>
+            <SectionHeading title="Dodaj ulubioną pozycję" subtitle="Zapisz gracza, tryb, mapę, klub, misję lub osiągnięcie." />
+            <Field label="Typ" value={favoriteKind} onChangeText={(value) => setFavoriteKind(value.trim().toLowerCase())} placeholder="brawler" />
+            <View style={styles.chipRow}>
+              {allowedKinds.map((kind) => (
+                <Pressable key={kind} onPress={() => setFavoriteKind(kind)} style={[styles.scopeChip, favoriteKind === kind && styles.scopeChipActive]}>
+                  <Text style={[styles.scopeChipText, favoriteKind === kind && styles.scopeChipTextActive]}>{titleFromKey(kind)}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Field label="Identyfikator pozycji" value={favoriteItemId} onChangeText={setFavoriteItemId} placeholder="Wpisz ID" />
+            <Field label="Nazwa do wyświetlenia" value={favoriteLabel} onChangeText={setFavoriteLabel} placeholder="Nazwa" />
+            <PrimaryButton title="Dodaj do ulubionych" onPress={() => {
+              void performAction('/api/favorites', 'POST', { kind: favoriteKind, itemId: favoriteItemId.trim(), label: favoriteLabel.trim() }, 'Dodano pozycję do ulubionych.');
+              setFavoriteItemId('');
+              setFavoriteLabel('');
+            }} disabled={!allowedKinds.includes(favoriteKind) || !favoriteItemId.trim() || !favoriteLabel.trim() || actionBusy} />
+          </Panel>
+          <Panel>
+            <SectionHeading title="Zapisane pozycje" subtitle={asArray(data?.items).length + ' pozycji'} />
+            {asArray(data?.items).length ? asArray(data.items).map((item, index) => (
+              <View key={String(item.kind) + ':' + String(item.item_id) + ':' + index} style={styles.favoriteRow}>
+                <View style={styles.flexOne}>
+                  <Text style={styles.cardTitle}>{String(item.label || 'Ulubiona pozycja')}</Text>
+                  <Text style={styles.mutedText}>{String(item.kind || '')} · {String(item.item_id || '')}</Text>
+                </View>
+                <PrimaryButton title="Usuń" secondary danger onPress={() => void performAction('/api/favorites', 'DELETE', { kind: item.kind, itemId: item.item_id }, 'Usunięto z ulubionych.')} disabled={actionBusy} />
+              </View>
+            )) : <EmptyState title="Brak ulubionych" message="Dodane przez Ciebie pozycje pojawią się tutaj." />}
+          </Panel>
+        </View>
+      );
+    }
+
+    if (id === 'analytics') {
+      const modes = asArray(data?.modes);
+      const brawlers = asArray(data?.brawlers);
+      const maxMode = Math.max(1, ...modes.map((item) => Number(item.c || 0)));
+      const maxBrawler = Math.max(1, ...brawlers.map((item) => Number(item.c || 0)));
+      const battleInfo = safeObject(data?.battles);
+      const claimInfo = safeObject(data?.claims);
+      return (
+        <View style={{ gap: 12 }}>
+          <Panel>
+            <SectionHeading title="Statystyki aktywności" subtitle="Analiza aktywności i postępów na połączonym koncie." />
+            <View style={styles.chipRow}>
+              {['7', '30', '90', '365'].map((days) => (
+                <Pressable key={days} onPress={() => setAnalyticsDays(days)} style={[styles.scopeChip, analyticsDays === days && styles.scopeChipActive]}>
+                  <Text style={[styles.scopeChipText, analyticsDays === days && styles.scopeChipTextActive]}>{days} dni</Text>
+                </Pressable>
+              ))}
+            </View>
+            <View style={styles.metricsGrid}>
+              <Metric label="BITWY" value={Number(battleInfo.battles || 0).toLocaleString('pl-PL')} accent />
+              <Metric label="AKTYWNE DNI" value={Number(data?.activeDays || 0)} />
+              <Metric label="ODEBRANE MISJE" value={Number(claimInfo.c || 0)} />
+              <Metric label="ZDOBYTE BRAWLCOINS" value={Number(claimInfo.bc || 0).toLocaleString('pl-PL')} />
+            </View>
+            <Text style={styles.mutedText}>Zakres danych: {String(data?.days || analyticsDays)} dni.</Text>
+          </Panel>
+          <Panel>
+            <SectionHeading title="Najczęściej wybierane tryby" subtitle={modes.length + ' kategorii'} />
+            {modes.length ? modes.map((item, index) => (
+              <View key={String(item.k) + index} style={styles.analyticsBarGroup}>
+                <View style={styles.analyticsBarHeading}><Text style={styles.bodyText}>{String(item.k || 'Nieznany tryb')}</Text><Text style={styles.mutedText}>{Number(item.c || 0)}</Text></View>
+                <View style={styles.progressTrack}><View style={[styles.progressFill, { width: Math.round(Number(item.c || 0) / maxMode * 100) + '%' }]} /></View>
+              </View>
+            )) : <EmptyState title="Brak danych" message="Statystyki trybów pojawią się po synchronizacji konta." />}
+          </Panel>
+          <Panel>
+            <SectionHeading title="Najczęściej używani Brawlerzy" subtitle={brawlers.length + ' postaci'} />
+            {brawlers.length ? brawlers.map((item, index) => (
+              <View key={String(item.k) + index} style={styles.analyticsBarGroup}>
+                <View style={styles.analyticsBarHeading}><Text style={styles.bodyText}>{String(item.k || 'Nieznany Brawler')}</Text><Text style={styles.mutedText}>{Number(item.c || 0)}</Text></View>
+                <View style={styles.progressTrack}><View style={[styles.progressFill, { width: Math.round(Number(item.c || 0) / maxBrawler * 100) + '%' }]} /></View>
+              </View>
+            )) : <EmptyState title="Brak danych" message="Statystyki Brawlerów pojawią się po synchronizacji konta." />}
+          </Panel>
+          <Panel>
+            <SectionHeading title="Historia trofeów" subtitle={asArray(data?.snapshots).length + ' pomiarów'} />
+            {asArray(data?.snapshots).length ? asArray(data.snapshots).slice(-12).reverse().map((item, index) => (
+              <RecordCard key={String(item.created_at || index)} item={{ title: shortDate(item.created_at), trophies: Number(item.trophies || 0), 'Najwięcej trofeów': Number(item.highest_trophies || 0), Zwycięstwa: Number(item.victories || 0) }} index={index} />
+            )) : <EmptyState title="Brak historii" message="Dane historyczne pojawią się po kolejnych synchronizacjach." />}
+          </Panel>
+        </View>
+      );
+    }
+
+    if (id === 'reports') {
+      const items = asArray(data?.items);
+      return (
+        <View style={{ gap: 12 }}>
+          <Panel>
+            <SectionHeading title="Wyślij zgłoszenie" subtitle="Opisz naruszenie lub problem, a administrator otrzyma je w panelu." />
+            <View style={styles.chipRow}>
+              {['profile', 'user', 'other', 'appeal'].map((type) => (
+                <Pressable key={type} onPress={() => setReportTargetType(type)} style={[styles.scopeChip, reportTargetType === type && styles.scopeChipActive]}>
+                  <Text style={[styles.scopeChipText, reportTargetType === type && styles.scopeChipTextActive]}>{titleFromKey(type)}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Field label="Identyfikator celu" value={reportTargetId} onChangeText={setReportTargetId} placeholder="ID profilu lub zgłoszenia" />
+            <Field label="Opis problemu (10–1000 znaków)" value={reportReason} onChangeText={setReportReason} placeholder="Opisz dokładnie problem..." multiline />
+            <PrimaryButton title="Wyślij zgłoszenie" onPress={() => {
+              void performAction('/api/reports', 'POST', {
+                targetType: reportTargetType,
+                targetId: reportTargetId.trim(),
+                reason: reportReason.trim(),
+              }, 'Wysłano zgłoszenie.');
+              setReportTargetId('');
+              setReportReason('');
+            }} disabled={!reportTargetId.trim() || reportReason.trim().length < 10 || reportReason.trim().length > 1000 || actionBusy} />
+          </Panel>
+          <Panel>
+            <SectionHeading title="Historia zgłoszeń" subtitle={items.length + ' zgłoszeń'} />
+            {items.length ? items.map((item, index) => (
+              <RecordCard key={String(item.id || index)} item={{
+                title: String(item.reason || 'Zgłoszenie'),
+                target: String(item.target_type || '') + ' · ' + String(item.target_id || ''),
+                status: String(item.status || 'pending'),
+                resolution: item.resolution || 'Brak odpowiedzi administratora',
+                date: shortDate(item.created_at),
+              }} index={index} />
+            )) : <EmptyState title="Brak zgłoszeń" message="Twoje wysłane zgłoszenia pojawią się tutaj." />}
+          </Panel>
+        </View>
+      );
+    }
+
     if (id === 'profile') {
-      return <View style={{ gap: 12 }}>
-        <Panel><View style={styles.accountRow}><View style={styles.avatarLarge}><Text style={styles.avatarLargeText}>{(me?.user?.name || 'G').slice(0, 1).toUpperCase()}</Text></View><View style={styles.flexOne}><Text style={styles.accountName}>{me?.user?.name}</Text><Text style={styles.mutedText}>{me?.user?.email}</Text></View></View><JsonSummary value={data?.profile || data} /></Panel>
-        <PrimaryButton title="Wyloguj się" secondary danger onPress={() => void signOut()} />
-      </View>;
+      const updateProfileField = <K extends keyof ProfileFormState>(key: K, value: ProfileFormState[K]) =>
+        setProfileForm((current) => ({ ...current, [key]: value }));
+      const setVisibility = (key: 'visProfile' | 'visBc' | 'visStats' | 'visAchievements') => (
+        <View style={styles.chipRow}>
+          {(['public', 'friends', 'private'] as const).map((value) => (
+            <Pressable key={value} onPress={() => updateProfileField(key, value)} style={[styles.scopeChip, profileForm[key] === value && styles.scopeChipActive]}>
+              <Text style={[styles.scopeChipText, profileForm[key] === value && styles.scopeChipTextActive]}>{value === 'public' ? 'Publiczne' : value === 'friends' ? 'Znajomi' : 'Prywatne'}</Text>
+            </Pressable>
+          ))}
+        </View>
+      );
+      return (
+        <View style={{ gap: 12 }}>
+          <Panel>
+            <View style={styles.accountRow}>
+              <View style={styles.avatarLarge}><Text style={styles.avatarLargeText}>{(me?.user?.name || 'G').slice(0, 1).toUpperCase()}</Text></View>
+              <View style={styles.flexOne}><Text style={styles.accountName}>{me?.user?.name || 'Gracz'}</Text><Text style={styles.mutedText}>{me?.user?.email}</Text></View>
+            </View>
+            <Field label="Nazwa wyświetlana" value={profileForm.displayName} onChangeText={(value) => updateProfileField('displayName', value)} placeholder="Twoja nazwa" />
+            <Field label="Nazwa użytkownika (zmiana co 14 dni)" value={profileForm.username} onChangeText={(value) => updateProfileField('username', value.toLowerCase())} placeholder="twoj_login" autoCapitalize="none" />
+            <Field label="Opis profilu" value={profileForm.bio} onChangeText={(value) => updateProfileField('bio', value)} placeholder="Napisz coś o sobie..." multiline />
+            <Text style={styles.cardTitle}>Widoczność profilu</Text>
+            {setVisibility('visProfile')}
+            <Text style={styles.cardTitle}>Widoczność BrawlCoins</Text>
+            {setVisibility('visBc')}
+            <Text style={styles.cardTitle}>Widoczność statystyk</Text>
+            {setVisibility('visStats')}
+            <Text style={styles.cardTitle}>Widoczność osiągnięć</Text>
+            {setVisibility('visAchievements')}
+            <PrimaryButton title="Zapisz profil" onPress={() => void performAction('/api/profile', 'PATCH', {
+              displayName: profileForm.displayName.trim(),
+              username: profileForm.username.trim(),
+              bio: profileForm.bio.trim(),
+              visProfile: profileForm.visProfile,
+              visBc: profileForm.visBc,
+              visStats: profileForm.visStats,
+              visAchievements: profileForm.visAchievements,
+            }, 'Zapisano profil.')} disabled={actionBusy || !profileForm.displayName.trim() || !/^[a-z0-9_]{3,20}$/.test(profileForm.username)} />
+          </Panel>
+          <Panel>
+            <Text style={styles.cardTitle}>Zarządzanie kontem</Text>
+            <Text style={styles.mutedText}>Usunięcie konta jest trwałe. Wpisz dokładny adres e-mail, aby potwierdzić operację.</Text>
+            <Field label="Potwierdź adres e-mail" value={accountDeleteConfirmation} onChangeText={setAccountDeleteConfirmation} placeholder={String(me?.user?.email || '')} autoCapitalize="none" />
+            <PrimaryButton title="Usuń konto BrawlDaily" danger onPress={() => Alert.alert('Trwale usunąć konto?', 'Ta operacja usunie konto i powiązane dane BrawlDaily.', [
+              { text: 'Anuluj', style: 'cancel' },
+              { text: 'Usuń konto', style: 'destructive', onPress: () => {
+                if (accountDeleteConfirmation.trim() !== String(me?.user?.email || '')) {
+                  Alert.alert('Nieprawidłowe potwierdzenie', 'Wpisany adres e-mail nie zgadza się z kontem.');
+                  return;
+                }
+                void (async () => {
+                  setActionBusy(true);
+                  try {
+                    await api('/api/account', 'DELETE', { confirm: accountDeleteConfirmation.trim() });
+                    await signOut();
+                    Alert.alert('Konto usunięte', 'Konto i dane BrawlDaily zostały usunięte.');
+                  } catch (error) {
+                    Alert.alert('Nie udało się usunąć konta', error instanceof Error ? error.message : 'Spróbuj ponownie.');
+                  } finally {
+                    setActionBusy(false);
+                  }
+                })();
+              } },
+            ])} disabled={actionBusy || accountDeleteConfirmation.trim() !== String(me?.user?.email || '')} />
+          </Panel>
+          <PrimaryButton title="Wyloguj się" secondary onPress={() => void signOut()} />
+        </View>
+      );
     }
     if (id.startsWith('admin-')) {
       const listValues = Object.entries(safeObject(data)).filter(([, value]) => Array.isArray(value));
@@ -2099,6 +2603,19 @@ const styles = StyleSheet.create({
   adminToolTitle: { color: C.text, fontSize: 13, fontWeight: '800' },
   editorToolbar: { gap: 12 },
   marketOptionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  scopeChip: { paddingHorizontal: 11, paddingVertical: 8, borderRadius: 16, backgroundColor: C.surface2, borderWidth: 1, borderColor: C.line },
+  scopeChipActive: { backgroundColor: '#1C3157', borderColor: C.blue },
+  scopeChipText: { color: C.muted, fontSize: 10, fontWeight: '800' },
+  scopeChipTextActive: { color: '#FFFFFF' },
+  rankNumber: { color: C.muted, fontSize: 15, fontWeight: '900', minWidth: 38 },
+  rankScore: { color: C.gold, fontSize: 12, fontWeight: '900' },
+  friendRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
+  friendActions: { gap: 6, minWidth: 92 },
+  favoriteRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
+  analyticsBarGroup: { gap: 6, marginTop: 10 },
+  analyticsBarHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  inventoryImage: { width: 44, height: 44, borderRadius: 12, backgroundColor: C.surface2 },
   editorScreenContent: { paddingHorizontal: 10, paddingTop: 12, paddingBottom: 24, gap: 12 },
   editorPageList: { gap: 7, paddingVertical: 2 },
   editorPageChip: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 18, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface2 },
