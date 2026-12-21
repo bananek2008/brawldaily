@@ -5,6 +5,7 @@ import {
   TextInput, View, useWindowDimensions
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { API_BASE_URL, authClient } from './lib/auth-client';
 import type { EditorDocument, EditorElement, MeResponse, ModuleDefinition } from './lib/types';
@@ -736,6 +737,48 @@ export default function App() {
     const asset = result.assets[0];
     const mime = asset.mimeType === 'image/png' || asset.mimeType === 'image/webp' ? asset.mimeType : 'image/jpeg';
     return 'data:' + mime + ';base64,' + asset.base64;
+  };
+
+  const chooseWebpImage = async (maxLength = 1_300_000): Promise<string | null> => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert('Dostęp do zdjęć', 'Zezwól aplikacji na dostęp do zdjęć, aby dodać grafikę.');
+      return null;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: false,
+      quality: 1,
+      base64: false,
+    });
+    const asset = result.assets?.[0];
+    if (result.canceled || !asset?.uri) return null;
+
+    const variants = [
+      { width: 1280, compress: 0.78 },
+      { width: 1000, compress: 0.70 },
+      { width: 800, compress: 0.62 },
+    ];
+    for (const variant of variants) {
+      const converted = await ImageManipulator.manipulateAsync(
+        asset.uri,
+        [{ resize: { width: variant.width } }],
+        {
+          compress: variant.compress,
+          format: ImageManipulator.SaveFormat.WEBP,
+          base64: true,
+        },
+      );
+      if (!converted.base64) continue;
+      const dataUrl = 'data:image/webp;base64,' + converted.base64;
+      if (dataUrl.length <= maxLength) return dataUrl;
+    }
+
+    Alert.alert(
+      'Grafika jest zbyt duża',
+      'Nie udało się zmniejszyć obrazu do limitu serwera. Wybierz mniejszą grafikę lub przytnij ją przed dodaniem.',
+    );
+    return null;
   };
 
   const loadEditor = async (path: string = editorPath) => {
@@ -1548,7 +1591,7 @@ export default function App() {
     }
     if (['admin-seasons', 'admin-season-content', 'admin-navigation', 'admin-reward-assets', 'admin-site-assets', 'admin-brawlers'].includes(id)) {
       return me?.isAdmin
-        ? <AdminParityScreen moduleId={id} data={data} api={api} chooseImage={chooseImage} onReload={() => loadSection(id)} />
+        ? <AdminParityScreen moduleId={id} data={data} api={api} chooseImage={() => chooseWebpImage()} onReload={() => loadSection(id)} />
         : <EmptyState title="Brak dostępu" message="To narzędzie jest dostępne wyłącznie dla administratora." />;
     }
 
