@@ -70,9 +70,13 @@ jobs:
       - name: Generate native Android project
         working-directory: native-app
         run: npx expo prebuild --platform android --non-interactive --clean
+        env:
+          NODE_ENV: production
       - name: Compile native Android debug APK
         working-directory: native-app/android
         run: ./gradlew --no-daemon :app:assembleDebug
+        env:
+          NODE_ENV: production
       - name: Upload native Android debug APK for CI inspection
         uses: actions/upload-artifact@v4
         with:
