@@ -38,6 +38,13 @@ jobs:
       - name: Install native dependencies
         working-directory: native-app
         run: npm install
+      - name: Upload generated native npm lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: BrawlDaily-native-package-lock
+          path: native-app/package-lock.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Prepare app assets
         working-directory: native-app
         run: npm run prepare:assets
