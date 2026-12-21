@@ -27,6 +27,7 @@ const config: ExpoConfig = {
   android: {
     package: 'pl.brawldaily.app',
     versionCode: androidVersionCode,
+    blockedPermissions: ['android.permission.RECORD_AUDIO'],
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
       backgroundColor: '#070D1C',
