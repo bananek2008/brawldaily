@@ -78,7 +78,7 @@ jobs:
       - name: Build signed Android APK
         working-directory: native-app/android
         run: ./gradlew --no-daemon :app:assembleRelease
-      - name: Verify APK signature and application ID
+      - name: Verify APK signature, application ID and update version
         working-directory: native-app
         shell: bash
         run: |
@@ -90,7 +90,14 @@ jobs:
           test -x "$APKSIGNER"
           test -x "$AAPT"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
-          "$AAPT" dump badging "$APK" | grep -q "package: name='pl.brawldaily.app'"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          grep -q "package: name='pl.brawldaily.app'" <<< "$BADGING"
+          VERSION_CODE="$(sed -n "s/.*versionCode='\\([0-9][0-9]*\\)'.*/\\1/p" <<< "$BADGING" | head -n 1)"
+          if [ -z "$VERSION_CODE" ] || [ "$VERSION_CODE" -lt 13001 ]; then
+            echo "Unsafe Android versionCode: $VERSION_CODE (expected >= 13001)."
+            exit 1
+          fi
+          echo "Verified Android versionCode: $VERSION_CODE"
           mkdir -p release
           cp "$APK" release/BrawlDaily.apk
           test -s release/BrawlDaily.apk
