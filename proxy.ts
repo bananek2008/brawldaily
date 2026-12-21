@@ -21,7 +21,12 @@ export async function proxy(request: NextRequest) {
 
   const publicAuth = path === '/sign-in' || path === '/admin/login' || path.startsWith('/api/auth/')
   const meEndpoint = path === '/api/me'
-  if (publicAuth || meEndpoint) return NextResponse.next()
+  // The signing route authenticates the GitHub Actions OIDC JWT itself.
+  // It must bypass the app's prelaunch session gate or CI cannot obtain the
+  // protected keystore before the public app launch date.
+  const oidcSigningEndpoint =
+    path === '/api/internal/android-signing' && request.method === 'POST'
+  if (publicAuth || meEndpoint || oidcSigningEndpoint) return NextResponse.next()
 
   const current = await auth.api.getSession({ headers: request.headers })
   if (!current?.user) {
