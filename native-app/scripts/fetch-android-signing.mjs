@@ -119,7 +119,7 @@ if (keytool.error) {
 if (keytool.status !== 0) {
   const diagnostic = [keytool.stderr, keytool.stdout]
     .filter(Boolean)
-    .join("\\n")
+    .join("\n")
     .replaceAll(storePassword, "[REDACTED]")
     .slice(-1800);
   throw new Error(
@@ -128,7 +128,7 @@ if (keytool.status !== 0) {
     "w środowisku produkcyjnym Vercel. keytool: " + diagnostic
   );
 }
-const aliases = [...(keytool.stdout ?? "").matchAll(/^Alias name:\\s*(.+)$/gm)]
+const aliases = [...(keytool.stdout ?? "").matchAll(/^Alias name:\s*(.+)$/gm)]
   .map((match) => match[1].trim());
 if (!aliases.includes(keyAlias.trim())) {
   throw new Error("Magazyn PKCS#12 nie zawiera oczekiwanego aliasu klucza.");
