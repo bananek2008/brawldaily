@@ -47,6 +47,11 @@ jobs:
       - name: TypeScript validation
         working-directory: native-app
         run: npm run typecheck
+      - name: Validate release helper JavaScript syntax
+        working-directory: native-app
+        run: |
+          node --check scripts/fetch-android-signing.mjs
+          node --check scripts/configure-release-signing.mjs
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
