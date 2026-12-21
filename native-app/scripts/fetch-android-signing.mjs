@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 
 const requestUrl = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
 const requestToken = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
@@ -92,5 +93,49 @@ const signingProperties = [
 ].join("\n");
 
 fs.appendFileSync(gradleProperties, signingProperties, { encoding: "utf8", mode: 0o600 });
+
+const keytoolEnv = {
+  ...process.env,
+  MYAPP_UPLOAD_STORE_PASSWORD: storePassword
+};
+const keytool = spawnSync(
+  "keytool",
+  [
+    "-list",
+    "-v",
+    "-storetype",
+    "PKCS12",
+    "-keystore",
+    keystorePath,
+    "-storepass:env",
+    "MYAPP_UPLOAD_STORE_PASSWORD"
+  ],
+  { encoding: "utf8", env: keytoolEnv, maxBuffer: 1024 * 1024 }
+);
+
+if (keytool.error) {
+  throw new Error("Nie udało się uruchomić keytool do weryfikacji magazynu PKCS#12.");
+}
+if (keytool.status !== 0) {
+  const diagnostic = [keytool.stderr, keytool.stdout]
+    .filter(Boolean)
+    .join("\n")
+    .replaceAll(storePassword, "[REDACTED]")
+    .slice(-1800);
+  throw new Error(
+    "Magazyn podpisujący BrawlDaily nie przechodzi kontroli PKCS#12. " +
+    "Sprawdź parę ANDROID_SIGNING_KEYSTORE_B64 / ANDROID_SIGNING_STORE_PASSWORD " +
+    "w środowisku produkcyjnym Vercel. keytool: " + diagnostic
+  );
+}
+const aliases = [...(keytool.stdout ?? "").matchAll(/^Alias name:\s*(.+)$/gm)]
+  .map((match) => match[1].trim());
+if (!aliases.includes(keyAlias.trim())) {
+  throw new Error("Magazyn PKCS#12 nie zawiera oczekiwanego aliasu klucza.");
+}
+if (!(keytool.stdout ?? "").includes("Entry type: PrivateKeyEntry")) {
+  throw new Error("Oczekiwany alias nie wskazuje na PrivateKeyEntry; przerwano release.");
+}
+console.log("PKCS#12 preflight passed. Expected alias and private-key entry are present.");
 console.log("Retrieved the authorized BrawlDaily release signing key using GitHub OIDC.");
 console.log("Signing material was written only to this ephemeral GitHub Actions runner.");

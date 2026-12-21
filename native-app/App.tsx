@@ -82,6 +82,9 @@ const C = {
 const MODULES: ModuleDefinition[] = [
   { id: 'tester-tools', title: 'Narzędzia testera', description: 'Testowe nagrody, reset i narzędzia konta.', route: '/api/tester/tools', icon: '🧪', testerOnly: true },
   { id: 'connect', title: 'Konto Brawl Stars', description: 'Połącz konto i zsynchronizuj postępy.', route: '/api/connect', icon: '🔗' },
+  { id: 'brawlers', title: 'Zadymiarze', description: 'Przeglądaj zadymiarzy, gadżety, wyposażenie i gwiezdne moce.', route: '/api/brawlers', icon: '🥊' },
+  { id: 'clubs', title: 'Kluby', description: 'Wyszukaj klub po tagu i sprawdź jego statystyki.', route: '/api/clubs', icon: '🛡️' },
+  { id: 'maps', title: 'Mapy', description: 'Sprawdź mapy i tryby z aktualnej rotacji.', route: '/api/maps', icon: '🗺️' },
   { id: 'data-export', title: 'Eksport danych', description: 'Pobierz kopię danych swojego konta.', route: '/api/export', icon: '📦' },
   { id: 'missions', title: 'Misje', description: 'Wykonuj zadania i odbieraj BrawlCoins.', route: '/api/missions/progress', icon: '🎯' },
   { id: 'achievements', title: 'Osiągnięcia', description: 'Odblokowuj cele i zdobywaj nagrody.', route: '/api/achievements', icon: '🏆' },
@@ -127,6 +130,9 @@ const EDITOR_PAGES = [
   { path: '/native-favorites', label: 'Ulubione' },
   { path: '/native-analytics', label: 'Statystyki' },
   { path: '/native-reports', label: 'Zgłoszenia' },
+  { path: '/native-brawlers', label: 'Zadymiarze' },
+  { path: '/native-clubs', label: 'Kluby' },
+  { path: '/native-maps', label: 'Mapy' },
 ] as const;
 
 const MODULE_EDITOR_PATHS: Record<string, string> = {
@@ -144,6 +150,9 @@ const MODULE_EDITOR_PATHS: Record<string, string> = {
   favorites: '/native-favorites',
   analytics: '/native-analytics',
   reports: '/native-reports',
+  brawlers: '/native-brawlers',
+  clubs: '/native-clubs',
+  maps: '/native-maps',
 };
 
 function formatCountdown(endValue: string | undefined, now: number): string {
@@ -401,6 +410,11 @@ export default function App() {
   const [marketEndsAt, setMarketEndsAt] = useState('');
   const [marketBonusConfig, setMarketBonusConfig] = useState('{}');
   const [adminTesterEmail, setAdminTesterEmail] = useState('');
+  const [adminBrawlerId, setAdminBrawlerId] = useState('');
+  const [adminBrawlerAssetKey, setAdminBrawlerAssetKey] = useState('');
+  const [adminBrawlerEmoji, setAdminBrawlerEmoji] = useState('⭐');
+  const [adminBrawlerLabel, setAdminBrawlerLabel] = useState('');
+  const [adminBrawlerImageDataUrl, setAdminBrawlerImageDataUrl] = useState<string | null>(null);
   const [adminTesterName, setAdminTesterName] = useState('');
   const [adminBcUsername, setAdminBcUsername] = useState('');
   const [adminBcAmount, setAdminBcAmount] = useState('');
@@ -413,6 +427,8 @@ export default function App() {
   const [lockImage, setLockImage] = useState<string | null>(null);
   const [adminJsonPayload, setAdminJsonPayload] = useState('{}');
   const [connectTag, setConnectTag] = useState('');
+  const [selectedBrawlerId, setSelectedBrawlerId] = useState('');
+  const [clubSearchTag, setClubSearchTag] = useState('');
   const [friendUsername, setFriendUsername] = useState('');
   const [favoriteKind, setFavoriteKind] = useState('brawler');
   const [favoriteItemId, setFavoriteItemId] = useState('');
@@ -433,6 +449,11 @@ export default function App() {
   const [editorElements, setEditorElements] = useState<Record<string, EditorElement>>({});
   const editorElementsRef = useRef<Record<string, EditorElement>>(editorElements);
   editorElementsRef.current = editorElements;
+  const [editorHistory, setEditorHistory] = useState<Record<string, EditorElement>[]>([]);
+  const [editorFuture, setEditorFuture] = useState<Record<string, EditorElement>[]>([]);
+  const [editorLayerQuery, setEditorLayerQuery] = useState('');
+  const lastEditorHistoryAt = useRef(0);
+  const autoSaveFailedSnapshot = useRef('');
   const [editorSelectedId, setEditorSelectedId] = useState('');
   const [editorVerticalGuide, setEditorVerticalGuide] = useState(false);
   const [editorHorizontalGuide, setEditorHorizontalGuide] = useState(false);
@@ -540,6 +561,14 @@ export default function App() {
       if (id === 'admin-rewards') {
         setAdminJsonPayload(JSON.stringify(data?.config ?? {}, null, 2));
       }
+      if (id === 'admin-brawlers') {
+        const firstItem = asArray(data?.items)[0];
+        setAdminBrawlerId(String(asArray(data?.brawlers)[0]?.id || ''));
+        setAdminBrawlerAssetKey(String(firstItem?.key || ''));
+        setAdminBrawlerEmoji(String(firstItem?.emoji || '⭐'));
+        setAdminBrawlerLabel(String(firstItem?.label || ''));
+        setAdminBrawlerImageDataUrl(typeof firstItem?.imageDataUrl === 'string' ? firstItem.imageDataUrl : null);
+      }
       if (id === 'missions' || id === 'achievements') {
         bundle.catalog = await api('/api/native/catalog');
       }
@@ -617,6 +646,8 @@ export default function App() {
 
   const openModule = (id: string) => {
     setSection(id);
+    setSelectedBrawlerId('');
+    setClubSearchTag('');
     setScreen('module');
     setMenuOpen(false);
   };
@@ -646,6 +677,89 @@ export default function App() {
       Alert.alert('Nie udało się wykonać operacji', error instanceof Error ? error.message : 'Spróbuj ponownie.');
     } finally {
       setActionBusy(false);
+    }
+  };
+
+  const loadBrawlerDetails = async (id: string) => {
+    setModuleLoading(true);
+    setModuleError('');
+    try {
+      const data = await api('/api/brawlers?id=' + encodeURIComponent(id));
+      setModuleBundle({ data });
+      setSelectedBrawlerId(id);
+    } catch (error) {
+      setModuleError(error instanceof Error ? error.message : 'Nie udało się pobrać danych zadymiarza.');
+    } finally {
+      setModuleLoading(false);
+    }
+  };
+
+  const loadAdminBrawlerAssets = async (brawlerId: string) => {
+    setModuleLoading(true);
+    setModuleError('');
+    try {
+      const data = await api('/api/admin/brawlers?brawlerId=' + encodeURIComponent(brawlerId));
+      const firstItem = asArray(data?.items)[0];
+      setModuleBundle({ data });
+      setAdminBrawlerId(brawlerId);
+      setAdminBrawlerAssetKey(String(firstItem?.key || ''));
+      setAdminBrawlerEmoji(String(firstItem?.emoji || '⭐'));
+      setAdminBrawlerLabel(String(firstItem?.label || ''));
+      setAdminBrawlerImageDataUrl(typeof firstItem?.imageDataUrl === 'string' ? firstItem.imageDataUrl : null);
+    } catch (error) {
+      setModuleError(error instanceof Error ? error.message : 'Nie udało się pobrać zasobów zadymiarza.');
+    } finally {
+      setModuleLoading(false);
+    }
+  };
+
+  const saveAdminBrawlerAsset = async () => {
+    if (!adminBrawlerAssetKey) {
+      Alert.alert('Grafiki zadymiarzy', 'Najpierw wybierz element katalogu.');
+      return;
+    }
+    if (adminBrawlerImageDataUrl && adminBrawlerImageDataUrl.length > 1_300_000) {
+      Alert.alert('Za duża grafika', 'Wybierz mniejszy obraz. Limit serwera wynosi 1,3 MB danych obrazu.');
+      return;
+    }
+    setActionBusy(true);
+    try {
+      await api('/api/admin/brawlers', 'POST', {
+        assetKey: adminBrawlerAssetKey,
+        emoji: adminBrawlerEmoji,
+        label: adminBrawlerLabel,
+        imageDataUrl: adminBrawlerImageDataUrl,
+      });
+      const data = await api('/api/admin/brawlers?brawlerId=' + encodeURIComponent(adminBrawlerId));
+      setModuleBundle({ data });
+      const saved = asArray(data?.items).find((item) => item.key === adminBrawlerAssetKey);
+      setAdminBrawlerEmoji(String(saved?.emoji || adminBrawlerEmoji));
+      setAdminBrawlerLabel(String(saved?.label || adminBrawlerLabel));
+      setAdminBrawlerImageDataUrl(typeof saved?.imageDataUrl === 'string' ? saved.imageDataUrl : null);
+      Alert.alert('Zapisano grafiki', 'Zasób zadymiarza został zapisany i ponownie odczytany z serwera.');
+    } catch (error) {
+      Alert.alert('Nie udało się zapisać grafiki', error instanceof Error ? error.message : 'Sprawdź połączenie i spróbuj ponownie.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const searchClub = async () => {
+    const tag = clubSearchTag.trim();
+    if (!tag) {
+      Alert.alert('Wyszukiwanie klubu', 'Wpisz tag klubu, aby rozpocząć wyszukiwanie.');
+      return;
+    }
+    setModuleLoading(true);
+    setModuleError('');
+    try {
+      const data = await api('/api/clubs?tag=' + encodeURIComponent(tag));
+      setModuleBundle({ data });
+    } catch (error) {
+      setModuleBundle((current) => current ? { ...current, data: { requiresTag: false, club: null } } : current);
+      setModuleError(error instanceof Error ? error.message : 'Nie udało się znaleźć klubu. Sprawdź tag i spróbuj ponownie.');
+    } finally {
+      setModuleLoading(false);
     }
   };
 
@@ -751,8 +865,14 @@ export default function App() {
       const elements = safeObject(result.document?.elements) as Record<string, EditorElement>;
       const snapshot = JSON.stringify(elements);
       setEditorPath(path);
+      editorElementsRef.current = elements;
       setEditorElements(elements);
       setEditorSavedJson(snapshot);
+      setEditorHistory([]);
+      setEditorFuture([]);
+      setEditorLayerQuery('');
+      lastEditorHistoryAt.current = 0;
+      autoSaveFailedSnapshot.current = '';
       setEditorSelectedId('');
       setEditorVerticalGuide(false);
       setEditorHorizontalGuide(false);
@@ -764,24 +884,62 @@ export default function App() {
     }
   };
 
+  const recordEditorHistory = (force = false) => {
+    const now = Date.now();
+    if (force || now - lastEditorHistoryAt.current > 650) {
+      setEditorHistory((current) => [...current.slice(-79), { ...editorElementsRef.current }]);
+      setEditorFuture([]);
+    }
+    lastEditorHistoryAt.current = now;
+  };
+
+  const commitEditorElements = (next: Record<string, EditorElement>, recordHistory = true) => {
+    if (recordHistory) recordEditorHistory();
+    editorElementsRef.current = next;
+    setEditorElements(next);
+    autoSaveFailedSnapshot.current = '';
+  };
+
+  const undoEditor = () => {
+    const previous = editorHistory[editorHistory.length - 1];
+    if (!previous) return;
+    setEditorFuture((current) => [...current, { ...editorElementsRef.current }].slice(-80));
+    setEditorHistory((current) => current.slice(0, -1));
+    editorElementsRef.current = previous;
+    setEditorElements(previous);
+    setEditorSelectedId('');
+    setEditorMessage('Cofnięto ostatnią zmianę.');
+  };
+
+  const redoEditor = () => {
+    const next = editorFuture[editorFuture.length - 1];
+    if (!next) return;
+    setEditorHistory((current) => [...current, { ...editorElementsRef.current }].slice(-80));
+    setEditorFuture((current) => current.slice(0, -1));
+    editorElementsRef.current = next;
+    setEditorElements(next);
+    setEditorSelectedId('');
+    setEditorMessage('Przywrócono cofniętą zmianę.');
+  };
+
   const updateEditor = (id: string, patch: Partial<EditorElement>, createdPatch?: Record<string, any>, stylePatch?: Record<string, string>) => {
-    setEditorElements((current) => {
-      const existing = current[id] || {};
-      return {
-        ...current,
-        [id]: {
-          ...existing,
-          ...patch,
-          ...(createdPatch ? { created: { ...(existing.created || { type: 'text', x: 24, y: 24, width: 220, height: 72 }), ...createdPatch } } : {}),
-          ...(stylePatch ? { style: { ...(existing.style || {}), ...stylePatch } } : {}),
-        },
-      };
-    });
+    const current = editorElementsRef.current;
+    const existing = current[id] || {};
+    const next = {
+      ...current,
+      [id]: {
+        ...existing,
+        ...patch,
+        ...(createdPatch ? { created: { ...(existing.created || { type: 'text', x: 24, y: 24, width: 220, height: 72 }), ...createdPatch } } : {}),
+        ...(stylePatch ? { style: { ...(existing.style || {}), ...stylePatch } } : {}),
+      },
+    };
+    commitEditorElements(next);
   };
 
   const addEditorElement = (type: 'text' | 'button' | 'panel' | 'shape' | 'image', image: string | null = null) => {
     const id = 'builder:' + Date.now() + '-' + Math.floor(Math.random() * 9999);
-    const visibleCount = Object.values(editorElements).filter((item) => item.created && !item.deleted).length;
+    const visibleCount = Object.values(editorElementsRef.current).filter((item) => item.created && !item.deleted).length;
     const created: any = {
       type,
       text: type === 'button' ? 'Nowy przycisk' : type === 'image' || type === 'shape' ? '' : 'Nowy element',
@@ -792,8 +950,8 @@ export default function App() {
       image,
       href: '',
     };
-    setEditorElements((current) => ({
-      ...current,
+    commitEditorElements({
+      ...editorElementsRef.current,
       [id]: {
         created,
         text: created.text,
@@ -803,20 +961,23 @@ export default function App() {
           fontSize: '16',
           borderRadius: '14',
           padding: '10',
+          opacity: '1',
+          textAlign: 'center',
+          objectFit: 'cover',
         },
       },
-    }));
+    });
     setEditorSelectedId(id);
   };
 
-  const saveEditor = async (): Promise<boolean> => {
+  const saveEditor = async (silent = false): Promise<boolean> => {
     if (!me?.isAdmin) {
       setEditorMessage('Brak uprawnień administratora. Zmiany nie zostały zapisane.');
       return false;
     }
     if (editorSaving) return false;
 
-    const snapshot = JSON.stringify(editorElements);
+    const snapshot = JSON.stringify(editorElementsRef.current);
     setEditorSaving(true);
     setEditorMessage('Zapisywanie zmian w bazie BrawlDaily…');
     try {
@@ -825,21 +986,36 @@ export default function App() {
         document: { elements: JSON.parse(snapshot) },
       });
       setEditorSavedJson(snapshot);
+      autoSaveFailedSnapshot.current = '';
       const hasNewerChanges = JSON.stringify(editorElementsRef.current) !== snapshot;
       setEditorMessage(hasNewerChanges
         ? 'Zapisano poprzednią wersję. Nowsze zmiany nadal czekają na zapis.'
-        : 'Zapisano ' + String(result.count ?? Object.keys(editorElements).length) + ' elementów · ' + (EDITOR_PAGES.find((page) => page.path === editorPath)?.label || editorPath) + '.');
+        : 'Zapisano ' + String(result.count ?? Object.keys(JSON.parse(snapshot) as Record<string, EditorElement>).length) + ' elementów · ' + (EDITOR_PAGES.find((page) => page.path === editorPath)?.label || editorPath) + '.');
       if (editorPath === '/native-home') await loadHomeBuilder();
       return !hasNewerChanges;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Nie udało się zapisać zmian.';
       setEditorMessage('Błąd zapisu: ' + message);
-      Alert.alert('Nie udało się zapisać', message);
+      if (!silent) Alert.alert('Nie udało się zapisać', message);
       return false;
     } finally {
       setEditorSaving(false);
     }
   };
+
+  useEffect(() => {
+    if (screen !== 'editor' || !editorDirty || editorSaving || !me?.isAdmin) return;
+    const snapshot = JSON.stringify(editorElementsRef.current);
+    if (autoSaveFailedSnapshot.current === snapshot) return;
+    const timer = setTimeout(() => {
+      void saveEditor(true).then((saved) => {
+        if (!saved && autoSaveFailedSnapshot.current !== snapshot) {
+          autoSaveFailedSnapshot.current = snapshot;
+        }
+      });
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [screen, editorDirty, editorSaving, editorElements, editorPath, me?.isAdmin]);
 
   const changeEditorPage = (nextPath: string) => {
     if (nextPath === editorPath || editorLoading || editorSaving) return;
@@ -925,16 +1101,16 @@ export default function App() {
     if (!element) return;
     if (element.action && element.targetId) {
       const targetId = element.targetId;
-      setEditorElements((current) => {
-        const target = current[targetId];
-        if (!target || target.deleted) return current;
+      const current = editorElementsRef.current;
+      const target = current[targetId];
+      if (target && !target.deleted) {
         const hidden = element.action === 'close'
           ? true
           : element.action === 'open'
             ? false
             : !target.hidden;
-        return { ...current, [targetId]: { ...target, hidden } };
-      });
+        commitEditorElements({ ...current, [targetId]: { ...target, hidden } });
+      }
     } else {
       const href = element.created?.href || element.href || '';
       if (href) openBuilderDestination(href);
@@ -1098,6 +1274,9 @@ export default function App() {
                 width,
                 height,
                 borderRadius: Math.max(0, Math.min(48, Number(item.style?.borderRadius || 12))),
+                borderWidth: Math.max(0, Math.min(16, Number(item.style?.borderWidth || 0))),
+                borderColor: item.style?.borderColor || C.line,
+                opacity: Math.max(0, Math.min(1, Number(item.style?.opacity ?? 1))),
                 backgroundColor,
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -1106,14 +1285,16 @@ export default function App() {
               }}
             >
               {created.type === 'image' && (created.image || item.image)
-                ? <Image source={{ uri: created.image || item.image }} style={styles.homeBuilderImage} resizeMode="cover" />
+                ? <Image source={{ uri: created.image || item.image }} style={styles.homeBuilderImage} resizeMode={item.style?.objectFit === 'contain' ? 'contain' : 'cover'} />
                 : created.type === 'shape'
                   ? null
                   : <Text numberOfLines={4} style={{
                       color: item.style?.color || '#FFFFFF',
                       fontSize: Math.max(8, Math.min(48, Number(item.style?.fontSize || 16))),
-                      fontWeight: created.type === 'button' ? '800' : '500',
-                      textAlign: 'center',
+                      fontWeight: (item.style?.fontWeight || (created.type === 'button' ? '800' : '500')) as any,
+                      fontStyle: item.style?.fontStyle === 'italic' ? 'italic' : 'normal',
+                      textAlign: (['left', 'center', 'right'].includes(item.style?.textAlign || '') ? item.style?.textAlign : 'center') as any,
+                      letterSpacing: Math.max(-2, Math.min(8, Number(item.style?.letterSpacing || 0))),
                     }}>{textValue}</Text>}
             </BuilderActionElement>
           );
@@ -1128,17 +1309,25 @@ export default function App() {
     const missionCount = Object.keys(items).length;
     const balance = Number(me?.balance ?? homeStats?.wallet?.balance ?? 0);
     const profile = safeObject(me?.profile);
-    const homeTitle = String(homeBuilderElements['builder:native-home-title']?.text || '').trim();
-    const homeSubtitle = String(homeBuilderElements['builder:native-home-subtitle']?.text || '').trim();
+    const homeTitleElement = homeBuilderElements['builder:native-home-title'];
+    const homeSubtitleElement = homeBuilderElements['builder:native-home-subtitle'];
+    const homeTitleStyle = homeTitleElement?.style || {};
+    const homeSubtitleStyle = homeSubtitleElement?.style || {};
+    const homeHeroElement = homeBuilderElements['builder:native-home-hero'];
+    const homeHeroStyle = homeHeroElement?.style || {};
+    const homeHeroImage = homeHeroElement?.image;
+    const homeTitle = String(homeTitleElement?.text || '').trim();
+    const homeSubtitle = String(homeSubtitleElement?.text || '').trim();
     return (
       <ScrollView style={styles.flex} contentContainerStyle={styles.screenContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refreshAll()} tintColor={C.gold} />}>
-        <View style={styles.hero}>
+        <View style={[styles.hero, { backgroundColor: homeHeroStyle.backgroundColor || undefined, borderColor: homeHeroStyle.borderColor || undefined, borderWidth: Math.max(0, Math.min(16, Number(homeHeroStyle.borderWidth || 0))), borderRadius: homeHeroStyle.borderRadius ? Math.max(0, Math.min(48, Number(homeHeroStyle.borderRadius))) : undefined, padding: homeHeroStyle.padding ? Math.max(8, Math.min(40, Number(homeHeroStyle.padding))) : undefined, opacity: homeHeroStyle.opacity !== undefined ? Math.max(0, Math.min(1, Number(homeHeroStyle.opacity))) : undefined }]}>
+          {typeof homeHeroImage === 'string' && homeHeroImage.startsWith('data:image/') ? <View pointerEvents="none" style={StyleSheet.absoluteFillObject}><Image source={{ uri: homeHeroImage }} style={StyleSheet.absoluteFillObject} resizeMode="cover" /></View> : null}
           <View style={styles.heroTopLine}>
             <Text style={styles.heroKicker}>CENTRUM GRACZA</Text>
             <View style={styles.onlineTag}><View style={styles.onlineDot} /><Text style={styles.onlineText}>ONLINE</Text></View>
           </View>
-          <Text style={styles.heroTitle}>{homeTitle || ('Witaj, ' + (me?.user?.name?.split(' ')[0] || 'Graczu') + '!')}</Text>
-          <Text style={styles.heroCopy}>{homeSubtitle || 'Twój progres, misje i nagrody czekają na Ciebie.'}</Text>
+          <Text style={[styles.heroTitle, { color: homeTitleStyle.color || undefined, fontSize: homeTitleStyle.fontSize ? Math.max(14, Math.min(48, Number(homeTitleStyle.fontSize))) : undefined, fontWeight: (homeTitleStyle.fontWeight || undefined) as any, textAlign: (['left', 'center', 'right'].includes(homeTitleStyle.textAlign || '') ? homeTitleStyle.textAlign : undefined) as any }]}>{homeTitle || ('Witaj, ' + (me?.user?.name?.split(' ')[0] || 'Graczu') + '!')}</Text>
+          <Text style={[styles.heroCopy, { color: homeSubtitleStyle.color || undefined, fontSize: homeSubtitleStyle.fontSize ? Math.max(10, Math.min(26, Number(homeSubtitleStyle.fontSize))) : undefined, fontWeight: (homeSubtitleStyle.fontWeight || undefined) as any, textAlign: (['left', 'center', 'right'].includes(homeSubtitleStyle.textAlign || '') ? homeSubtitleStyle.textAlign : undefined) as any }]}>{homeSubtitle || 'Twój progres, misje i nagrody czekają na Ciebie.'}</Text>
           <View style={styles.heroStats}>
             <View style={styles.heroBalance}>
               <Text style={styles.heroStatLabel}>TWOJE BRAWLCOINS</Text>
@@ -1575,6 +1764,210 @@ export default function App() {
       if (category === 'profile_theme') return inventoryLoadout.profileThemeId === itemId;
       return false;
     };
+
+    if (id === 'admin-brawlers') {
+      const brawlers = asArray(data?.brawlers);
+      const items = asArray(data?.items);
+      const selectedItem = items.find((item) => item.key === adminBrawlerAssetKey) || items[0];
+      const selectAsset = (item: any) => {
+        setAdminBrawlerAssetKey(String(item.key || ''));
+        setAdminBrawlerEmoji(String(item.emoji || '⭐'));
+        setAdminBrawlerLabel(String(item.label || ''));
+        setAdminBrawlerImageDataUrl(typeof item.imageDataUrl === 'string' ? item.imageDataUrl : null);
+      };
+      return (
+        <View style={{ gap: 12 }}>
+          <Panel>
+            <SectionHeading title="Grafiki zadymiarzy" subtitle="Wybierz postać, następnie grafikę lub umiejętność do edycji." />
+            <View style={styles.chipRow}>
+              {brawlers.map((brawler) => (
+                <Pressable key={String(brawler.id)} onPress={() => void loadAdminBrawlerAssets(String(brawler.id))} style={[styles.scopeChip, adminBrawlerId === String(brawler.id) && styles.scopeChipActive]}>
+                  <Text style={[styles.scopeChipText, adminBrawlerId === String(brawler.id) && styles.scopeChipTextActive]}>{String(brawler.name)}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </Panel>
+          <Panel>
+            <SectionHeading title="Elementy katalogu" subtitle={items.length + ' zasobów dla wybranej postaci'} />
+            {items.length ? items.map((item) => (
+              <Pressable key={String(item.key)} onPress={() => selectAsset(item)} style={[styles.adminTool, adminBrawlerAssetKey === item.key && styles.scopeChipActive]}>
+                <View style={styles.brawlerAssetFallback}><Text style={styles.brawlerAssetEmoji}>{String(item.emoji || item.fallback || '⭐')}</Text></View>
+                <View style={styles.flexOne}><Text style={styles.adminToolTitle}>{String(item.label || item.key)}</Text><Text style={styles.mutedText}>{String(item.type || '')} · {String(item.key || '')}</Text></View>
+                <Text style={styles.menuChevron}>{adminBrawlerAssetKey === item.key ? '✓' : '›'}</Text>
+              </Pressable>
+            )) : <EmptyState title="Brak zasobów" message="Nie udało się pobrać katalogu grafik dla tej postaci." />}
+          </Panel>
+          {selectedItem ? (
+            <Panel>
+              <SectionHeading title="Edytuj wybrany zasób" subtitle={String(selectedItem.brawlerName || '') + ' · ' + String(selectedItem.type || '')} />
+              <View style={styles.adminBrawlerPreview}>
+                {adminBrawlerImageDataUrl
+                  ? <Image source={{ uri: adminBrawlerImageDataUrl }} style={styles.adminBrawlerPreviewImage} resizeMode="contain" />
+                  : <Text style={{ fontSize: 54 }}>{adminBrawlerEmoji || '⭐'}</Text>}
+              </View>
+              <Field label="Emoji zastępcze" value={adminBrawlerEmoji} onChangeText={setAdminBrawlerEmoji} placeholder="⭐" />
+              {selectedItem.type === 'hypercharge' ? <Field label="Nazwa hiperdoładowania" value={adminBrawlerLabel} onChangeText={setAdminBrawlerLabel} placeholder="Hiperdoładowanie" /> : null}
+              <PrimaryButton title="Wybierz grafikę z telefonu" secondary onPress={() => void (async () => {
+                try {
+                  const image = await chooseImage();
+                  if (!image) return;
+                  if (image.length > 1_300_000) {
+                    Alert.alert('Za duża grafika', 'Wybierz obraz o mniejszej rozdzielczości lub rozmiarze. Limit wynosi 1,3 MB danych obrazu.');
+                    return;
+                  }
+                  setAdminBrawlerImageDataUrl(image);
+                } catch (error) {
+                  Alert.alert('Wybór grafiki', error instanceof Error ? error.message : 'Nie udało się otworzyć galerii.');
+                }
+              })()} />
+              <PrimaryButton title="Usuń przypisaną grafikę" secondary danger onPress={() => setAdminBrawlerImageDataUrl(null)} disabled={!adminBrawlerImageDataUrl} />
+              <PrimaryButton title="Zapisz i sprawdź odczyt" onPress={() => void saveAdminBrawlerAsset()} loading={actionBusy} disabled={actionBusy || !adminBrawlerAssetKey} />
+            </Panel>
+          ) : null}
+          {moduleError ? <Text style={styles.errorTitle}>{moduleError}</Text> : null}
+        </View>
+      );
+    }
+
+    if (id === 'brawlers') {
+      const brawlers = asArray(data?.brawlers);
+      const selected = safeObject(data?.selected);
+      const assets = safeObject(selected.assets);
+      const selectedAsset = (key: string) => safeObject(assets[key]);
+      const abilityRows = (
+        title: string,
+        type: 'gadget' | 'gear' | 'star_power',
+        items: any[],
+        fallback: string,
+      ) => (
+        <Panel>
+          <SectionHeading title={title} subtitle={items.length + ' elementów'} />
+          {items.length ? items.map((item) => {
+            const key = type + ':' + String(selected.id) + ':' + String(item.id);
+            const asset = selectedAsset(key);
+            return (
+              <View key={String(item.id)} style={styles.accountRow}>
+                {typeof asset.image_data_url === 'string' && asset.image_data_url.startsWith('data:image/')
+                  ? <Image source={{ uri: asset.image_data_url }} style={styles.brawlerAssetImage} resizeMode="contain" />
+                  : <View style={styles.brawlerAssetFallback}><Text style={styles.brawlerAssetEmoji}>{String(asset.emoji || fallback)}</Text></View>}
+                <View style={styles.flexOne}><Text style={styles.cardTitle}>{String(asset.label || item.name)}</Text><Text style={styles.mutedText}>{type === 'gadget' ? 'Gadżet' : type === 'gear' ? 'Wyposażenie' : 'Gwiezdna moc'}</Text></View>
+              </View>
+            );
+          }) : <EmptyState title="Brak danych" message="Dla tego zadymiarza nie ma wpisów w tej kategorii." />}
+        </Panel>
+      );
+      if (selectedBrawlerId && Object.keys(selected).length) {
+        const mainAsset = selectedAsset('brawler:' + String(selected.id));
+        const hyperAsset = selectedAsset('hypercharge:' + String(selected.id));
+        return (
+          <View style={{ gap: 12 }}>
+            <PrimaryButton title="‹ Wróć do wszystkich zadymiarzy" secondary onPress={() => {
+              setSelectedBrawlerId('');
+              setModuleBundle((current) => current ? { ...current, data: { ...current.data, selected: null } } : current);
+            }} />
+            <Panel>
+              <View style={styles.accountRow}>
+                {typeof mainAsset.image_data_url === 'string' && mainAsset.image_data_url.startsWith('data:image/')
+                  ? <Image source={{ uri: mainAsset.image_data_url }} style={styles.brawlerHeroImage} resizeMode="contain" />
+                  : <View style={[styles.brawlerHeroImage, styles.brawlerAssetFallback]}><Text style={{ fontSize: 46 }}>{String(mainAsset.emoji || '🥊')}</Text></View>}
+                <View style={styles.flexOne}>
+                  <Text style={styles.mutedText}>ZADYMIARZ · #{String(selected.id)}</Text>
+                  <Text style={styles.pageTitle}>{String(selected.name || 'Zadymiarz')}</Text>
+                  <Text style={styles.mutedText}>{asArray(selected.gadgets).length} gadżetów · {asArray(selected.gears).length} elementów wyposażenia · {asArray(selected.starPowers).length} gwiezdnych mocy</Text>
+                </View>
+              </View>
+              <PrimaryButton title="☆ Dodaj do ulubionych" secondary onPress={() => void performAction('/api/favorites', 'POST', { kind: 'brawler', itemId: String(selected.id), label: String(selected.name || 'Zadymiarz') }, 'Dodano zadymiarza do ulubionych.', false)} disabled={actionBusy} />
+            </Panel>
+            {abilityRows('Gadżety', 'gadget', asArray(selected.gadgets), '🧰')}
+            {abilityRows('Wyposażenie', 'gear', asArray(selected.gears), '⚙️')}
+            {abilityRows('Gwiezdne moce', 'star_power', asArray(selected.starPowers), '⭐')}
+            <Panel>
+              <SectionHeading title="Hiperdoładowanie" subtitle="Dane katalogowe zadymiarza" />
+              <View style={styles.accountRow}>
+                {typeof hyperAsset.image_data_url === 'string' && hyperAsset.image_data_url.startsWith('data:image/')
+                  ? <Image source={{ uri: hyperAsset.image_data_url }} style={styles.brawlerAssetImage} resizeMode="contain" />
+                  : <View style={styles.brawlerAssetFallback}><Text style={styles.brawlerAssetEmoji}>{String(hyperAsset.emoji || '⚡')}</Text></View>}
+                <View style={styles.flexOne}><Text style={styles.cardTitle}>{String(hyperAsset.label || 'Hiperdoładowanie')}</Text><Text style={styles.mutedText}>Grafika i etykieta pochodzą z katalogu BrawlDaily.</Text></View>
+              </View>
+            </Panel>
+          </View>
+        );
+      }
+      return (
+        <View style={{ gap: 12 }}>
+          <Panel><SectionHeading title="Katalog zadymiarzy" subtitle={brawlers.length + ' postaci · wybierz pozycję, aby otworzyć umiejętności'} /></Panel>
+          {brawlers.length ? brawlers.map((brawler) => {
+            const asset = safeObject(brawler.asset);
+            return (
+              <Pressable key={String(brawler.id)} onPress={() => void loadBrawlerDetails(String(brawler.id))} style={styles.adminTool}>
+                {typeof asset.image_data_url === 'string' && asset.image_data_url.startsWith('data:image/')
+                  ? <Image source={{ uri: asset.image_data_url }} style={styles.brawlerListImage} resizeMode="contain" />
+                  : <View style={styles.brawlerAssetFallback}><Text style={styles.brawlerAssetEmoji}>{String(asset.emoji || '🥊')}</Text></View>}
+                <View style={styles.flexOne}>
+                  <Text style={styles.adminToolTitle}>{String(brawler.name)}</Text>
+                  <Text style={styles.mutedText}>{Number(brawler.gadgetsCount || 0)} gadżetów · {Number(brawler.gearsCount || 0)} wyposażenia · {Number(brawler.starPowersCount || 0)} gwiezdnych mocy</Text>
+                </View>
+                <Text style={styles.menuChevron}>›</Text>
+              </Pressable>
+            );
+          }) : <EmptyState title="Nie udało się pobrać katalogu" message="Sprawdź połączenie z API i spróbuj ponownie." />}
+        </View>
+      );
+    }
+
+    if (id === 'clubs') {
+      const club = safeObject(data?.club);
+      const members = asArray(club.members);
+      return (
+        <View style={{ gap: 12 }}>
+          <Panel>
+            <SectionHeading title="Wyszukaj klub" subtitle="Wpisz tag klubu Brawl Stars. Możesz użyć znaku # przed tagiem." />
+            <Field label="Tag klubu" value={clubSearchTag} onChangeText={setClubSearchTag} placeholder="#TAG" autoCapitalize="characters" />
+            <PrimaryButton title={moduleLoading ? 'Wyszukiwanie…' : 'Szukaj klubu'} onPress={() => void searchClub()} loading={moduleLoading} disabled={moduleLoading || !clubSearchTag.trim()} />
+            {moduleError ? <Text style={styles.errorTitle}>{moduleError}</Text> : null}
+          </Panel>
+          {Object.keys(club).length ? (
+            <Panel>
+              <Text style={styles.pageTitle}>{String(club.name || 'Klub')}</Text>
+              <Text style={styles.mutedText}>{String(club.tag || '')}</Text>
+              {club.description ? <Text style={styles.bodyText}>{String(club.description)}</Text> : null}
+              <View style={styles.metricsGrid}>
+                <Metric label="TROFEA" value={Number(club.trophies || 0).toLocaleString('pl-PL')} accent />
+                <Metric label="WYMAGANE" value={Number(club.requiredTrophies || 0).toLocaleString('pl-PL')} />
+                <Metric label="CZŁONKOWIE" value={members.length + '/30'} />
+                <Metric label="TYP" value={String(club.type || '—')} />
+              </View>
+              <PrimaryButton title="☆ Dodaj klub do ulubionych" secondary onPress={() => void performAction('/api/favorites', 'POST', { kind: 'club', itemId: String(clubSearchTag).trim().replace(/^#/, '').toUpperCase(), label: String(club.name || 'Klub') }, 'Dodano klub do ulubionych.', false)} disabled={actionBusy || !club.name} />
+              <SectionHeading title="Członkowie klubu" subtitle={members.length + ' graczy'} />
+              {members.length ? members.map((member, index) => (
+                <View key={String(member.tag || member.name || index)} style={styles.friendRow}>
+                  <View style={styles.flexOne}><Text style={styles.cardTitle}>{String(member.name || 'Gracz')}</Text><Text style={styles.mutedText}>{String(member.tag || '')} · {String(member.role || 'Członek')}</Text></View>
+                  <Text style={styles.rankScore}>{Number(member.trophies || 0).toLocaleString('pl-PL')} 🏆</Text>
+                </View>
+              )) : <EmptyState title="Brak listy członków" message="API nie zwróciło listy członków dla tego klubu." />}
+            </Panel>
+          ) : null}
+        </View>
+      );
+    }
+
+    if (id === 'maps') {
+      const events = asArray(data?.events);
+      return (
+        <View style={{ gap: 12 }}>
+          <Panel><SectionHeading title="Aktualna rotacja map" subtitle={events.length + ' wydarzeń w danych z API Brawl Stars'} /></Panel>
+          {events.length ? events.map((event) => (
+            <Panel key={String(event.id)}>
+              <Text style={styles.cardTitle}>{String(event.map || 'Nieznana mapa')}</Text>
+              <Text style={styles.bodyText}>{String(event.mode || 'Nieznany tryb')}</Text>
+              <Text style={styles.mutedText}>Start: {String(event.startTime || '—')}</Text>
+              <Text style={styles.mutedText}>Koniec: {String(event.endTime || '—')}</Text>
+              <PrimaryButton title="☆ Dodaj mapę do ulubionych" secondary onPress={() => void performAction('/api/favorites', 'POST', { kind: 'map', itemId: String(event.id || event.map), label: String(event.map || 'Mapa') }, 'Dodano mapę do ulubionych.', false)} disabled={actionBusy} />
+            </Panel>
+          )) : <EmptyState title="Brak danych o mapach" message="Rotacja może być chwilowo niedostępna. Odśwież sekcję, aby spróbować ponownie." />}
+        </View>
+      );
+    }
 
     if (id === 'admin-testers') return renderTestersAdmin(data);
     if (id === 'admin-market') return renderAdminMarket(data);
@@ -2128,11 +2521,18 @@ export default function App() {
     const editorPath = MODULE_EDITOR_PATHS[section];
     const pageElements = editorPath ? moduleBuilderDocuments[editorPath] : undefined;
     const pageVisibility = editorPath ? moduleBuilderVisibility[editorPath] || {} : {};
+    const titleOverride = String(pageElements?.['builder:native-module-title']?.text || '').trim();
+    const descriptionOverride = String(pageElements?.['builder:native-module-description']?.text || '').trim();
+    const titleStyle = pageElements?.['builder:native-module-title']?.style || {};
+    const descriptionStyle = pageElements?.['builder:native-module-description']?.style || {};
+    const headerElement = pageElements?.['builder:native-module-header'];
+    const headerStyle = headerElement?.style || {};
+    const headerImage = headerElement?.image;
     return (
     <ScrollView style={styles.flex} contentContainerStyle={styles.screenContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refreshAll()} tintColor={C.gold} />}>
       <View style={styles.pageIntro}>
         <Pressable onPress={() => setScreen('home')} style={styles.backLine}><Text style={styles.backText}>‹ Wróć do pulpitu</Text></Pressable>
-        <View style={styles.pageTitleRow}><Text style={styles.pageIcon}>{activeModule?.icon || '✦'}</Text><View style={styles.flexOne}><Text style={styles.pageTitle}>{activeModule?.title || 'BrawlDaily'}</Text><Text style={styles.pageCopy}>{activeModule?.description}</Text></View></View>
+        <View style={[styles.pageTitleRow, { backgroundColor: headerStyle.backgroundColor || undefined, borderColor: headerStyle.borderColor || undefined, borderWidth: Math.max(0, Math.min(16, Number(headerStyle.borderWidth || 0))), borderRadius: headerStyle.borderRadius ? Math.max(0, Math.min(48, Number(headerStyle.borderRadius))) : undefined, padding: headerStyle.padding ? Math.max(0, Math.min(36, Number(headerStyle.padding))) : undefined, overflow: 'hidden', opacity: headerStyle.opacity !== undefined ? Math.max(0, Math.min(1, Number(headerStyle.opacity))) : undefined }]}>{typeof headerImage === 'string' && headerImage.startsWith('data:image/') ? <View pointerEvents="none" style={StyleSheet.absoluteFillObject}><Image source={{ uri: headerImage }} style={StyleSheet.absoluteFillObject} resizeMode="cover" /></View> : null}<Text style={styles.pageIcon}>{activeModule?.icon || '✦'}</Text><View style={styles.flexOne}><Text style={[styles.pageTitle, { color: titleStyle.color || undefined, fontSize: titleStyle.fontSize ? Math.max(14, Math.min(42, Number(titleStyle.fontSize))) : undefined, fontWeight: (titleStyle.fontWeight || undefined) as any, textAlign: (['left', 'center', 'right'].includes(titleStyle.textAlign || '') ? titleStyle.textAlign : undefined) as any }]}>{titleOverride || activeModule?.title || 'BrawlDaily'}</Text><Text style={[styles.pageCopy, { color: descriptionStyle.color || undefined, fontSize: descriptionStyle.fontSize ? Math.max(10, Math.min(24, Number(descriptionStyle.fontSize))) : undefined, fontWeight: (descriptionStyle.fontWeight || undefined) as any, textAlign: (['left', 'center', 'right'].includes(descriptionStyle.textAlign || '') ? descriptionStyle.textAlign : undefined) as any }]}>{descriptionOverride || activeModule?.description}</Text></View></View>
       </View>
       {editorPath && pageElements ? renderBuilderCanvas(pageElements, pageVisibility, (id, element) => runModuleBuilderAction(editorPath, id, element)) : null}
       {moduleLoading ? <Panel style={styles.loadingPanel}><ActivityIndicator color={C.gold} size="large" /><Text style={styles.mutedText}>Pobieranie danych z BrawlDaily…</Text></Panel>
@@ -2147,8 +2547,15 @@ export default function App() {
     const layerIds = Object.keys(editorElements).filter((id) =>
       !!editorElements[id]?.created && !editorElements[id]?.deleted
     );
+    const query = editorLayerQuery.trim().toLocaleLowerCase();
+    const visibleLayerIds = layerIds.filter((id) => {
+      const label = String(editorElements[id]?.created?.text || editorElements[id]?.created?.type || '').toLocaleLowerCase();
+      return !query || id.toLocaleLowerCase().includes(query) || label.includes(query);
+    });
     const ids = layerIds.filter((id) => !editorElements[id]?.hidden);
     const selected = editorElements[editorSelectedId];
+    const frameElementId = editorPath === '/native-home' ? 'builder:native-home-hero' : 'builder:native-module-header';
+    const frameStyle = editorElements[frameElementId]?.style || {};
     const selectedCreated = selected?.created || {
       type: 'text', text: selected?.text || '', x: 0, y: 0, width: 180, height: 60,
     };
@@ -2179,6 +2586,7 @@ export default function App() {
           if (previousTap.id === id && now - previousTap.at <= 350) {
             setEditorSelectedId(id);
           }
+          recordEditorHistory(true);
           lastEditorTap.current = { id, at: now };
           dragStart.current = { id, x, y };
         },
@@ -2194,13 +2602,16 @@ export default function App() {
           if (horizontal) nextY = canvasHeight / 2 - h / 2;
           setEditorVerticalGuide(vertical);
           setEditorHorizontalGuide(horizontal);
-          setEditorElements((current) => ({
+          const current = editorElementsRef.current;
+          const next = {
             ...current,
             [id]: {
               ...current[id],
               created: { ...(current[id].created || created), x: Math.round(nextX), y: Math.round(nextY) },
             },
-          }));
+          };
+          editorElementsRef.current = next;
+          setEditorElements(next);
         },
         onPanResponderRelease: () => { setEditorVerticalGuide(false); setEditorHorizontalGuide(false); },
         onPanResponderTerminate: () => { setEditorVerticalGuide(false); setEditorHorizontalGuide(false); },
@@ -2211,12 +2622,14 @@ export default function App() {
         onMoveShouldSetPanResponder: () => true,
         onPanResponderGrant: () => {
           resizeStart.current = { id, width: w, height: h };
+          recordEditorHistory(true);
           setEditorSelectedId(id);
         },
         onPanResponderMove: (_event, gesture) => {
           const start = resizeStart.current;
           if (start.id !== id) return;
-          setEditorElements((current) => ({
+          const current = editorElementsRef.current;
+          const next = {
             ...current,
             [id]: {
               ...current[id],
@@ -2226,7 +2639,9 @@ export default function App() {
                 height: Math.max(24, Math.min(1000, Math.round(start.height + gesture.dy))),
               },
             },
-          }));
+          };
+          editorElementsRef.current = next;
+          setEditorElements(next);
         },
       });
 
@@ -2236,19 +2651,32 @@ export default function App() {
           {...pan.panHandlers}
           style={[
             styles.editorElement,
-            { left: x, top: y, width: w, height: h, backgroundColor, borderRadius: Number(element.style?.borderRadius || 12) },
+            {
+              left: x,
+              top: y,
+              width: w,
+              height: h,
+              backgroundColor,
+              borderRadius: Math.max(0, Math.min(64, Number(element.style?.borderRadius || 12))),
+              borderWidth: Math.max(0, Math.min(16, Number(element.style?.borderWidth || 0))),
+              borderColor: element.style?.borderColor || C.line,
+              opacity: Math.max(0, Math.min(1, Number(element.style?.opacity ?? 1))),
+              padding: Math.max(0, Math.min(48, Number(element.style?.padding || 5))),
+            },
             isSelected && styles.editorElementSelected,
           ]}
         >
           {created.type === 'image' && (created.image || element.image)
-            ? <Image source={{ uri: created.image || element.image }} style={styles.editorImage} resizeMode="cover" />
+            ? <Image source={{ uri: created.image || element.image }} style={styles.editorImage} resizeMode={element.style?.objectFit === 'contain' ? 'contain' : 'cover'} />
             : created.type === 'shape'
               ? null
               : <Text numberOfLines={4} style={{
                   color,
                   fontSize: Math.max(8, Math.min(48, Number(element.style?.fontSize || 16))),
-                  textAlign: 'center',
-                  fontWeight: created.type === 'button' ? '700' : '500',
+                  fontWeight: (element.style?.fontWeight || (created.type === 'button' ? '700' : '500')) as any,
+                  fontStyle: element.style?.fontStyle === 'italic' ? 'italic' : 'normal',
+                  textAlign: (['left', 'center', 'right'].includes(element.style?.textAlign || '') ? element.style?.textAlign : 'center') as any,
+                  letterSpacing: Math.max(-2, Math.min(8, Number(element.style?.letterSpacing || 0))),
                 }}>{displayText}</Text>}
           {isSelected ? <View style={styles.editorSelectionDot} /> : null}
           {isSelected ? <View {...resize.panHandlers} style={styles.editorResizeHandle}><Text style={styles.editorResizeGlyph}>↘</Text></View> : null}
@@ -2273,6 +2701,15 @@ export default function App() {
             <Text style={[styles.editorDirtyLabel, editorDirty ? styles.editorDirtyWarning : styles.editorDirtySaved]}>
               {editorDirty ? '● NIEZAPISANE' : '✓ ZAPISANO'}
             </Text>
+          </View>
+          <View style={styles.editorNumberRow}>
+            <Pressable disabled={!editorHistory.length} onPress={undoEditor} style={[styles.scopeChip, !editorHistory.length && { opacity: 0.35 }]}>
+              <Text style={styles.scopeChipText}>↶ Cofnij ({editorHistory.length})</Text>
+            </Pressable>
+            <Pressable disabled={!editorFuture.length} onPress={redoEditor} style={[styles.scopeChip, !editorFuture.length && { opacity: 0.35 }]}>
+              <Text style={styles.scopeChipText}>↷ Ponów ({editorFuture.length})</Text>
+            </Pressable>
+            <Text style={styles.mutedText}>Autozapis po 1,2 s</Text>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.editorPageList}>
             {EDITOR_PAGES.map((page) => (
@@ -2332,8 +2769,49 @@ export default function App() {
         </View>
 
         <Panel>
-          <SectionHeading title="Warstwy" subtitle="Wybieraj elementy, zmieniaj ich widoczność i kolejność przez dodawanie." />
-          {layerIds.length ? layerIds.slice().reverse().map((id) => {
+          <SectionHeading title="Treści bazowe ekranu" subtitle="Edytuj istniejący nagłówek i opis. Nie tworzysz w ten sposób dodatkowych elementów na planszy." />
+          <Field label={editorPath === '/native-home' ? 'Nagłówek ekranu głównego' : 'Nagłówek sekcji'} value={String(editorElements[editorPath === '/native-home' ? 'builder:native-home-title' : 'builder:native-module-title']?.text || '')} onChangeText={(value) => updateEditor(editorPath === '/native-home' ? 'builder:native-home-title' : 'builder:native-module-title', { text: value })} placeholder="Puste pole = domyślny tekst aplikacji" />
+          <Field label={editorPath === '/native-home' ? 'Opis ekranu głównego' : 'Opis sekcji'} value={String(editorElements[editorPath === '/native-home' ? 'builder:native-home-subtitle' : 'builder:native-module-description']?.text || '')} onChangeText={(value) => updateEditor(editorPath === '/native-home' ? 'builder:native-home-subtitle' : 'builder:native-module-description', { text: value })} placeholder="Puste pole = domyślny opis aplikacji" multiline />
+          <SectionHeading title="Wygląd ramki nagłówka" subtitle="Dostosuj tło, obramowanie, zaokrąglenie i odstępy istniejącego kontenera." />
+          <Field label="Kolor tła ramki (HEX)" value={String(frameStyle.backgroundColor || '')} onChangeText={(value) => updateEditor(frameElementId, {}, undefined, { backgroundColor: value })} placeholder="#172B4E" />
+          <PrimaryButton title={editorElements[frameElementId]?.image ? 'Zmień grafikę tła ramki' : 'Dodaj grafikę tła ramki'} secondary onPress={() => void (async () => {
+            try {
+              const image = await chooseImage();
+              if (image) {
+                if (image.length > 3_700_000) {
+                  Alert.alert('Za duża grafika', 'Obraz przekracza limit edytora. Wybierz mniejszy plik.');
+                  return;
+                }
+                updateEditor(frameElementId, { image });
+              }
+            } catch (error) {
+              Alert.alert('Wybór grafiki', error instanceof Error ? error.message : 'Nie udało się wybrać grafiki.');
+            }
+          })()} />
+          <PrimaryButton title="Usuń grafikę tła ramki" secondary danger onPress={() => updateEditor(frameElementId, { image: undefined })} disabled={!editorElements[frameElementId]?.image} />
+          <Field label="Kolor obramowania ramki (HEX)" value={String(frameStyle.borderColor || '')} onChangeText={(value) => updateEditor(frameElementId, {}, undefined, { borderColor: value })} placeholder="#31558E" />
+          <View style={styles.editorNumberRow}>
+            <View style={styles.flexOne}><Field label="Grubość ramki" value={String(frameStyle.borderWidth || '0')} onChangeText={(value) => updateEditor(frameElementId, {}, undefined, { borderWidth: String(Math.max(0, Math.min(16, Number(value) || 0)) ) })} keyboardType="numeric" /></View>
+            <View style={styles.flexOne}><Field label="Zaokrąglenie ramki" value={String(frameStyle.borderRadius || '')} onChangeText={(value) => updateEditor(frameElementId, {}, undefined, { borderRadius: String(Math.max(0, Math.min(48, Number(value) || 0)) ) })} keyboardType="numeric" placeholder="Domyślne" /></View>
+          </View>
+          <View style={styles.editorNumberRow}>
+            <View style={styles.flexOne}><Field label="Wewnętrzny odstęp" value={String(frameStyle.padding || '')} onChangeText={(value) => updateEditor(frameElementId, {}, undefined, { padding: String(Math.max(8, Math.min(40, Number(value) || 8)) ) })} keyboardType="numeric" placeholder="Domyślny" /></View>
+            <View style={styles.flexOne}><Field label="Przezroczystość 0–1" value={String(frameStyle.opacity ?? '1')} onChangeText={(value) => updateEditor(frameElementId, {}, undefined, { opacity: String(Math.max(0, Math.min(1, Number(value) || 0)) ) })} keyboardType="numeric" /></View>
+          </View>
+          <View style={styles.editorNumberRow}>
+            <View style={styles.flexOne}><Field label="Kolor nagłówka (HEX)" value={String(editorElements[editorPath === '/native-home' ? 'builder:native-home-title' : 'builder:native-module-title']?.style?.color || '')} onChangeText={(value) => updateEditor(editorPath === '/native-home' ? 'builder:native-home-title' : 'builder:native-module-title', {}, undefined, { color: value })} placeholder="#FFFFFF" /></View>
+            <View style={styles.flexOne}><Field label="Rozmiar nagłówka" value={String(editorElements[editorPath === '/native-home' ? 'builder:native-home-title' : 'builder:native-module-title']?.style?.fontSize || '')} onChangeText={(value) => updateEditor(editorPath === '/native-home' ? 'builder:native-home-title' : 'builder:native-module-title', {}, undefined, { fontSize: String(Math.max(14, Math.min(48, Number(value) || 14))) })} keyboardType="numeric" placeholder="Domyślny" /></View>
+          </View>
+          <View style={styles.editorNumberRow}>
+            <View style={styles.flexOne}><Field label="Kolor opisu (HEX)" value={String(editorElements[editorPath === '/native-home' ? 'builder:native-home-subtitle' : 'builder:native-module-description']?.style?.color || '')} onChangeText={(value) => updateEditor(editorPath === '/native-home' ? 'builder:native-home-subtitle' : 'builder:native-module-description', {}, undefined, { color: value })} placeholder="#FFFFFF" /></View>
+            <View style={styles.flexOne}><Field label="Rozmiar opisu" value={String(editorElements[editorPath === '/native-home' ? 'builder:native-home-subtitle' : 'builder:native-module-description']?.style?.fontSize || '')} onChangeText={(value) => updateEditor(editorPath === '/native-home' ? 'builder:native-home-subtitle' : 'builder:native-module-description', {}, undefined, { fontSize: String(Math.max(10, Math.min(26, Number(value) || 10))) })} keyboardType="numeric" placeholder="Domyślny" /></View>
+          </View>
+        </Panel>
+
+        <Panel>
+          <SectionHeading title="Warstwy" subtitle="Wyszukuj elementy, wybieraj je i zmieniaj widoczność." />
+          <Field label="Szukaj warstwy" value={editorLayerQuery} onChangeText={setEditorLayerQuery} placeholder="Nazwa, typ lub ID elementu" />
+          {visibleLayerIds.length ? visibleLayerIds.slice().reverse().map((id) => {
             const item = editorElements[id];
             const created = item.created!;
             const isSelected = editorSelectedId === id;
@@ -2352,7 +2830,7 @@ export default function App() {
                 </Pressable>
               </View>
             );
-          }) : <Text style={styles.mutedText}>Ta plansza nie ma jeszcze żadnych warstw.</Text>}
+          }) : <Text style={styles.mutedText}>{layerIds.length ? 'Brak elementów pasujących do wyszukiwania.' : 'Ta plansza nie ma jeszcze żadnych warstw.'}</Text>}
         </Panel>
 
         {selected ? <Panel>
@@ -2397,6 +2875,16 @@ export default function App() {
           </View>
           <Field label="Kolor tekstu (HEX)" value={String(selected.style?.color || '#FFFFFF')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { color: value })} placeholder="#FFFFFF" />
           <Field label="Kolor tła (HEX)" value={String(selected.style?.backgroundColor || '#221B2E')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { backgroundColor: value })} placeholder="#221B2E" />
+          <View style={styles.editorNumberRow}>
+            <View style={styles.flexOne}><Field label="Obramowanie · px" value={String(selected.style?.borderWidth || '0')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { borderWidth: String(Math.max(0, Math.min(16, Number(value) || 0))) })} keyboardType="numeric" /></View>
+            <View style={styles.flexOne}><Field label="Przezroczystość · 0–1" value={String(selected.style?.opacity ?? '1')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { opacity: String(Math.max(0, Math.min(1, Number(value) || 0))) })} keyboardType="numeric" /></View>
+          </View>
+          <Field label="Kolor obramowania (HEX)" value={String(selected.style?.borderColor || '#59617C')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { borderColor: value })} placeholder="#59617C" />
+          <View style={styles.editorNumberRow}>
+            <View style={styles.flexOne}><Field label="Wyrównanie tekstu" value={String(selected.style?.textAlign || 'center')} onChangeText={(value) => { const align = value.trim().toLowerCase(); if (align === 'left' || align === 'center' || align === 'right') updateEditor(editorSelectedId, {}, undefined, { textAlign: align }); }} placeholder="left / center / right" /></View>
+            <View style={styles.flexOne}><Field label="Krój pisma" value={String(selected.style?.fontWeight || '500')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { fontWeight: value.trim() })} placeholder="400 / 700 / 900" /></View>
+          </View>
+          {selectedCreated.type === 'image' ? <Field label="Kadrowanie grafiki" value={String(selected.style?.objectFit || 'cover')} onChangeText={(value) => { const fit = value.trim().toLowerCase(); if (fit === 'cover' || fit === 'contain') updateEditor(editorSelectedId, {}, undefined, { objectFit: fit }); }} placeholder="cover / contain" /> : null}
           <Field label="Animacja otwierania: fade / slide-up / zoom / none" value={String(selected.openAnimation || 'fade')} onChangeText={(value) => updateEditor(editorSelectedId, { openAnimation: value as EditorElement['openAnimation'] })} placeholder="fade" />
           <Field label="Animacja kliknięcia: press / pulse / none" value={String(selected.clickAnimation || 'press')} onChangeText={(value) => updateEditor(editorSelectedId, { clickAnimation: value as EditorElement['clickAnimation'] })} placeholder="press" />
           <Field label="Koniec odliczania · ISO 8601" value={String(selected.countdownEnd || '')} onChangeText={(value) => updateEditor(editorSelectedId, { countdownEnd: value })} placeholder="2027-01-01T22:00:00Z" />
@@ -2627,6 +3115,13 @@ const styles = StyleSheet.create({
   analyticsBarHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   inventoryImage: { width: 44, height: 44, borderRadius: 12, backgroundColor: C.surface2 },
   editorScreenContent: { paddingHorizontal: 10, paddingTop: 12, paddingBottom: 24, gap: 12 },
+  brawlerListImage: { width: 52, height: 52, borderRadius: 14, backgroundColor: C.surface2 },
+  brawlerHeroImage: { width: 104, height: 104, borderRadius: 20, backgroundColor: C.surface2 },
+  brawlerAssetImage: { width: 52, height: 52, borderRadius: 14, backgroundColor: C.surface2 },
+  brawlerAssetFallback: { width: 52, height: 52, borderRadius: 14, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center' },
+  brawlerAssetEmoji: { fontSize: 25 },
+  adminBrawlerPreview: { minHeight: 180, borderRadius: 18, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center', padding: 14 },
+  adminBrawlerPreviewImage: { width: '100%', height: 170 },
   editorPageList: { gap: 7, paddingVertical: 2 },
   editorPageChip: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 18, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface2 },
   editorPageChipActive: { backgroundColor: '#1C3157', borderColor: C.blue },
