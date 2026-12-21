@@ -2355,7 +2355,6 @@ export default function App() {
               : <Text numberOfLines={4} style={{
                   color,
                   fontSize: Math.max(8, Math.min(48, Number(element.style?.fontSize || 16))),
-                  textAlign: 'center',
                   fontWeight: (element.style?.fontWeight || (created.type === 'button' ? '700' : '500')) as any,
                   fontStyle: element.style?.fontStyle === 'italic' ? 'italic' : 'normal',
                   textAlign: (['left', 'center', 'right'].includes(element.style?.textAlign || '') ? element.style?.textAlign : 'center') as any,
@@ -2464,7 +2463,7 @@ export default function App() {
           </View>
           <View style={styles.editorNumberRow}>
             <View style={styles.flexOne}><Field label="Wewnętrzny odstęp" value={String(frameStyle.padding || '')} onChangeText={(value) => updateEditor(frameElementId, {}, undefined, { padding: String(Math.max(8, Math.min(40, Number(value) || 8)) ) })} keyboardType="numeric" placeholder="Domyślny" /></View>
-            <View style={styles.flexOne}><Field label="Przezroczystość 0–1" value={String(frameStyle.opacity ?? '1')} onChangeText={(value) => updateEditor(frameElementId, {}, undefined, { opacity: String(Math.max(0, Math.min(1, Number(value) || 0)) ) })} keyboardType="decimal-pad" /></View>
+            <View style={styles.flexOne}><Field label="Przezroczystość 0–1" value={String(frameStyle.opacity ?? '1')} onChangeText={(value) => updateEditor(frameElementId, {}, undefined, { opacity: String(Math.max(0, Math.min(1, Number(value) || 0)) ) })} keyboardType="numeric" /></View>
           </View>
           <View style={styles.editorNumberRow}>
             <View style={styles.flexOne}><Field label="Kolor nagłówka (HEX)" value={String(editorElements[editorPath === '/native-home' ? 'builder:native-home-title' : 'builder:native-module-title']?.style?.color || '')} onChangeText={(value) => updateEditor(editorPath === '/native-home' ? 'builder:native-home-title' : 'builder:native-module-title', {}, undefined, { color: value })} placeholder="#FFFFFF" /></View>
@@ -2545,7 +2544,7 @@ export default function App() {
           <Field label="Kolor tła (HEX)" value={String(selected.style?.backgroundColor || '#221B2E')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { backgroundColor: value })} placeholder="#221B2E" />
           <View style={styles.editorNumberRow}>
             <View style={styles.flexOne}><Field label="Obramowanie · px" value={String(selected.style?.borderWidth || '0')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { borderWidth: String(Math.max(0, Math.min(16, Number(value) || 0))) })} keyboardType="numeric" /></View>
-            <View style={styles.flexOne}><Field label="Przezroczystość · 0–1" value={String(selected.style?.opacity ?? '1')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { opacity: String(Math.max(0, Math.min(1, Number(value) || 0))) })} keyboardType="decimal-pad" /></View>
+            <View style={styles.flexOne}><Field label="Przezroczystość · 0–1" value={String(selected.style?.opacity ?? '1')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { opacity: String(Math.max(0, Math.min(1, Number(value) || 0))) })} keyboardType="numeric" /></View>
           </View>
           <Field label="Kolor obramowania (HEX)" value={String(selected.style?.borderColor || '#59617C')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { borderColor: value })} placeholder="#59617C" />
           <View style={styles.editorNumberRow}>
