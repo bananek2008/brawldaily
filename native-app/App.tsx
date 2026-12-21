@@ -918,31 +918,15 @@ export default function App() {
     </Panel>
   ) : null;
 
-  const renderHome = () => {
-    const progress = safeObject(homeStats?.progress);
-    const items = safeObject(progress.items);
-    const missionCount = Object.keys(items).length;
-    const balance = Number(me?.balance ?? homeStats?.wallet?.balance ?? 0);
-    const profile = safeObject(me?.profile);
-    return (
-      <ScrollView style={styles.flex} contentContainerStyle={styles.screenContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refreshAll()} tintColor={C.gold} />}>
-        <View style={styles.hero}>
-          <View style={styles.heroTopLine}><Text style={styles.heroKicker}>CENTRUM GRACZA</Text><View style={styles.onlineTag}><View style={styles.onlineDot} /><Text style={styles.onlineText}>ONLINE</Text></View></View>
-          <Text style={styles.heroTitle}>Witaj, {me?.user?.name?.split(' ')[0] || 'Graczu'}!</Text>
-          <Text style={styles.heroCopy}>Twój progres, misje i nagrody czekają na Ciebie.</Text>
-          <View style={styles.heroStats}>
-            <View style={styles.heroBalance}><Text style={styles.heroStatLabel}>TWOJE BRAWLCOINS</Text><Text style={styles.heroBalanceValue}>◈ {balance.toLocaleString('pl-PL')}</Text></View>
-            <View style={styles.heroStatMini}><Text style={styles.heroStatLabel}>MISJE</Text><Text style={styles.heroStatValue}>{missionCount}</Text></View>
-          </View>
-        </View>
-
   const renderBuilderCanvas = (
     elements: Record<string, EditorElement>,
     visibility: Record<string, boolean>,
     onAction: (id: string, element: EditorElement) => void,
   ) => {
-    const visibleEntries = Object.entries(elements).filter(([id, item]) =>
-      !!item.created && !item.deleted && !(visibility[id] ?? (item.hidden === true))
+    const visibleEntries = Object.entries(elements).filter(([, item]) =>
+      !!item.created && !item.deleted && !(visibility[item.created?.parentId || ''] && false) &&
+      !(visibility[item.created?.parentId || ''] === true) &&
+      !(visibility[item.created ? Object.keys(elements).find((key) => elements[key] === item) || '' : ''] ?? (item.hidden === true))
     );
     if (!visibleEntries.length) return null;
     const canvasHeight = Math.max(160, Math.min(1000, visibleEntries.reduce((max, [, item]) => {
@@ -961,7 +945,7 @@ export default function App() {
           const backgroundColor = item.style?.backgroundColor ||
             (created.type === 'button' ? '#315FCB' : created.type === 'panel' || created.type === 'shape' ? '#221B2E' : 'transparent');
           const textValue = item.countdown
-            ? String(created.text || item.text || 'Odliczanie') + '\n' + formatCountdown(item.countdownEnd, clockNow)
+            ? String(created.text || item.text || 'Odliczanie') + '\\n' + formatCountdown(item.countdownEnd, clockNow)
             : String(created.text || item.text || (created.type === 'shape' ? '' : 'Element'));
           return (
             <Pressable
@@ -998,6 +982,33 @@ export default function App() {
     );
   };
 
+  const renderHome = () => {
+    const progress = safeObject(homeStats?.progress);
+    const items = safeObject(progress.items);
+    const missionCount = Object.keys(items).length;
+    const balance = Number(me?.balance ?? homeStats?.wallet?.balance ?? 0);
+    const profile = safeObject(me?.profile);
+    return (
+      <ScrollView style={styles.flex} contentContainerStyle={styles.screenContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refreshAll()} tintColor={C.gold} />}>
+        <View style={styles.hero}>
+          <View style={styles.heroTopLine}>
+            <Text style={styles.heroKicker}>CENTRUM GRACZA</Text>
+            <View style={styles.onlineTag}><View style={styles.onlineDot} /><Text style={styles.onlineText}>ONLINE</Text></View>
+          </View>
+          <Text style={styles.heroTitle}>Witaj, {me?.user?.name?.split(' ')[0] || 'Graczu'}!</Text>
+          <Text style={styles.heroCopy}>Twój progres, misje i nagrody czekają na Ciebie.</Text>
+          <View style={styles.heroStats}>
+            <View style={styles.heroBalance}>
+              <Text style={styles.heroStatLabel}>TWOJE BRAWLCOINS</Text>
+              <Text style={styles.heroBalanceValue}>◈ {balance.toLocaleString('pl-PL')}</Text>
+            </View>
+            <View style={styles.heroStatMini}>
+              <Text style={styles.heroStatLabel}>MISJE</Text>
+              <Text style={styles.heroStatValue}>{missionCount}</Text>
+            </View>
+          </View>
+        </View>
+
         {renderBuilderCanvas(homeBuilderElements, homeBuilderVisibility, runHomeBuilderAction)}
 
         <View style={styles.metricsGrid}>
@@ -1011,24 +1022,41 @@ export default function App() {
             const module = MODULES.find((item) => item.id === id)!;
             return (
               <Pressable key={id} style={({ pressed }) => [styles.shortcut, pressed && styles.buttonPressed]} onPress={() => openModule(id)}>
-                <Text style={styles.shortcutIcon}>{module.icon}</Text><Text style={styles.shortcutTitle}>{module.title}</Text><Text style={styles.shortcutArrow}>Otwórz ›</Text>
+                <Text style={styles.shortcutIcon}>{module.icon}</Text>
+                <Text style={styles.shortcutTitle}>{module.title}</Text>
+                <Text style={styles.shortcutArrow}>Otwórz ›</Text>
               </Pressable>
             );
           })}
         </View>
 
-        {me?.isAdmin ? <Panel style={styles.adminBanner}>
-          <View style={styles.adminBannerIcon}><Text style={{ fontSize: 24 }}>🛠️</Text></View>
-          <View style={styles.flexOne}><Text style={styles.adminBannerTitle}>Panel administratora</Text><Text style={styles.mutedText}>Zarządzaj BrawlDaily i edytuj ekran główny.</Text></View>
-          <PrimaryButton title="Otwórz" onPress={() => openModule('admin')} />
-          <PrimaryButton title="Edytor" secondary onPress={() => void loadEditor()} />
-        </Panel> : null}
+        {me?.isAdmin ? (
+          <Panel style={styles.adminBanner}>
+            <View style={styles.adminBannerIcon}><Text style={{ fontSize: 24 }}>🛠️</Text></View>
+            <View style={styles.flexOne}>
+              <Text style={styles.adminBannerTitle}>Panel administratora</Text>
+              <Text style={styles.mutedText}>Zarządzaj BrawlDaily i edytuj ekran główny.</Text>
+            </View>
+            <PrimaryButton title="Otwórz" onPress={() => openModule('admin')} />
+            <PrimaryButton title="Edytor" secondary onPress={() => void loadEditor('/native-home')} />
+          </Panel>
+        ) : null}
 
         <SectionHeading title="Twoje konto" subtitle="Bieżąca sesja i synchronizacja" />
         <Panel>
-          <View style={styles.accountRow}><View style={styles.avatarLarge}><Text style={styles.avatarLargeText}>{(me?.user?.name || 'G').slice(0, 1).toUpperCase()}</Text></View><View style={styles.flexOne}><Text style={styles.accountName}>{me?.user?.name}</Text><Text style={styles.mutedText}>{me?.user?.email}</Text></View><View style={styles.goodBadge}><Text style={styles.goodBadgeText}>AKTYWNE</Text></View></View>
+          <View style={styles.accountRow}>
+            <View style={styles.avatarLarge}><Text style={styles.avatarLargeText}>{(me?.user?.name || 'G').slice(0, 1).toUpperCase()}</Text></View>
+            <View style={styles.flexOne}>
+              <Text style={styles.accountName}>{me?.user?.name}</Text>
+              <Text style={styles.mutedText}>{me?.user?.email}</Text>
+            </View>
+            <View style={styles.goodBadge}><Text style={styles.goodBadgeText}>AKTYWNE</Text></View>
+          </View>
           <View style={styles.divider} />
-          <View style={styles.profileFacts}><Text style={styles.mutedText}>Nazwa profilu</Text><Text style={styles.bodyText}>{pickText(profile, ['username', 'display_name'], me?.user?.name || '—')}</Text></View>
+          <View style={styles.profileFacts}>
+            <Text style={styles.mutedText}>Nazwa profilu</Text>
+            <Text style={styles.bodyText}>{pickText(profile, ['username', 'display_name'], me?.user?.name || '—')}</Text>
+          </View>
           <PrimaryButton title="Otwórz profil" secondary onPress={() => openModule('profile')} />
         </Panel>
       </ScrollView>
