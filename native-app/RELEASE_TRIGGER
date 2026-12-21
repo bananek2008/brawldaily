@@ -3,4 +3,6 @@ BrawlDaily native Expo Android signed-release trigger.
 The Android app is built from native-app/ with Expo prebuild.
 Production version codes use the dedicated 13000+ release range so they always
 remain above the previous Android application's versionCode.
+The internal signing route now accepts only its own verified GitHub Actions OIDC
+token before the prelaunch session gate.
 The generated android/ directory is intentionally not committed.
