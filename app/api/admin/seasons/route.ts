@@ -108,7 +108,7 @@ export async function POST(req:Request){
   await c.query('BEGIN')
   const s=await c.query(`INSERT INTO season_definitions(id,season_number,name,subtitle,theme,accent,starts_at,ends_at,published,premium_price,banner_url,level_count)
    VALUES($1,$2,$3,$4,$5,$6,(($7||'-01')::timestamp AT TIME ZONE 'Europe/Warsaw'),((($7||'-01')::date+interval '1 month')::timestamp AT TIME ZONE 'Europe/Warsaw'),false,$8,$9,$10)
-   ON CONFLICT(id) DO NOTHING RETURNING id`,[id,num,name,subtitle,theme,accent,startAt.toISOString(),endAt.toISOString(),price,banner,count])
+   ON CONFLICT(id) DO NOTHING RETURNING id`,[id,num,name,subtitle,theme,accent,month,price,banner,count])
   if(!s.rowCount){await c.query('ROLLBACK');return json({error:'season_exists'},409)}
   for(let level=1;level<=count;level++){const rewards=defaults(level,name,theme,count);await c.query('INSERT INTO season_levels(season_id,level,xp_required,free_reward,premium_reward) VALUES($1,$2,$3,$4::jsonb,$5::jsonb)',[id,level,threshold(level),JSON.stringify(rewards.free),JSON.stringify(rewards.premium)])}
   await c.query('COMMIT');await audit(u.email,'season_create',{id,month,name,season_number:num,level_count:count});return json({ok:true,id})
