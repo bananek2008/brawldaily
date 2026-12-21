@@ -68,6 +68,30 @@ Web route surfaces that do not have a same-named dedicated Expo module ID and th
 
 The API inventory must be traced endpoint-by-endpoint before a feature is marked complete. A route existing in the backend does not prove that the Expo UI invokes it correctly or that all role checks and mutation flows are represented.
 
+## Implementation progress — native editor
+
+The Expo editor now shares the existing `/api/site-builder` document contract and adds:
+- debounced automatic persistence (1.2 seconds after the last edit), with visible save state and no repeated silent retry loop after a failed request;
+- undo/redo history for edits, element creation, movement, resizing, and visibility actions;
+- searchable layer list;
+- persisted border, opacity, text alignment/weight, and image-fit properties rendered by the native preview and the runtime builder canvas;
+- editable native screen title/description slots for the home screen and mapped modules, stored in the same builder document without a schema migration.
+
+The API's existing server-side admin check remains authoritative for writes. The mobile UI's admin check is only an additional presentation guard.
+
+### Known parity gap — not complete
+
+The web `components/site-builder.tsx` selects arbitrary existing DOM elements inside its preview iframe. The Expo editor cannot introspect arbitrary React Native views in the same way. It currently edits the registered title/description slots and independently created builder elements; it does **not** yet expose every existing native card, metric, icon, form, and navigation control as a selectable editable layer. Full element parity requires an explicit native component registry and a read/write binding for each screen. Do not mark the editor complete until that registry and Android interaction tests are implemented.
+
+## Latest automated checks
+
+For commit `2bd82cb88701cd50e3ad08764c772809904a42ae`:
+- Repository TypeScript workflow: passed.
+- Next.js production build: passed.
+- Expo configuration and asset preparation: passed in native validation.
+- Native TypeScript and Android debug APK compilation: pending at the time of this record.
+- Signed production APK: not built or published.
+
 ## Required parity evidence per feature
 
 For every web route and API operation, record:
