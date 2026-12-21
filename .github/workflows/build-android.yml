@@ -18,6 +18,7 @@ concurrency:
 jobs:
   build-android:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
@@ -62,6 +63,10 @@ jobs:
         run: npx expo prebuild --platform android --non-interactive --clean
         env:
           ANDROID_VERSION_CODE: ${{ github.run_number }}
+      - name: Cache Gradle dependencies
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - name: Fetch protected Android release signing material
         working-directory: native-app
         run: node scripts/fetch-android-signing.mjs

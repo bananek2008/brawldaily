@@ -40,6 +40,8 @@ export type EditorElement = {
   href?: string;
   action?: 'open' | 'close' | 'toggle';
   targetId?: string;
+  openAnimation?: 'fade' | 'slide-up' | 'zoom' | 'none';
+  clickAnimation?: 'press' | 'pulse' | 'none';
   countdown?: boolean;
   countdownEnd?: string;
   hidden?: boolean;
