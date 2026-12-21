@@ -410,6 +410,11 @@ export default function App() {
   const [marketEndsAt, setMarketEndsAt] = useState('');
   const [marketBonusConfig, setMarketBonusConfig] = useState('{}');
   const [adminTesterEmail, setAdminTesterEmail] = useState('');
+  const [adminBrawlerId, setAdminBrawlerId] = useState('');
+  const [adminBrawlerAssetKey, setAdminBrawlerAssetKey] = useState('');
+  const [adminBrawlerEmoji, setAdminBrawlerEmoji] = useState('⭐');
+  const [adminBrawlerLabel, setAdminBrawlerLabel] = useState('');
+  const [adminBrawlerImageDataUrl, setAdminBrawlerImageDataUrl] = useState<string | null>(null);
   const [adminTesterName, setAdminTesterName] = useState('');
   const [adminBcUsername, setAdminBcUsername] = useState('');
   const [adminBcAmount, setAdminBcAmount] = useState('');
@@ -556,6 +561,14 @@ export default function App() {
       if (id === 'admin-rewards') {
         setAdminJsonPayload(JSON.stringify(data?.config ?? {}, null, 2));
       }
+      if (id === 'admin-brawlers') {
+        const firstItem = asArray(data?.items)[0];
+        setAdminBrawlerId(String(asArray(data?.brawlers)[0]?.id || ''));
+        setAdminBrawlerAssetKey(String(firstItem?.key || ''));
+        setAdminBrawlerEmoji(String(firstItem?.emoji || '⭐'));
+        setAdminBrawlerLabel(String(firstItem?.label || ''));
+        setAdminBrawlerImageDataUrl(typeof firstItem?.imageDataUrl === 'string' ? firstItem.imageDataUrl : null);
+      }
       if (id === 'missions' || id === 'achievements') {
         bundle.catalog = await api('/api/native/catalog');
       }
@@ -678,6 +691,56 @@ export default function App() {
       setModuleError(error instanceof Error ? error.message : 'Nie udało się pobrać danych zadymiarza.');
     } finally {
       setModuleLoading(false);
+    }
+  };
+
+  const loadAdminBrawlerAssets = async (brawlerId: string) => {
+    setModuleLoading(true);
+    setModuleError('');
+    try {
+      const data = await api('/api/admin/brawlers?brawlerId=' + encodeURIComponent(brawlerId));
+      const firstItem = asArray(data?.items)[0];
+      setModuleBundle({ data });
+      setAdminBrawlerId(brawlerId);
+      setAdminBrawlerAssetKey(String(firstItem?.key || ''));
+      setAdminBrawlerEmoji(String(firstItem?.emoji || '⭐'));
+      setAdminBrawlerLabel(String(firstItem?.label || ''));
+      setAdminBrawlerImageDataUrl(typeof firstItem?.imageDataUrl === 'string' ? firstItem.imageDataUrl : null);
+    } catch (error) {
+      setModuleError(error instanceof Error ? error.message : 'Nie udało się pobrać zasobów zadymiarza.');
+    } finally {
+      setModuleLoading(false);
+    }
+  };
+
+  const saveAdminBrawlerAsset = async () => {
+    if (!adminBrawlerAssetKey) {
+      Alert.alert('Grafiki zadymiarzy', 'Najpierw wybierz element katalogu.');
+      return;
+    }
+    if (adminBrawlerImageDataUrl && adminBrawlerImageDataUrl.length > 1_300_000) {
+      Alert.alert('Za duża grafika', 'Wybierz mniejszy obraz. Limit serwera wynosi 1,3 MB danych obrazu.');
+      return;
+    }
+    setActionBusy(true);
+    try {
+      await api('/api/admin/brawlers', 'POST', {
+        assetKey: adminBrawlerAssetKey,
+        emoji: adminBrawlerEmoji,
+        label: adminBrawlerLabel,
+        imageDataUrl: adminBrawlerImageDataUrl,
+      });
+      const data = await api('/api/admin/brawlers?brawlerId=' + encodeURIComponent(adminBrawlerId));
+      setModuleBundle({ data });
+      const saved = asArray(data?.items).find((item) => item.key === adminBrawlerAssetKey);
+      setAdminBrawlerEmoji(String(saved?.emoji || adminBrawlerEmoji));
+      setAdminBrawlerLabel(String(saved?.label || adminBrawlerLabel));
+      setAdminBrawlerImageDataUrl(typeof saved?.imageDataUrl === 'string' ? saved.imageDataUrl : null);
+      Alert.alert('Zapisano grafiki', 'Zasób zadymiarza został zapisany i ponownie odczytany z serwera.');
+    } catch (error) {
+      Alert.alert('Nie udało się zapisać grafiki', error instanceof Error ? error.message : 'Sprawdź połączenie i spróbuj ponownie.');
+    } finally {
+      setActionBusy(false);
     }
   };
 
@@ -1698,6 +1761,70 @@ export default function App() {
       if (category === 'profile_theme') return inventoryLoadout.profileThemeId === itemId;
       return false;
     };
+
+    if (id === 'admin-brawlers') {
+      const brawlers = asArray(data?.brawlers);
+      const items = asArray(data?.items);
+      const selectedItem = items.find((item) => item.key === adminBrawlerAssetKey) || items[0];
+      const selectAsset = (item: any) => {
+        setAdminBrawlerAssetKey(String(item.key || ''));
+        setAdminBrawlerEmoji(String(item.emoji || '⭐'));
+        setAdminBrawlerLabel(String(item.label || ''));
+        setAdminBrawlerImageDataUrl(typeof item.imageDataUrl === 'string' ? item.imageDataUrl : null);
+      };
+      return (
+        <View style={{ gap: 12 }}>
+          <Panel>
+            <SectionHeading title="Grafiki zadymiarzy" subtitle="Wybierz postać, następnie grafikę lub umiejętność do edycji." />
+            <View style={styles.chipRow}>
+              {brawlers.map((brawler) => (
+                <Pressable key={String(brawler.id)} onPress={() => void loadAdminBrawlerAssets(String(brawler.id))} style={[styles.scopeChip, adminBrawlerId === String(brawler.id) && styles.scopeChipActive]}>
+                  <Text style={[styles.scopeChipText, adminBrawlerId === String(brawler.id) && styles.scopeChipTextActive]}>{String(brawler.name)}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </Panel>
+          <Panel>
+            <SectionHeading title="Elementy katalogu" subtitle={items.length + ' zasobów dla wybranej postaci'} />
+            {items.length ? items.map((item) => (
+              <Pressable key={String(item.key)} onPress={() => selectAsset(item)} style={[styles.adminTool, adminBrawlerAssetKey === item.key && styles.scopeChipActive]}>
+                <View style={styles.brawlerAssetFallback}><Text style={styles.brawlerAssetEmoji}>{String(item.emoji || item.fallback || '⭐')}</Text></View>
+                <View style={styles.flexOne}><Text style={styles.adminToolTitle}>{String(item.label || item.key)}</Text><Text style={styles.mutedText}>{String(item.type || '')} · {String(item.key || '')}</Text></View>
+                <Text style={styles.menuChevron}>{adminBrawlerAssetKey === item.key ? '✓' : '›'}</Text>
+              </Pressable>
+            )) : <EmptyState title="Brak zasobów" message="Nie udało się pobrać katalogu grafik dla tej postaci." />}
+          </Panel>
+          {selectedItem ? (
+            <Panel>
+              <SectionHeading title="Edytuj wybrany zasób" subtitle={String(selectedItem.brawlerName || '') + ' · ' + String(selectedItem.type || '')} />
+              <View style={styles.adminBrawlerPreview}>
+                {adminBrawlerImageDataUrl
+                  ? <Image source={{ uri: adminBrawlerImageDataUrl }} style={styles.adminBrawlerPreviewImage} resizeMode="contain" />
+                  : <Text style={{ fontSize: 54 }}>{adminBrawlerEmoji || '⭐'}</Text>}
+              </View>
+              <Field label="Emoji zastępcze" value={adminBrawlerEmoji} onChangeText={setAdminBrawlerEmoji} placeholder="⭐" />
+              {selectedItem.type === 'hypercharge' ? <Field label="Nazwa hiperdoładowania" value={adminBrawlerLabel} onChangeText={setAdminBrawlerLabel} placeholder="Hiperdoładowanie" /> : null}
+              <PrimaryButton title="Wybierz grafikę z telefonu" secondary onPress={() => void (async () => {
+                try {
+                  const image = await chooseImage();
+                  if (!image) return;
+                  if (image.length > 1_300_000) {
+                    Alert.alert('Za duża grafika', 'Wybierz obraz o mniejszej rozdzielczości lub rozmiarze. Limit wynosi 1,3 MB danych obrazu.');
+                    return;
+                  }
+                  setAdminBrawlerImageDataUrl(image);
+                } catch (error) {
+                  Alert.alert('Wybór grafiki', error instanceof Error ? error.message : 'Nie udało się otworzyć galerii.');
+                }
+              })()} />
+              <PrimaryButton title="Usuń przypisaną grafikę" secondary danger onPress={() => setAdminBrawlerImageDataUrl(null)} disabled={!adminBrawlerImageDataUrl} />
+              <PrimaryButton title="Zapisz i sprawdź odczyt" onPress={() => void saveAdminBrawlerAsset()} loading={actionBusy} disabled={actionBusy || !adminBrawlerAssetKey} />
+            </Panel>
+          ) : null}
+          {moduleError ? <Text style={styles.errorTitle}>{moduleError}</Text> : null}
+        </View>
+      );
+    }
 
     if (id === 'brawlers') {
       const brawlers = asArray(data?.brawlers);
@@ -2973,6 +3100,8 @@ const styles = StyleSheet.create({
   brawlerAssetImage: { width: 52, height: 52, borderRadius: 14, backgroundColor: C.surface2 },
   brawlerAssetFallback: { width: 52, height: 52, borderRadius: 14, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center' },
   brawlerAssetEmoji: { fontSize: 25 },
+  adminBrawlerPreview: { minHeight: 180, borderRadius: 18, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center', padding: 14 },
+  adminBrawlerPreviewImage: { width: '100%', height: 170 },
   editorPageList: { gap: 7, paddingVertical: 2 },
   editorPageChip: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 18, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface2 },
   editorPageChipActive: { backgroundColor: '#1C3157', borderColor: C.blue },
