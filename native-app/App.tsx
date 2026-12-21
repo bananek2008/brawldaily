@@ -74,6 +74,23 @@ const EDITOR_PAGES = [
   { path: '/native-reports', label: 'Zgłoszenia' },
 ] as const;
 
+const MODULE_EDITOR_PATHS: Record<string, string> = {
+  connect: '/native-connect',
+  missions: '/native-missions',
+  achievements: '/native-achievements',
+  rewards: '/native-rewards',
+  wallet: '/native-wallet',
+  market: '/native-market',
+  seasons: '/native-seasons',
+  inventory: '/native-inventory',
+  rankings: '/native-rankings',
+  friends: '/native-friends',
+  profile: '/native-profile',
+  favorites: '/native-favorites',
+  analytics: '/native-analytics',
+  reports: '/native-reports',
+};
+
 function formatCountdown(endValue: string | undefined, now: number): string {
   if (!endValue) return '';
   const end = Date.parse(endValue);
@@ -319,6 +336,8 @@ export default function App() {
   const [editorMessage, setEditorMessage] = useState('');
   const [homeBuilderElements, setHomeBuilderElements] = useState<Record<string, EditorElement>>({});
   const [homeBuilderVisibility, setHomeBuilderVisibility] = useState<Record<string, boolean>>({});
+  const [moduleBuilderDocuments, setModuleBuilderDocuments] = useState<Record<string, Record<string, EditorElement>>>({});
+  const [moduleBuilderVisibility, setModuleBuilderVisibility] = useState<Record<string, Record<string, boolean>>>({});
   const [clockNow, setClockNow] = useState(Date.now());
   const dragStart = useRef<{ id: string; x: number; y: number }>({ id: '', x: 0, y: 0 });
   const resizeStart = useRef<{ id: string; width: number; height: number }>({ id: '', width: 0, height: 0 });
@@ -402,6 +421,19 @@ export default function App() {
         bundle.ended = ended;
       }
       setModuleBundle(bundle);
+      const nativeEditorPath = MODULE_EDITOR_PATHS[id];
+      if (nativeEditorPath) {
+        void api('/api/site-builder?path=' + encodeURIComponent(nativeEditorPath))
+          .then((builderResult) => {
+            setModuleBuilderDocuments((current) => ({
+              ...current,
+              [nativeEditorPath]: safeObject(builderResult.document?.elements) as Record<string, EditorElement>,
+            }));
+          })
+          .catch(() => {
+            setModuleBuilderDocuments((current) => ({ ...current, [nativeEditorPath]: {} }));
+          });
+      }
     } catch (error) {
       setModuleBundle(null);
       setModuleError(error instanceof Error ? error.message : 'Nie udało się pobrać danych.');
@@ -790,6 +822,27 @@ export default function App() {
     if (href) openBuilderDestination(href);
   };
 
+  const runModuleBuilderAction = (path: string, id: string, element: EditorElement) => {
+    if (element.action && element.targetId) {
+      const targetId = element.targetId;
+      setModuleBuilderVisibility((current) => {
+        const target = moduleBuilderDocuments[path]?.[targetId];
+        if (!target || target.deleted) return current;
+        const pageVisibility = current[path] || {};
+        const currentlyHidden = pageVisibility[targetId] ?? target.hidden === true;
+        const hidden = element.action === 'close'
+          ? true
+          : element.action === 'open'
+            ? false
+            : !currentlyHidden;
+        return { ...current, [path]: { ...pageVisibility, [targetId]: hidden } };
+      });
+      return;
+    }
+    const href = element.created?.href || element.href || '';
+    if (href) openBuilderDestination(href);
+  };
+
   const renderAuth = () => (
     <KeyboardAvoidingView style={styles.authWrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.authContent} keyboardShouldPersistTaps="handled">
@@ -883,61 +936,69 @@ export default function App() {
           </View>
         </View>
 
-        {Object.entries(homeBuilderElements).some(([id, item]) =>
-          !!item.created && !item.deleted && !(homeBuilderVisibility[id] ?? (item.hidden === true))
-        ) ? (
-          <View style={[styles.homeBuilderCanvas, {
-            width: canvasWidth,
-            height: Math.max(160, Math.min(1000, Object.values(homeBuilderElements).reduce((max, item) => {
-              const created = item.created;
-              return created && !item.deleted && !item.hidden
-                ? Math.max(max, Number(created.y || 0) + Number(created.height || 60) + 28)
-                : max;
-            }, 160))),
-          }]}>
-            {Object.entries(homeBuilderElements).map(([id, item]) => {
-              const created = item.created;
-              if (!created || item.deleted || (homeBuilderVisibility[id] ?? (item.hidden === true))) return null;
-              const width = Math.max(24, Math.min(canvasWidth, Number(created.width || 180)));
-              const height = Math.max(24, Math.min(1000, Number(created.height || 60)));
-              const backgroundColor = item.style?.backgroundColor ||
-                (created.type === 'button' ? '#315FCB' : created.type === 'panel' || created.type === 'shape' ? '#221B2E' : 'transparent');
-              const textValue = item.countdown
-                ? String(created.text || item.text || 'Odliczanie') + '\n' + formatCountdown(item.countdownEnd, clockNow)
-                : String(created.text || item.text || (created.type === 'shape' ? '' : 'Element'));
-              return (
-                <Pressable
-                  key={id}
-                  onPress={() => runHomeBuilderAction(id, item)}
-                  style={{
-                    position: 'absolute',
-                    left: Math.max(0, Math.min(canvasWidth - width, Number(created.x || 0))),
-                    top: Math.max(0, Number(created.y || 0)),
-                    width,
-                    height,
-                    borderRadius: Math.max(0, Math.min(48, Number(item.style?.borderRadius || 12))),
-                    backgroundColor,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    overflow: 'hidden',
-                    padding: 5,
-                  }}
-                >
-                  {created.type === 'image' && (created.image || item.image)
-                    ? <Image source={{ uri: created.image || item.image }} style={styles.homeBuilderImage} resizeMode="cover" />
-                    : created.type === 'shape'
-                      ? null
-                      : <Text numberOfLines={4} style={{
-                          color: item.style?.color || '#FFFFFF',
-                          fontSize: Math.max(8, Math.min(48, Number(item.style?.fontSize || 16))),
-                          fontWeight: created.type === 'button' ? '800' : '500',
-                          textAlign: 'center',
-                        }}>{textValue}</Text>}
-                </Pressable>
-              );
-            })}
-          </View>
-        ) : null}
+  const renderBuilderCanvas = (
+    elements: Record<string, EditorElement>,
+    visibility: Record<string, boolean>,
+    onAction: (id: string, element: EditorElement) => void,
+  ) => {
+    const visibleEntries = Object.entries(elements).filter(([id, item]) =>
+      !!item.created && !item.deleted && !(visibility[id] ?? (item.hidden === true))
+    );
+    if (!visibleEntries.length) return null;
+    const canvasHeight = Math.max(160, Math.min(1000, visibleEntries.reduce((max, [, item]) => {
+      const created = item.created;
+      return created
+        ? Math.max(max, Number(created.y || 0) + Number(created.height || 60) + 28)
+        : max;
+    }, 160)));
+
+    return (
+      <View style={[styles.homeBuilderCanvas, { width: canvasWidth, height: canvasHeight }]}>
+        {visibleEntries.map(([id, item]) => {
+          const created = item.created!;
+          const width = Math.max(24, Math.min(canvasWidth, Number(created.width || 180)));
+          const height = Math.max(24, Math.min(1000, Number(created.height || 60)));
+          const backgroundColor = item.style?.backgroundColor ||
+            (created.type === 'button' ? '#315FCB' : created.type === 'panel' || created.type === 'shape' ? '#221B2E' : 'transparent');
+          const textValue = item.countdown
+            ? String(created.text || item.text || 'Odliczanie') + '\n' + formatCountdown(item.countdownEnd, clockNow)
+            : String(created.text || item.text || (created.type === 'shape' ? '' : 'Element'));
+          return (
+            <Pressable
+              key={id}
+              onPress={() => onAction(id, item)}
+              style={{
+                position: 'absolute',
+                left: Math.max(0, Math.min(canvasWidth - width, Number(created.x || 0))),
+                top: Math.max(0, Number(created.y || 0)),
+                width,
+                height,
+                borderRadius: Math.max(0, Math.min(48, Number(item.style?.borderRadius || 12))),
+                backgroundColor,
+                alignItems: 'center',
+                justifyContent: 'center',
+                overflow: 'hidden',
+                padding: 5,
+              }}
+            >
+              {created.type === 'image' && (created.image || item.image)
+                ? <Image source={{ uri: created.image || item.image }} style={styles.homeBuilderImage} resizeMode="cover" />
+                : created.type === 'shape'
+                  ? null
+                  : <Text numberOfLines={4} style={{
+                      color: item.style?.color || '#FFFFFF',
+                      fontSize: Math.max(8, Math.min(48, Number(item.style?.fontSize || 16))),
+                      fontWeight: created.type === 'button' ? '800' : '500',
+                      textAlign: 'center',
+                    }}>{textValue}</Text>}
+            </Pressable>
+          );
+        })}
+      </View>
+    );
+  };
+
+        {renderBuilderCanvas(homeBuilderElements, homeBuilderVisibility, runHomeBuilderAction)}
 
         <View style={styles.metricsGrid}>
           <Metric label="KONTO" value={me?.user?.name || 'Gracz'} />
@@ -1461,18 +1522,24 @@ export default function App() {
     );
   };
 
-  const renderModule = () => (
+  const renderModule = () => {
+    const editorPath = MODULE_EDITOR_PATHS[section];
+    const pageElements = editorPath ? moduleBuilderDocuments[editorPath] : undefined;
+    const pageVisibility = editorPath ? moduleBuilderVisibility[editorPath] || {} : {};
+    return (
     <ScrollView style={styles.flex} contentContainerStyle={styles.screenContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refreshAll()} tintColor={C.gold} />}>
       <View style={styles.pageIntro}>
         <Pressable onPress={() => setScreen('home')} style={styles.backLine}><Text style={styles.backText}>‹ Wróć do pulpitu</Text></Pressable>
         <View style={styles.pageTitleRow}><Text style={styles.pageIcon}>{activeModule?.icon || '✦'}</Text><View style={styles.flexOne}><Text style={styles.pageTitle}>{activeModule?.title || 'BrawlDaily'}</Text><Text style={styles.pageCopy}>{activeModule?.description}</Text></View></View>
       </View>
+      {editorPath && pageElements ? renderBuilderCanvas(pageElements, pageVisibility, (id, element) => runModuleBuilderAction(editorPath, id, element)) : null}
       {moduleLoading ? <Panel style={styles.loadingPanel}><ActivityIndicator color={C.gold} size="large" /><Text style={styles.mutedText}>Pobieranie danych z BrawlDaily…</Text></Panel>
         : moduleError ? <Panel><Text style={styles.errorTitle}>Nie udało się załadować sekcji</Text><Text style={styles.mutedText}>{moduleError}</Text><PrimaryButton title="Spróbuj ponownie" onPress={() => void loadSection(section)} /></Panel>
           : moduleBundle ? renderGenericModule(section, moduleBundle.data)
             : <EmptyState title="Brak danych" message="Odśwież sekcję, aby spróbować ponownie." />}
     </ScrollView>
-  );
+    );
+  };
 
   const renderEditor = () => {
     const layerIds = Object.keys(editorElements).filter((id) =>
