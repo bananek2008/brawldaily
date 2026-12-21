@@ -923,10 +923,8 @@ export default function App() {
     visibility: Record<string, boolean>,
     onAction: (id: string, element: EditorElement) => void,
   ) => {
-    const visibleEntries = Object.entries(elements).filter(([, item]) =>
-      !!item.created && !item.deleted && !(visibility[item.created?.parentId || ''] && false) &&
-      !(visibility[item.created?.parentId || ''] === true) &&
-      !(visibility[item.created ? Object.keys(elements).find((key) => elements[key] === item) || '' : ''] ?? (item.hidden === true))
+    const visibleEntries = Object.entries(elements).filter(([id, item]) =>
+      !!item.created && !item.deleted && !(visibility[id] ?? (item.hidden === true))
     );
     if (!visibleEntries.length) return null;
     const canvasHeight = Math.max(160, Math.min(1000, visibleEntries.reduce((max, [, item]) => {
