@@ -21,7 +21,8 @@
     "expo-constants": "~55.0.17",
     "expo-network": "~55.0.18",
     "sharp": "^0.34.5",
-    "expo-linking": "~55.0.17"
+    "expo-linking": "~55.0.17",
+    "expo-image-manipulator": "~55.0.21"
   },
   "devDependencies": {
     "@types/react": "~19.2.10",
