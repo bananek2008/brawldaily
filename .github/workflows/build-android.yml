@@ -63,6 +63,7 @@ jobs:
         run: npx expo prebuild --platform android --non-interactive --clean
         env:
           ANDROID_VERSION_CODE: ${{ github.run_number }}
+          NODE_ENV: production
       - name: Cache Gradle dependencies
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -78,6 +79,8 @@ jobs:
       - name: Build signed Android APK
         working-directory: native-app/android
         run: ./gradlew --no-daemon :app:assembleRelease
+        env:
+          NODE_ENV: production
       - name: Verify APK signature, application ID and update version
         working-directory: native-app
         shell: bash
