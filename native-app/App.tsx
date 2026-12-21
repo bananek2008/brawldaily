@@ -8,6 +8,9 @@ import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { API_BASE_URL, authClient } from './lib/auth-client';
 import type { EditorDocument, EditorElement, MeResponse, ModuleDefinition } from './lib/types';
+import AdminParityScreen from './features/admin/AdminParityScreens';
+import TesterToolsScreen from './features/tester/TesterToolsScreen';
+import DataExportScreen from './features/data-export/DataExportScreen';
 
 type BuilderOpenAnimation = 'fade' | 'slide-up' | 'zoom' | 'none';
 type BuilderClickAnimation = 'press' | 'pulse' | 'none';
@@ -1535,6 +1538,20 @@ export default function App() {
   );
 
   const renderGenericModule = (id: string, data: any) => {
+    if (id === 'tester-tools') {
+      return me?.isTester
+        ? <TesterToolsScreen data={data} api={api} onReload={() => loadSection(id)} />
+        : <EmptyState title="Brak dostępu" message="Narzędzia testera są dostępne wyłącznie dla przypisanych kont testowych." />;
+    }
+    if (id === 'data-export') {
+      return <DataExportScreen data={data} />;
+    }
+    if (['admin-seasons', 'admin-season-content', 'admin-navigation', 'admin-reward-assets', 'admin-site-assets', 'admin-brawlers'].includes(id)) {
+      return me?.isAdmin
+        ? <AdminParityScreen moduleId={id} data={data} api={api} chooseImage={chooseImage} onReload={() => loadSection(id)} />
+        : <EmptyState title="Brak dostępu" message="To narzędzie jest dostępne wyłącznie dla administratora." />;
+    }
+
     const runFriendAction = (action: string, idValue?: number, username?: string) => {
       const payload: Record<string, unknown> = { action };
       if (typeof idValue === 'number' && idValue > 0) payload.id = idValue;
