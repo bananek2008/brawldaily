@@ -433,6 +433,11 @@ export default function App() {
   const [editorElements, setEditorElements] = useState<Record<string, EditorElement>>({});
   const editorElementsRef = useRef<Record<string, EditorElement>>(editorElements);
   editorElementsRef.current = editorElements;
+  const [editorHistory, setEditorHistory] = useState<Record<string, EditorElement>[]>([]);
+  const [editorFuture, setEditorFuture] = useState<Record<string, EditorElement>[]>([]);
+  const [editorLayerQuery, setEditorLayerQuery] = useState('');
+  const lastEditorHistoryAt = useRef(0);
+  const autoSaveFailedSnapshot = useRef('');
   const [editorSelectedId, setEditorSelectedId] = useState('');
   const [editorVerticalGuide, setEditorVerticalGuide] = useState(false);
   const [editorHorizontalGuide, setEditorHorizontalGuide] = useState(false);
@@ -751,8 +756,14 @@ export default function App() {
       const elements = safeObject(result.document?.elements) as Record<string, EditorElement>;
       const snapshot = JSON.stringify(elements);
       setEditorPath(path);
+      editorElementsRef.current = elements;
       setEditorElements(elements);
       setEditorSavedJson(snapshot);
+      setEditorHistory([]);
+      setEditorFuture([]);
+      setEditorLayerQuery('');
+      lastEditorHistoryAt.current = 0;
+      autoSaveFailedSnapshot.current = '';
       setEditorSelectedId('');
       setEditorVerticalGuide(false);
       setEditorHorizontalGuide(false);
@@ -764,24 +775,62 @@ export default function App() {
     }
   };
 
+  const recordEditorHistory = (force = false) => {
+    const now = Date.now();
+    if (force || now - lastEditorHistoryAt.current > 650) {
+      setEditorHistory((current) => [...current.slice(-79), { ...editorElementsRef.current }]);
+      setEditorFuture([]);
+    }
+    lastEditorHistoryAt.current = now;
+  };
+
+  const commitEditorElements = (next: Record<string, EditorElement>, recordHistory = true) => {
+    if (recordHistory) recordEditorHistory();
+    editorElementsRef.current = next;
+    setEditorElements(next);
+    autoSaveFailedSnapshot.current = '';
+  };
+
+  const undoEditor = () => {
+    const previous = editorHistory[editorHistory.length - 1];
+    if (!previous) return;
+    setEditorFuture((current) => [...current, { ...editorElementsRef.current }].slice(-80));
+    setEditorHistory((current) => current.slice(0, -1));
+    editorElementsRef.current = previous;
+    setEditorElements(previous);
+    setEditorSelectedId('');
+    setEditorMessage('Cofnięto ostatnią zmianę.');
+  };
+
+  const redoEditor = () => {
+    const next = editorFuture[editorFuture.length - 1];
+    if (!next) return;
+    setEditorHistory((current) => [...current, { ...editorElementsRef.current }].slice(-80));
+    setEditorFuture((current) => current.slice(0, -1));
+    editorElementsRef.current = next;
+    setEditorElements(next);
+    setEditorSelectedId('');
+    setEditorMessage('Przywrócono cofniętą zmianę.');
+  };
+
   const updateEditor = (id: string, patch: Partial<EditorElement>, createdPatch?: Record<string, any>, stylePatch?: Record<string, string>) => {
-    setEditorElements((current) => {
-      const existing = current[id] || {};
-      return {
-        ...current,
-        [id]: {
-          ...existing,
-          ...patch,
-          ...(createdPatch ? { created: { ...(existing.created || { type: 'text', x: 24, y: 24, width: 220, height: 72 }), ...createdPatch } } : {}),
-          ...(stylePatch ? { style: { ...(existing.style || {}), ...stylePatch } } : {}),
-        },
-      };
-    });
+    const current = editorElementsRef.current;
+    const existing = current[id] || {};
+    const next = {
+      ...current,
+      [id]: {
+        ...existing,
+        ...patch,
+        ...(createdPatch ? { created: { ...(existing.created || { type: 'text', x: 24, y: 24, width: 220, height: 72 }), ...createdPatch } } : {}),
+        ...(stylePatch ? { style: { ...(existing.style || {}), ...stylePatch } } : {}),
+      },
+    };
+    commitEditorElements(next);
   };
 
   const addEditorElement = (type: 'text' | 'button' | 'panel' | 'shape' | 'image', image: string | null = null) => {
     const id = 'builder:' + Date.now() + '-' + Math.floor(Math.random() * 9999);
-    const visibleCount = Object.values(editorElements).filter((item) => item.created && !item.deleted).length;
+    const visibleCount = Object.values(editorElementsRef.current).filter((item) => item.created && !item.deleted).length;
     const created: any = {
       type,
       text: type === 'button' ? 'Nowy przycisk' : type === 'image' || type === 'shape' ? '' : 'Nowy element',
@@ -792,8 +841,8 @@ export default function App() {
       image,
       href: '',
     };
-    setEditorElements((current) => ({
-      ...current,
+    commitEditorElements({
+      ...editorElementsRef.current,
       [id]: {
         created,
         text: created.text,
@@ -803,20 +852,23 @@ export default function App() {
           fontSize: '16',
           borderRadius: '14',
           padding: '10',
+          opacity: '1',
+          textAlign: 'center',
+          objectFit: 'cover',
         },
       },
-    }));
+    });
     setEditorSelectedId(id);
   };
 
-  const saveEditor = async (): Promise<boolean> => {
+  const saveEditor = async (silent = false): Promise<boolean> => {
     if (!me?.isAdmin) {
       setEditorMessage('Brak uprawnień administratora. Zmiany nie zostały zapisane.');
       return false;
     }
     if (editorSaving) return false;
 
-    const snapshot = JSON.stringify(editorElements);
+    const snapshot = JSON.stringify(editorElementsRef.current);
     setEditorSaving(true);
     setEditorMessage('Zapisywanie zmian w bazie BrawlDaily…');
     try {
@@ -825,21 +877,36 @@ export default function App() {
         document: { elements: JSON.parse(snapshot) },
       });
       setEditorSavedJson(snapshot);
+      autoSaveFailedSnapshot.current = '';
       const hasNewerChanges = JSON.stringify(editorElementsRef.current) !== snapshot;
       setEditorMessage(hasNewerChanges
         ? 'Zapisano poprzednią wersję. Nowsze zmiany nadal czekają na zapis.'
-        : 'Zapisano ' + String(result.count ?? Object.keys(editorElements).length) + ' elementów · ' + (EDITOR_PAGES.find((page) => page.path === editorPath)?.label || editorPath) + '.');
+        : 'Zapisano ' + String(result.count ?? Object.keys(JSON.parse(snapshot) as Record<string, EditorElement>).length) + ' elementów · ' + (EDITOR_PAGES.find((page) => page.path === editorPath)?.label || editorPath) + '.');
       if (editorPath === '/native-home') await loadHomeBuilder();
       return !hasNewerChanges;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Nie udało się zapisać zmian.';
       setEditorMessage('Błąd zapisu: ' + message);
-      Alert.alert('Nie udało się zapisać', message);
+      if (!silent) Alert.alert('Nie udało się zapisać', message);
       return false;
     } finally {
       setEditorSaving(false);
     }
   };
+
+  useEffect(() => {
+    if (screen !== 'editor' || !editorDirty || editorSaving || !me?.isAdmin) return;
+    const snapshot = JSON.stringify(editorElementsRef.current);
+    if (autoSaveFailedSnapshot.current === snapshot) return;
+    const timer = setTimeout(() => {
+      void saveEditor(true).then((saved) => {
+        if (!saved && autoSaveFailedSnapshot.current !== snapshot) {
+          autoSaveFailedSnapshot.current = snapshot;
+        }
+      });
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [screen, editorDirty, editorSaving, editorElements, editorPath, me?.isAdmin]);
 
   const changeEditorPage = (nextPath: string) => {
     if (nextPath === editorPath || editorLoading || editorSaving) return;
@@ -925,16 +992,16 @@ export default function App() {
     if (!element) return;
     if (element.action && element.targetId) {
       const targetId = element.targetId;
-      setEditorElements((current) => {
-        const target = current[targetId];
-        if (!target || target.deleted) return current;
+      const current = editorElementsRef.current;
+      const target = current[targetId];
+      if (target && !target.deleted) {
         const hidden = element.action === 'close'
           ? true
           : element.action === 'open'
             ? false
             : !target.hidden;
-        return { ...current, [targetId]: { ...target, hidden } };
-      });
+        commitEditorElements({ ...current, [targetId]: { ...target, hidden } });
+      }
     } else {
       const href = element.created?.href || element.href || '';
       if (href) openBuilderDestination(href);
@@ -1098,6 +1165,9 @@ export default function App() {
                 width,
                 height,
                 borderRadius: Math.max(0, Math.min(48, Number(item.style?.borderRadius || 12))),
+                borderWidth: Math.max(0, Math.min(16, Number(item.style?.borderWidth || 0))),
+                borderColor: item.style?.borderColor || C.line,
+                opacity: Math.max(0, Math.min(1, Number(item.style?.opacity ?? 1))),
                 backgroundColor,
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -1106,14 +1176,16 @@ export default function App() {
               }}
             >
               {created.type === 'image' && (created.image || item.image)
-                ? <Image source={{ uri: created.image || item.image }} style={styles.homeBuilderImage} resizeMode="cover" />
+                ? <Image source={{ uri: created.image || item.image }} style={styles.homeBuilderImage} resizeMode={item.style?.objectFit === 'contain' ? 'contain' : 'cover'} />
                 : created.type === 'shape'
                   ? null
                   : <Text numberOfLines={4} style={{
                       color: item.style?.color || '#FFFFFF',
                       fontSize: Math.max(8, Math.min(48, Number(item.style?.fontSize || 16))),
-                      fontWeight: created.type === 'button' ? '800' : '500',
-                      textAlign: 'center',
+                      fontWeight: (item.style?.fontWeight || (created.type === 'button' ? '800' : '500')) as any,
+                      fontStyle: item.style?.fontStyle === 'italic' ? 'italic' : 'normal',
+                      textAlign: (['left', 'center', 'right'].includes(item.style?.textAlign || '') ? item.style?.textAlign : 'center') as any,
+                      letterSpacing: Math.max(-2, Math.min(8, Number(item.style?.letterSpacing || 0))),
                     }}>{textValue}</Text>}
             </BuilderActionElement>
           );
@@ -2147,6 +2219,11 @@ export default function App() {
     const layerIds = Object.keys(editorElements).filter((id) =>
       !!editorElements[id]?.created && !editorElements[id]?.deleted
     );
+    const query = editorLayerQuery.trim().toLocaleLowerCase();
+    const visibleLayerIds = layerIds.filter((id) => {
+      const label = String(editorElements[id]?.created?.text || editorElements[id]?.created?.type || '').toLocaleLowerCase();
+      return !query || id.toLocaleLowerCase().includes(query) || label.includes(query);
+    });
     const ids = layerIds.filter((id) => !editorElements[id]?.hidden);
     const selected = editorElements[editorSelectedId];
     const selectedCreated = selected?.created || {
@@ -2179,6 +2256,7 @@ export default function App() {
           if (previousTap.id === id && now - previousTap.at <= 350) {
             setEditorSelectedId(id);
           }
+          recordEditorHistory(true);
           lastEditorTap.current = { id, at: now };
           dragStart.current = { id, x, y };
         },
@@ -2194,13 +2272,16 @@ export default function App() {
           if (horizontal) nextY = canvasHeight / 2 - h / 2;
           setEditorVerticalGuide(vertical);
           setEditorHorizontalGuide(horizontal);
-          setEditorElements((current) => ({
+          const current = editorElementsRef.current;
+          const next = {
             ...current,
             [id]: {
               ...current[id],
               created: { ...(current[id].created || created), x: Math.round(nextX), y: Math.round(nextY) },
             },
-          }));
+          };
+          editorElementsRef.current = next;
+          setEditorElements(next);
         },
         onPanResponderRelease: () => { setEditorVerticalGuide(false); setEditorHorizontalGuide(false); },
         onPanResponderTerminate: () => { setEditorVerticalGuide(false); setEditorHorizontalGuide(false); },
@@ -2211,12 +2292,14 @@ export default function App() {
         onMoveShouldSetPanResponder: () => true,
         onPanResponderGrant: () => {
           resizeStart.current = { id, width: w, height: h };
+          recordEditorHistory(true);
           setEditorSelectedId(id);
         },
         onPanResponderMove: (_event, gesture) => {
           const start = resizeStart.current;
           if (start.id !== id) return;
-          setEditorElements((current) => ({
+          const current = editorElementsRef.current;
+          const next = {
             ...current,
             [id]: {
               ...current[id],
@@ -2226,7 +2309,9 @@ export default function App() {
                 height: Math.max(24, Math.min(1000, Math.round(start.height + gesture.dy))),
               },
             },
-          }));
+          };
+          editorElementsRef.current = next;
+          setEditorElements(next);
         },
       });
 
@@ -2236,19 +2321,33 @@ export default function App() {
           {...pan.panHandlers}
           style={[
             styles.editorElement,
-            { left: x, top: y, width: w, height: h, backgroundColor, borderRadius: Number(element.style?.borderRadius || 12) },
+            {
+              left: x,
+              top: y,
+              width: w,
+              height: h,
+              backgroundColor,
+              borderRadius: Math.max(0, Math.min(64, Number(element.style?.borderRadius || 12))),
+              borderWidth: Math.max(0, Math.min(16, Number(element.style?.borderWidth || 0))),
+              borderColor: element.style?.borderColor || C.line,
+              opacity: Math.max(0, Math.min(1, Number(element.style?.opacity ?? 1))),
+              padding: Math.max(0, Math.min(48, Number(element.style?.padding || 5))),
+            },
             isSelected && styles.editorElementSelected,
           ]}
         >
           {created.type === 'image' && (created.image || element.image)
-            ? <Image source={{ uri: created.image || element.image }} style={styles.editorImage} resizeMode="cover" />
+            ? <Image source={{ uri: created.image || element.image }} style={styles.editorImage} resizeMode={element.style?.objectFit === 'contain' ? 'contain' : 'cover'} />
             : created.type === 'shape'
               ? null
               : <Text numberOfLines={4} style={{
                   color,
                   fontSize: Math.max(8, Math.min(48, Number(element.style?.fontSize || 16))),
                   textAlign: 'center',
-                  fontWeight: created.type === 'button' ? '700' : '500',
+                  fontWeight: (element.style?.fontWeight || (created.type === 'button' ? '700' : '500')) as any,
+                  fontStyle: element.style?.fontStyle === 'italic' ? 'italic' : 'normal',
+                  textAlign: (['left', 'center', 'right'].includes(element.style?.textAlign || '') ? element.style?.textAlign : 'center') as any,
+                  letterSpacing: Math.max(-2, Math.min(8, Number(element.style?.letterSpacing || 0))),
                 }}>{displayText}</Text>}
           {isSelected ? <View style={styles.editorSelectionDot} /> : null}
           {isSelected ? <View {...resize.panHandlers} style={styles.editorResizeHandle}><Text style={styles.editorResizeGlyph}>↘</Text></View> : null}
@@ -2273,6 +2372,15 @@ export default function App() {
             <Text style={[styles.editorDirtyLabel, editorDirty ? styles.editorDirtyWarning : styles.editorDirtySaved]}>
               {editorDirty ? '● NIEZAPISANE' : '✓ ZAPISANO'}
             </Text>
+          </View>
+          <View style={styles.editorNumberRow}>
+            <Pressable disabled={!editorHistory.length} onPress={undoEditor} style={[styles.scopeChip, !editorHistory.length && { opacity: 0.35 }]}>
+              <Text style={styles.scopeChipText}>↶ Cofnij ({editorHistory.length})</Text>
+            </Pressable>
+            <Pressable disabled={!editorFuture.length} onPress={redoEditor} style={[styles.scopeChip, !editorFuture.length && { opacity: 0.35 }]}>
+              <Text style={styles.scopeChipText}>↷ Ponów ({editorFuture.length})</Text>
+            </Pressable>
+            <Text style={styles.mutedText}>Autozapis po 1,2 s</Text>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.editorPageList}>
             {EDITOR_PAGES.map((page) => (
@@ -2332,8 +2440,9 @@ export default function App() {
         </View>
 
         <Panel>
-          <SectionHeading title="Warstwy" subtitle="Wybieraj elementy, zmieniaj ich widoczność i kolejność przez dodawanie." />
-          {layerIds.length ? layerIds.slice().reverse().map((id) => {
+          <SectionHeading title="Warstwy" subtitle="Wyszukuj elementy, wybieraj je i zmieniaj widoczność." />
+          <Field label="Szukaj warstwy" value={editorLayerQuery} onChangeText={setEditorLayerQuery} placeholder="Nazwa, typ lub ID elementu" />
+          {visibleLayerIds.length ? visibleLayerIds.slice().reverse().map((id) => {
             const item = editorElements[id];
             const created = item.created!;
             const isSelected = editorSelectedId === id;
@@ -2352,7 +2461,7 @@ export default function App() {
                 </Pressable>
               </View>
             );
-          }) : <Text style={styles.mutedText}>Ta plansza nie ma jeszcze żadnych warstw.</Text>}
+          }) : <Text style={styles.mutedText}>{layerIds.length ? 'Brak elementów pasujących do wyszukiwania.' : 'Ta plansza nie ma jeszcze żadnych warstw.'}</Text>}
         </Panel>
 
         {selected ? <Panel>
@@ -2397,6 +2506,16 @@ export default function App() {
           </View>
           <Field label="Kolor tekstu (HEX)" value={String(selected.style?.color || '#FFFFFF')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { color: value })} placeholder="#FFFFFF" />
           <Field label="Kolor tła (HEX)" value={String(selected.style?.backgroundColor || '#221B2E')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { backgroundColor: value })} placeholder="#221B2E" />
+          <View style={styles.editorNumberRow}>
+            <View style={styles.flexOne}><Field label="Obramowanie · px" value={String(selected.style?.borderWidth || '0')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { borderWidth: String(Math.max(0, Math.min(16, Number(value) || 0))) })} keyboardType="numeric" /></View>
+            <View style={styles.flexOne}><Field label="Przezroczystość · 0–1" value={String(selected.style?.opacity ?? '1')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { opacity: String(Math.max(0, Math.min(1, Number(value) || 0))) })} keyboardType="decimal-pad" /></View>
+          </View>
+          <Field label="Kolor obramowania (HEX)" value={String(selected.style?.borderColor || '#59617C')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { borderColor: value })} placeholder="#59617C" />
+          <View style={styles.editorNumberRow}>
+            <View style={styles.flexOne}><Field label="Wyrównanie tekstu" value={String(selected.style?.textAlign || 'center')} onChangeText={(value) => { const align = value.trim().toLowerCase(); if (align === 'left' || align === 'center' || align === 'right') updateEditor(editorSelectedId, {}, undefined, { textAlign: align }); }} placeholder="left / center / right" /></View>
+            <View style={styles.flexOne}><Field label="Krój pisma" value={String(selected.style?.fontWeight || '500')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { fontWeight: value.trim() })} placeholder="400 / 700 / 900" /></View>
+          </View>
+          {selectedCreated.type === 'image' ? <Field label="Kadrowanie grafiki" value={String(selected.style?.objectFit || 'cover')} onChangeText={(value) => { const fit = value.trim().toLowerCase(); if (fit === 'cover' || fit === 'contain') updateEditor(editorSelectedId, {}, undefined, { objectFit: fit }); }} placeholder="cover / contain" /> : null}
           <Field label="Animacja otwierania: fade / slide-up / zoom / none" value={String(selected.openAnimation || 'fade')} onChangeText={(value) => updateEditor(editorSelectedId, { openAnimation: value as EditorElement['openAnimation'] })} placeholder="fade" />
           <Field label="Animacja kliknięcia: press / pulse / none" value={String(selected.clickAnimation || 'press')} onChangeText={(value) => updateEditor(editorSelectedId, { clickAnimation: value as EditorElement['clickAnimation'] })} placeholder="press" />
           <Field label="Koniec odliczania · ISO 8601" value={String(selected.countdownEnd || '')} onChangeText={(value) => updateEditor(editorSelectedId, { countdownEnd: value })} placeholder="2027-01-01T22:00:00Z" />
