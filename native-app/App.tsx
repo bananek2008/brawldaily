@@ -262,9 +262,10 @@ function PrimaryButton({ title, onPress, secondary = false, disabled = false, lo
   );
 }
 
-function Field({ label, value, onChangeText, placeholder, secure = false, multiline = false, keyboardType = 'default' }: {
+function Field({ label, value, onChangeText, placeholder, secure = false, multiline = false, keyboardType = 'default', autoCapitalize = 'sentences' }: {
   label: string; value: string; onChangeText: (value: string) => void; placeholder?: string;
   secure?: boolean; multiline?: boolean; keyboardType?: 'default' | 'email-address' | 'numeric';
+  autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
 }) {
   return (
     <View style={styles.fieldWrap}>
@@ -277,7 +278,7 @@ function Field({ label, value, onChangeText, placeholder, secure = false, multil
         secureTextEntry={secure}
         multiline={multiline}
         keyboardType={keyboardType}
-        autoCapitalize={keyboardType === 'email-address' ? 'none' : 'sentences'}
+        autoCapitalize={keyboardType === 'email-address' ? 'none' : autoCapitalize}
         autoCorrect={false}
         textAlignVertical={multiline ? 'top' : 'center'}
         style={[styles.input, multiline && styles.inputMultiline]}
