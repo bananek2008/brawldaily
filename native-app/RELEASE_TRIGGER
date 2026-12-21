@@ -6,3 +6,4 @@ remain above the previous Android application's versionCode.
 The internal signing route now accepts only its own verified GitHub Actions OIDC
 token before the prelaunch session gate.
 The generated android/ directory is intentionally not committed.
+The production release bundle explicitly includes expo-linking for Better Auth's mobile client.
