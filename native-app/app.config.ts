@@ -2,7 +2,9 @@ import type { ExpoConfig } from 'expo/config';
 
 const rawBuildNumber = Number(process.env.ANDROID_VERSION_CODE ?? process.env.GITHUB_RUN_NUMBER ?? 0);
 const buildNumber = Number.isSafeInteger(rawBuildNumber) && rawBuildNumber >= 0 ? rawBuildNumber : 0;
-const androidVersionCode = 3000 + buildNumber;
+// Keep every native APK above the previous Android application's versionCode.
+// The release workflow has its own counter, so leave a dedicated 13,000 base.
+const androidVersionCode = 13000 + buildNumber;
 
 const config: ExpoConfig = {
   name: 'BrawlDaily',
