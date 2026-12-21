@@ -1,0 +1,29 @@
+{
+  "name": "brawldaily-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "main": "node_modules/expo/AppEntry.js",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "prepare:assets": "node scripts/prepare-assets.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "expo": "~55.0.0",
+    "react": "19.2.0",
+    "react-native": "0.83.0",
+    "expo-image-picker": "~55.0.24",
+    "expo-secure-store": "~55.0.18",
+    "react-native-safe-area-context": "~5.6.2",
+    "better-auth": "^1.7.29",
+    "@better-auth/expo": "^1.7.29",
+    "expo-constants": "~55.0.17",
+    "expo-network": "~55.0.18",
+    "sharp": "^0.34.5"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.10",
+    "typescript": "5.9.3"
+  }
+}

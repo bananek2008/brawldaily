@@ -1,0 +1,107 @@
+name: BrawlDaily Android App
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "native-app/RELEASE_TRIGGER"
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: brawldaily-android-release
+  cancel-in-progress: false
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: native-app/package.json
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
+            "platform-tools" \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;27.1.12297006"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
+      - name: Install native dependencies
+        working-directory: native-app
+        run: npm install
+      - name: Prepare BrawlDaily app icon and splash assets
+        working-directory: native-app
+        run: npm run prepare:assets
+      - name: Generate native Android project
+        working-directory: native-app
+        run: npx expo prebuild --platform android --non-interactive --clean
+        env:
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+      - name: Cache Gradle dependencies
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      - name: Fetch protected Android release signing material
+        working-directory: native-app
+        run: node scripts/fetch-android-signing.mjs
+        env:
+          ANDROID_SIGNING_ENDPOINT: https://brawldaily-pl.vercel.app/api/internal/android-signing
+      - name: Configure Android release signing
+        working-directory: native-app
+        run: node scripts/configure-release-signing.mjs
+      - name: Build signed Android APK
+        working-directory: native-app/android
+        run: ./gradlew --no-daemon :app:assembleRelease
+      - name: Verify APK signature and application ID
+        working-directory: native-app
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          test -x "$AAPT"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          "$AAPT" dump badging "$APK" | grep -q "package: name='pl.brawldaily.app'"
+          mkdir -p release
+          cp "$APK" release/BrawlDaily.apk
+          test -s release/BrawlDaily.apk
+          sha256sum release/BrawlDaily.apk
+      - name: Publish installable BrawlDaily APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: brawldaily-mobile-v${{ github.run_number }}
+          name: BrawlDaily Android v${{ github.run_number }}
+          files: native-app/release/BrawlDaily.apk
+          generate_release_notes: true
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
