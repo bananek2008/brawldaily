@@ -1200,8 +1200,12 @@ export default function App() {
     const missionCount = Object.keys(items).length;
     const balance = Number(me?.balance ?? homeStats?.wallet?.balance ?? 0);
     const profile = safeObject(me?.profile);
-    const homeTitle = String(homeBuilderElements['builder:native-home-title']?.text || '').trim();
-    const homeSubtitle = String(homeBuilderElements['builder:native-home-subtitle']?.text || '').trim();
+    const homeTitleElement = homeBuilderElements['builder:native-home-title'];
+    const homeSubtitleElement = homeBuilderElements['builder:native-home-subtitle'];
+    const homeTitleStyle = homeTitleElement?.style || {};
+    const homeSubtitleStyle = homeSubtitleElement?.style || {};
+    const homeTitle = String(homeTitleElement?.text || '').trim();
+    const homeSubtitle = String(homeSubtitleElement?.text || '').trim();
     return (
       <ScrollView style={styles.flex} contentContainerStyle={styles.screenContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refreshAll()} tintColor={C.gold} />}>
         <View style={styles.hero}>
@@ -1209,8 +1213,8 @@ export default function App() {
             <Text style={styles.heroKicker}>CENTRUM GRACZA</Text>
             <View style={styles.onlineTag}><View style={styles.onlineDot} /><Text style={styles.onlineText}>ONLINE</Text></View>
           </View>
-          <Text style={styles.heroTitle}>{homeTitle || ('Witaj, ' + (me?.user?.name?.split(' ')[0] || 'Graczu') + '!')}</Text>
-          <Text style={styles.heroCopy}>{homeSubtitle || 'Twój progres, misje i nagrody czekają na Ciebie.'}</Text>
+          <Text style={[styles.heroTitle, { color: homeTitleStyle.color || undefined, fontSize: homeTitleStyle.fontSize ? Math.max(14, Math.min(48, Number(homeTitleStyle.fontSize))) : undefined, fontWeight: (homeTitleStyle.fontWeight || undefined) as any, textAlign: (['left', 'center', 'right'].includes(homeTitleStyle.textAlign || '') ? homeTitleStyle.textAlign : undefined) as any }]}>{homeTitle || ('Witaj, ' + (me?.user?.name?.split(' ')[0] || 'Graczu') + '!')}</Text>
+          <Text style={[styles.heroCopy, { color: homeSubtitleStyle.color || undefined, fontSize: homeSubtitleStyle.fontSize ? Math.max(10, Math.min(26, Number(homeSubtitleStyle.fontSize))) : undefined, fontWeight: (homeSubtitleStyle.fontWeight || undefined) as any, textAlign: (['left', 'center', 'right'].includes(homeSubtitleStyle.textAlign || '') ? homeSubtitleStyle.textAlign : undefined) as any }]}>{homeSubtitle || 'Twój progres, misje i nagrody czekają na Ciebie.'}</Text>
           <View style={styles.heroStats}>
             <View style={styles.heroBalance}>
               <Text style={styles.heroStatLabel}>TWOJE BRAWLCOINS</Text>
@@ -2200,11 +2204,15 @@ export default function App() {
     const editorPath = MODULE_EDITOR_PATHS[section];
     const pageElements = editorPath ? moduleBuilderDocuments[editorPath] : undefined;
     const pageVisibility = editorPath ? moduleBuilderVisibility[editorPath] || {} : {};
+    const titleOverride = String(pageElements?.['builder:native-module-title']?.text || '').trim();
+    const descriptionOverride = String(pageElements?.['builder:native-module-description']?.text || '').trim();
+    const titleStyle = pageElements?.['builder:native-module-title']?.style || {};
+    const descriptionStyle = pageElements?.['builder:native-module-description']?.style || {};
     return (
     <ScrollView style={styles.flex} contentContainerStyle={styles.screenContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refreshAll()} tintColor={C.gold} />}>
       <View style={styles.pageIntro}>
         <Pressable onPress={() => setScreen('home')} style={styles.backLine}><Text style={styles.backText}>‹ Wróć do pulpitu</Text></Pressable>
-        <View style={styles.pageTitleRow}><Text style={styles.pageIcon}>{activeModule?.icon || '✦'}</Text><View style={styles.flexOne}><Text style={styles.pageTitle}>{activeModule?.title || 'BrawlDaily'}</Text><Text style={styles.pageCopy}>{activeModule?.description}</Text></View></View>
+        <View style={styles.pageTitleRow}><Text style={styles.pageIcon}>{activeModule?.icon || '✦'}</Text><View style={styles.flexOne}><Text style={[styles.pageTitle, { color: titleStyle.color || undefined, fontSize: titleStyle.fontSize ? Math.max(14, Math.min(42, Number(titleStyle.fontSize))) : undefined, fontWeight: (titleStyle.fontWeight || undefined) as any, textAlign: (['left', 'center', 'right'].includes(titleStyle.textAlign || '') ? titleStyle.textAlign : undefined) as any }]}>{titleOverride || activeModule?.title || 'BrawlDaily'}</Text><Text style={[styles.pageCopy, { color: descriptionStyle.color || undefined, fontSize: descriptionStyle.fontSize ? Math.max(10, Math.min(24, Number(descriptionStyle.fontSize))) : undefined, fontWeight: (descriptionStyle.fontWeight || undefined) as any, textAlign: (['left', 'center', 'right'].includes(descriptionStyle.textAlign || '') ? descriptionStyle.textAlign : undefined) as any }]}>{descriptionOverride || activeModule?.description}</Text></View></View>
       </View>
       {editorPath && pageElements ? renderBuilderCanvas(pageElements, pageVisibility, (id, element) => runModuleBuilderAction(editorPath, id, element)) : null}
       {moduleLoading ? <Panel style={styles.loadingPanel}><ActivityIndicator color={C.gold} size="large" /><Text style={styles.mutedText}>Pobieranie danych z BrawlDaily…</Text></Panel>
@@ -2438,6 +2446,20 @@ export default function App() {
           </View>
           <Text style={styles.editorHint}>Przeciągaj elementy palcem. Żółte linie pojawiają się przy wyrównaniu do środka. Uchwyt w prawym dolnym rogu zmienia rozmiar.</Text>
         </View>
+
+        <Panel>
+          <SectionHeading title="Treści bazowe ekranu" subtitle="Edytuj istniejący nagłówek i opis. Nie tworzysz w ten sposób dodatkowych elementów na planszy." />
+          <Field label={editorPath === '/native-home' ? 'Nagłówek ekranu głównego' : 'Nagłówek sekcji'} value={String(editorElements[editorPath === '/native-home' ? 'builder:native-home-title' : 'builder:native-module-title']?.text || '')} onChangeText={(value) => updateEditor(editorPath === '/native-home' ? 'builder:native-home-title' : 'builder:native-module-title', { text: value })} placeholder="Puste pole = domyślny tekst aplikacji" />
+          <Field label={editorPath === '/native-home' ? 'Opis ekranu głównego' : 'Opis sekcji'} value={String(editorElements[editorPath === '/native-home' ? 'builder:native-home-subtitle' : 'builder:native-module-description']?.text || '')} onChangeText={(value) => updateEditor(editorPath === '/native-home' ? 'builder:native-home-subtitle' : 'builder:native-module-description', { text: value })} placeholder="Puste pole = domyślny opis aplikacji" multiline />
+          <View style={styles.editorNumberRow}>
+            <View style={styles.flexOne}><Field label="Kolor nagłówka (HEX)" value={String(editorElements[editorPath === '/native-home' ? 'builder:native-home-title' : 'builder:native-module-title']?.style?.color || '')} onChangeText={(value) => updateEditor(editorPath === '/native-home' ? 'builder:native-home-title' : 'builder:native-module-title', {}, undefined, { color: value })} placeholder="#FFFFFF" /></View>
+            <View style={styles.flexOne}><Field label="Rozmiar nagłówka" value={String(editorElements[editorPath === '/native-home' ? 'builder:native-home-title' : 'builder:native-module-title']?.style?.fontSize || '')} onChangeText={(value) => updateEditor(editorPath === '/native-home' ? 'builder:native-home-title' : 'builder:native-module-title', {}, undefined, { fontSize: String(Math.max(14, Math.min(48, Number(value) || 14))) })} keyboardType="numeric" placeholder="Domyślny" /></View>
+          </View>
+          <View style={styles.editorNumberRow}>
+            <View style={styles.flexOne}><Field label="Kolor opisu (HEX)" value={String(editorElements[editorPath === '/native-home' ? 'builder:native-home-subtitle' : 'builder:native-module-description']?.style?.color || '')} onChangeText={(value) => updateEditor(editorPath === '/native-home' ? 'builder:native-home-subtitle' : 'builder:native-module-description', {}, undefined, { color: value })} placeholder="#FFFFFF" /></View>
+            <View style={styles.flexOne}><Field label="Rozmiar opisu" value={String(editorElements[editorPath === '/native-home' ? 'builder:native-home-subtitle' : 'builder:native-module-description']?.style?.fontSize || '')} onChangeText={(value) => updateEditor(editorPath === '/native-home' ? 'builder:native-home-subtitle' : 'builder:native-module-description', {}, undefined, { fontSize: String(Math.max(10, Math.min(26, Number(value) || 10))) })} keyboardType="numeric" placeholder="Domyślny" /></View>
+          </View>
+        </Panel>
 
         <Panel>
           <SectionHeading title="Warstwy" subtitle="Wyszukuj elementy, wybieraj je i zmieniaj widoczność." />
