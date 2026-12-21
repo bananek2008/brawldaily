@@ -49,3 +49,33 @@ The legacy `android/` Java client is retained during migration. It is not safe t
 
 - No production database writes, schema migrations, secret rotations, destructive repository cleanup, or production Vercel configuration changes without a separate explicit review.
 - Keep all implementation on `refactor/native-unification` until CI and review pass.
+
+
+## Initial feature-parity inventory (observed route and module IDs)
+
+The repository tree currently contains 32 Next.js page routes and 53 API route handlers. The Expo renderer has dedicated module IDs for: achievements, admin, admin-market, admin-rewards, admin-screen-lock, admin-testers, analytics, connect, favorites, friends, inventory, market, missions, profile, rankings, reports, rewards, seasons, and wallet.
+
+The legacy Java client additionally declares module IDs for: admin-brawlers, admin-navigation, admin-reward-assets, admin-season-content, admin-seasons, admin-site-assets, data-export, and tester-tools. These are explicit parity-review items, not permission to delete the legacy implementation.
+
+Web route surfaces that do not have a same-named dedicated Expo module ID and therefore require an explicit implementation/coverage decision include:
+
+- Brawlers list and detail: `/brawlers`, `/brawlers/[id]`
+- Clubs, maps, help, legal documents, settings, tester tools, and Wrapped: `/clubs`, `/maps`, `/help`, `/legal/[doc]`, `/settings`, `/tester`, `/wrapped`
+- Authentication and account creation: `/sign-in`, `/sign-up`
+- Profile and mission detail routes: `/profile/[slug]`, `/missions/[id]`
+- Seasons collection: `/seasons/collection`
+- Generic dynamic module route: `/[module]`
+
+The API inventory must be traced endpoint-by-endpoint before a feature is marked complete. A route existing in the backend does not prove that the Expo UI invokes it correctly or that all role checks and mutation flows are represented.
+
+## Required parity evidence per feature
+
+For every web route and API operation, record:
+- the web page/component and API handler;
+- the mobile screen/component and request path;
+- authentication and admin/tester authorization requirements;
+- loading, empty, error, and offline behavior;
+- mutations and expected persistence/read-back;
+- manual smoke-test result on Android.
+
+A feature is not complete solely because its navigation item is visible or a generic JSON renderer can display its response.
