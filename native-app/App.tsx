@@ -330,6 +330,8 @@ export default function App() {
   const [editorPath, setEditorPath] = useState('/native-home');
   const [editorSavedJson, setEditorSavedJson] = useState('{}');
   const [editorElements, setEditorElements] = useState<Record<string, EditorElement>>({});
+  const editorElementsRef = useRef<Record<string, EditorElement>>(editorElements);
+  editorElementsRef.current = editorElements;
   const [editorSelectedId, setEditorSelectedId] = useState('');
   const [editorVerticalGuide, setEditorVerticalGuide] = useState(false);
   const [editorHorizontalGuide, setEditorHorizontalGuide] = useState(false);
@@ -482,7 +484,7 @@ export default function App() {
       return false;
     });
     return () => subscription.remove();
-  }, [menuOpen, screen]);
+  }, [menuOpen, screen, editorDirty, editorSaving, editorElements, editorPath]);
 
   const openModule = (id: string) => {
     setSection(id);
@@ -526,7 +528,7 @@ export default function App() {
       setAuthPassword('');
       const current = await refreshMe();
       if (!current.authenticated) throw new Error('Serwer nie potwierdził zalogowania.');
-      await loadHomeStats();
+      await Promise.all([loadHomeStats(), loadHomeBuilder()]);
       setScreen(current.mustChangePassword ? 'password' : 'home');
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'Nie udało się zalogować.');
@@ -543,7 +545,10 @@ export default function App() {
       });
       if (result.error) throw new Error(result.error.message || 'Rejestracja jest niedostępna.');
       const current = await refreshMe();
-      if (current.authenticated) setScreen('home');
+      if (current.authenticated) {
+        await Promise.all([loadHomeStats(), loadHomeBuilder()]);
+        setScreen(current.mustChangePassword ? 'password' : 'home');
+      }
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'Nie udało się utworzyć konta.');
     } finally {
@@ -574,7 +579,10 @@ export default function App() {
       await api('/api/tester/password', 'POST', { changed: true });
       setTesterCurrentPassword(''); setTesterPassword(''); setTesterPasswordAgain('');
       const current = await refreshMe();
-      if (current.authenticated) setScreen('home');
+      if (current.authenticated) {
+        await Promise.all([loadHomeStats(), loadHomeBuilder()]);
+        setScreen('home');
+      }
       Alert.alert('Hasło zmienione', 'Możesz już korzystać z BrawlDaily.');
     } catch (error) {
       Alert.alert('Zmiana hasła', error instanceof Error ? error.message : 'Nie udało się zmienić hasła.');
@@ -688,9 +696,12 @@ export default function App() {
         document: { elements: JSON.parse(snapshot) },
       });
       setEditorSavedJson(snapshot);
-      setEditorMessage('Zapisano ' + String(result.count ?? Object.keys(editorElements).length) + ' elementów · ' + (EDITOR_PAGES.find((page) => page.path === editorPath)?.label || editorPath) + '.');
+      const hasNewerChanges = JSON.stringify(editorElementsRef.current) !== snapshot;
+      setEditorMessage(hasNewerChanges
+        ? 'Zapisano poprzednią wersję. Nowsze zmiany nadal czekają na zapis.'
+        : 'Zapisano ' + String(result.count ?? Object.keys(editorElements).length) + ' elementów · ' + (EDITOR_PAGES.find((page) => page.path === editorPath)?.label || editorPath) + '.');
       if (editorPath === '/native-home') await loadHomeBuilder();
-      return true;
+      return !hasNewerChanges;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Nie udało się zapisać zmian.';
       setEditorMessage('Błąd zapisu: ' + message);
@@ -1788,6 +1799,19 @@ export default function App() {
             placeholder="none / open / close / toggle"
           />
           <Field label="ID elementu docelowego dla akcji" value={String(selected.targetId || '')} onChangeText={(value) => updateEditor(editorSelectedId, { targetId: value })} placeholder="builder:..." />
+          {layerIds.some((id) => id !== editorSelectedId) ? (
+            <View style={styles.editorTargetRow}>
+              {layerIds.filter((id) => id !== editorSelectedId).map((id) => {
+                const target = editorElements[id];
+                const title = String(target.created?.text || target.created?.type || id).trim();
+                return (
+                  <Pressable key={id} onPress={() => updateEditor(editorSelectedId, { targetId: id })} style={[styles.editorTargetChip, selected.targetId === id && styles.editorPageChipActive]}>
+                    <Text style={styles.editorTargetChipText} numberOfLines={1}>{title || id}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
           <View style={styles.editorNumberRow}>
             <View style={styles.flexOne}><Field label="X" value={String(selectedCreated.x)} onChangeText={(value) => updateEditor(editorSelectedId, {}, { x: Number(value) || 0 })} keyboardType="numeric" /></View>
             <View style={styles.flexOne}><Field label="Y" value={String(selectedCreated.y)} onChangeText={(value) => updateEditor(editorSelectedId, {}, { y: Number(value) || 0 })} keyboardType="numeric" /></View>
@@ -2024,6 +2048,9 @@ const styles = StyleSheet.create({
   editorPageChipActive: { backgroundColor: '#1C3157', borderColor: C.blue },
   editorPageChipText: { color: C.muted, fontSize: 10, fontWeight: '800' },
   editorPageChipTextActive: { color: '#FFFFFF' },
+  editorTargetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  editorTargetChip: { maxWidth: '48%', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 12, backgroundColor: C.surface2, borderWidth: 1, borderColor: C.line },
+  editorTargetChipText: { color: C.muted, fontSize: 9, fontWeight: '800' },
   editorDirtyLabel: { fontSize: 9, fontWeight: '900', letterSpacing: 0.5 },
   editorDirtyWarning: { color: C.gold, fontSize: 11, fontWeight: '800' },
   editorDirtySaved: { color: C.green },
