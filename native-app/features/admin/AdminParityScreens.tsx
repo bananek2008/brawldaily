@@ -10,7 +10,7 @@ type Props = {
   moduleId: string;
   data: any;
   api: Api;
-  chooseImage: () => Promise<string | null>;
+  chooseImage: (maxLength?: number) => Promise<string | null>;
   onReload: () => Promise<void>;
 };
 
@@ -46,7 +46,7 @@ function useAdminAction(api: Api, onReload: () => Promise<void>) {
   return { busy, run };
 }
 
-function AdminSeasons({ data, api, onReload }: Omit<Props, 'moduleId' | 'chooseImage'>) {
+function AdminSeasons({ data, api, chooseImage, onReload }: Omit<Props, 'moduleId'>) {
   const { busy, run } = useAdminAction(api, onReload);
   const seasons = list(data?.seasons);
   const levels = list(data?.levels);
@@ -54,7 +54,7 @@ function AdminSeasons({ data, api, onReload }: Omit<Props, 'moduleId' | 'chooseI
   const selected = seasons.find((s) => String(s.id) === selectedId) || seasons[0];
   const [form, setForm] = useState({
     name: '', subtitle: '', theme: '', accent: '#8b5cf6', startsAt: '', endsAt: '',
-    premiumPrice: '2100', levelCount: '35',
+    premiumPrice: '2100', levelCount: '35', bannerUrl: '',
   });
   const [levelNumber, setLevelNumber] = useState('1');
   const [levelTrack, setLevelTrack] = useState('free');
@@ -86,6 +86,7 @@ function AdminSeasons({ data, api, onReload }: Omit<Props, 'moduleId' | 'chooseI
       endsAt: localDateTime(selected.ends_at),
       premiumPrice: String(selected.premium_price ?? 2100),
       levelCount: String(selected.level_count ?? 35),
+      bannerUrl: String(selected.banner_url || ''),
     });
     setLevelNumber('1');
   }, [selected?.id, selected?.updated_at]);
@@ -120,7 +121,7 @@ function AdminSeasons({ data, api, onReload }: Omit<Props, 'moduleId' | 'chooseI
     void run('/api/admin/seasons', {
       action: 'update_season', id: selected.id, name: form.name.trim(), subtitle: form.subtitle.trim(),
       theme: form.theme, accent: form.accent, starts_at: start, ends_at: end,
-      premium_price: price, level_count: count, banner_url: selected.banner_url || null,
+      premium_price: price, level_count: count, banner_url: form.bannerUrl.trim() || null,
     }, 'Zapisano ustawienia sezonu.');
   };
 
@@ -215,6 +216,13 @@ function AdminSeasons({ data, api, onReload }: Omit<Props, 'moduleId' | 'chooseI
           <AdminInput label="Podtytuł" value={form.subtitle} onChangeText={(v) => updateForm('subtitle', v)} />
           <AdminInput label="Motyw / theme" value={form.theme} onChangeText={(v) => updateForm('theme', v)} autoCapitalize="none" />
           <AdminInput label="Kolor akcentu HEX" value={form.accent} onChangeText={(v) => updateForm('accent', v)} autoCapitalize="none" />
+          <AdminInput label="Banner URL lub grafika" value={form.bannerUrl} onChangeText={(v) => updateForm('bannerUrl', v)} autoCapitalize="none" />
+          {form.bannerUrl ? <AdminImage uri={form.bannerUrl} /> : <AdminNotice>Sezon używa domyślnego banera.</AdminNotice>}
+          <AdminButton title="Wybierz baner z telefonu" kind="secondary" onPress={async () => {
+            const image = await chooseImage();
+            if (image) updateForm('bannerUrl', image);
+          }} />
+          <AdminButton title="Usuń własny baner" kind="secondary" onPress={() => updateForm('bannerUrl', '')} disabled={!form.bannerUrl} />
           <AdminInput label="Początek · YYYY-MM-DDTHH:mm" value={form.startsAt} onChangeText={(v) => updateForm('startsAt', v)} />
           <AdminInput label="Koniec · YYYY-MM-DDTHH:mm" value={form.endsAt} onChangeText={(v) => updateForm('endsAt', v)} />
           <AdminInput label="Cena Premium (500–10 000 BC)" value={form.premiumPrice} onChangeText={(v) => updateForm('premiumPrice', v)} keyboardType="numeric" />
@@ -382,12 +390,8 @@ function AdminSeasonContent({ data, api, chooseImage, onReload }: Omit<Props, 'm
   };
   const uploadAsset = async () => {
     if (!assetName.trim()) return Alert.alert('Brak nazwy', 'Podaj nazwę grafiki.');
-    const image = await chooseImage();
+    const image = await chooseImage(1_000_000);
     if (!image) return;
-    if (!image.startsWith('data:image/webp;base64,')) {
-      Alert.alert('Wymagany WebP', 'Serwer dla zasobów sezonowych przyjmuje wyłącznie WebP. Wybierz plik WebP; konwersję pozostałych formatów dodamy po podłączeniu konwertera obrazu zgodnego z Expo SDK.');
-      return;
-    }
     setAssetPreview(image);
     void run('/api/admin/seasons/features', { action: 'save_asset', name: assetName.trim(), imageUrl: image }, 'Zapisano grafikę sezonową.');
   };
@@ -423,6 +427,11 @@ function AdminSeasonContent({ data, api, chooseImage, onReload }: Omit<Props, 'm
         <AdminInput label="Początek · YYYY-MM-DDTHH:mm" value={taskStarts} onChangeText={setTaskStarts} />
         <AdminInput label="Koniec · YYYY-MM-DDTHH:mm" value={taskEnds} onChangeText={setTaskEnds} />
         <AdminInput label="Adres grafiki HTTPS lub data URI" value={taskImage} onChangeText={setTaskImage} autoCapitalize="none" />
+        <AdminButton title="Wybierz grafikę zadania" kind="secondary" onPress={async () => {
+          const image = await chooseImage();
+          if (image) setTaskImage(image);
+        }} disabled={busy} />
+        {taskImage ? <AdminImage uri={taskImage} /> : null}
         <AdminButton title={taskActive ? 'Zadanie aktywne' : 'Zadanie nieaktywne'} kind={taskActive ? 'success' : 'secondary'} onPress={() => setTaskActive((v) => !v)} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1 }}><AdminButton title={taskId ? 'Zapisz zadanie' : 'Dodaj zadanie'} onPress={saveTask} disabled={busy} /></View>
@@ -448,6 +457,11 @@ function AdminSeasonContent({ data, api, chooseImage, onReload }: Omit<Props, 'm
         <AdminChoice label="Kategoria kosmetyku" value={cosmeticCategory} options={cosmeticCategories} onChange={setCosmeticCategory} />
         <AdminChoice label="Rzadkość" value={cosmeticRarity} options={rarities} onChange={setCosmeticRarity} />
         <AdminInput label="Adres grafiki HTTPS lub data URI" value={cosmeticImage} onChangeText={setCosmeticImage} autoCapitalize="none" />
+        <AdminButton title="Wybierz grafikę kosmetyku" kind="secondary" onPress={async () => {
+          const image = await chooseImage();
+          if (image) setCosmeticImage(image);
+        }} disabled={busy} />
+        {cosmeticImage ? <AdminImage uri={cosmeticImage} /> : null}
         <AdminButton title={cosmeticActive ? 'Aktywny' : 'Nieaktywny'} kind={cosmeticActive ? 'success' : 'secondary'} onPress={() => setCosmeticActive((v) => !v)} />
         <AdminButton title={cosmeticVisible ? 'Widoczny dla graczy' : 'Ukryty'} kind={cosmeticVisible ? 'success' : 'secondary'} onPress={() => setCosmeticVisible((v) => !v)} />
         <AdminButton title={cosmeticEquippable ? 'Można założyć' : 'Tylko podgląd'} kind={cosmeticEquippable ? 'success' : 'secondary'} onPress={() => setCosmeticEquippable((v) => !v)} />
@@ -714,7 +728,7 @@ function AdminBrawlers({ data, api, chooseImage, onReload }: Props) {
 
 export default function AdminParityScreen(props: Props) {
   switch (props.moduleId) {
-    case 'admin-seasons': return <AdminSeasons data={props.data} api={props.api} onReload={props.onReload} />;
+    case 'admin-seasons': return <AdminSeasons data={props.data} api={props.api} chooseImage={props.chooseImage} onReload={props.onReload} />;
     case 'admin-season-content': return <AdminSeasonContent data={props.data} api={props.api} chooseImage={props.chooseImage} onReload={props.onReload} />;
     case 'admin-navigation': return <AdminNavigation data={props.data} api={props.api} chooseImage={props.chooseImage} onReload={props.onReload} />;
     case 'admin-reward-assets': return <AdminRewardAssets {...props} />;
