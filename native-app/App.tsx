@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, BackHandler, Image, KeyboardAvoidingView, PanResponder,
+  ActivityIndicator, Alert, BackHandler, Image, KeyboardAvoidingView, Linking, PanResponder,
   Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text,
   TextInput, View, useWindowDimensions
 } from 'react-native';
@@ -56,6 +56,40 @@ const MODULES: ModuleDefinition[] = [
 
 const ADMIN_IDS = MODULES.filter((m) => m.adminOnly).map((m) => m.id);
 const HOME_SHORTCUTS = ['missions', 'achievements', 'rewards', 'wallet', 'market', 'seasons'];
+const EDITOR_PAGES = [
+  { path: '/native-home', label: 'Ekran główny' },
+  { path: '/native-connect', label: 'Konto Brawl Stars' },
+  { path: '/native-missions', label: 'Misje' },
+  { path: '/native-achievements', label: 'Osiągnięcia' },
+  { path: '/native-rewards', label: 'Dropy i nagrody' },
+  { path: '/native-wallet', label: 'BrawlCoins' },
+  { path: '/native-market', label: 'Market' },
+  { path: '/native-seasons', label: 'Karnet sezonowy' },
+  { path: '/native-inventory', label: 'Ekwipunek' },
+  { path: '/native-rankings', label: 'Rankingi' },
+  { path: '/native-friends', label: 'Znajomi' },
+  { path: '/native-profile', label: 'Profil' },
+  { path: '/native-favorites', label: 'Ulubione' },
+  { path: '/native-analytics', label: 'Statystyki' },
+  { path: '/native-reports', label: 'Zgłoszenia' },
+] as const;
+
+function formatCountdown(endValue: string | undefined, now: number): string {
+  if (!endValue) return '';
+  const end = Date.parse(endValue);
+  if (!Number.isFinite(end)) return 'Nieprawidłowa data';
+  const remaining = Math.max(0, end - now);
+  const totalSeconds = Math.floor(remaining / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return days > 0
+    ? days + ' d ' + hours + ' godz. ' + minutes + ' min'
+    : hours > 0
+      ? hours + ' godz. ' + minutes + ' min ' + seconds + ' s'
+      : minutes + ' min ' + seconds + ' s';
+}
 
 type Screen = 'home' | 'login' | 'signup' | 'module' | 'editor' | 'password';
 type Bundle = { data: any; catalog?: any; tasks?: any; cosmetics?: any; ended?: any };
@@ -276,14 +310,26 @@ export default function App() {
   const [actionBusy, setActionBusy] = useState(false);
   const [editorLoading, setEditorLoading] = useState(false);
   const [editorSaving, setEditorSaving] = useState(false);
+  const [editorPath, setEditorPath] = useState('/native-home');
+  const [editorSavedJson, setEditorSavedJson] = useState('{}');
   const [editorElements, setEditorElements] = useState<Record<string, EditorElement>>({});
   const [editorSelectedId, setEditorSelectedId] = useState('');
   const [editorVerticalGuide, setEditorVerticalGuide] = useState(false);
   const [editorHorizontalGuide, setEditorHorizontalGuide] = useState(false);
   const [editorMessage, setEditorMessage] = useState('');
+  const [homeBuilderElements, setHomeBuilderElements] = useState<Record<string, EditorElement>>({});
+  const [homeBuilderVisibility, setHomeBuilderVisibility] = useState<Record<string, boolean>>({});
+  const [clockNow, setClockNow] = useState(Date.now());
   const dragStart = useRef<{ id: string; x: number; y: number }>({ id: '', x: 0, y: 0 });
-  const canvasWidth = Math.min(Math.max(windowWidth - 36, 280), 520);
-  const canvasHeight = 500;
+  const resizeStart = useRef<{ id: string; width: number; height: number }>({ id: '', width: 0, height: 0 });
+  const canvasWidth = Math.max(240, Math.min(windowWidth - 32, 520));
+  const canvasHeight = Math.min(1400, Object.values(editorElements).reduce((max, item) => {
+    const created = item.created;
+    return created && !item.deleted
+      ? Math.max(max, Number(created.y || 0) + Number(created.height || 60) + 48)
+      : max;
+  }, 620));
+  const editorDirty = JSON.stringify(editorElements) !== editorSavedJson;
 
   const visibleModules = useMemo(() => MODULES.filter((module) =>
     (!module.adminOnly || me?.isAdmin) && (!module.testerOnly || me?.isTester)
@@ -311,6 +357,17 @@ export default function App() {
       setHomeStats({ progress, wallet });
     } catch {
       setHomeStats(null);
+    }
+  }, []);
+
+  const loadHomeBuilder = useCallback(async () => {
+    try {
+      const result = await api('/api/site-builder?path=%2Fnative-home');
+      setHomeBuilderElements(safeObject(result.document?.elements) as Record<string, EditorElement>);
+      setHomeBuilderVisibility({});
+    } catch {
+      setHomeBuilderElements({});
+      setHomeBuilderVisibility({});
     }
   }, []);
 
@@ -359,7 +416,7 @@ export default function App() {
       try {
         const result = await refreshMe();
         if (result.authenticated) {
-          await loadHomeStats();
+          await Promise.all([loadHomeStats(), loadHomeBuilder()]);
           if (result.mustChangePassword) setScreen('password');
           else setScreen('home');
         } else {
@@ -373,7 +430,12 @@ export default function App() {
     };
     void start();
     return () => { mounted = false; };
-  }, [loadHomeStats, refreshMe]);
+  }, [loadHomeStats, loadHomeBuilder, refreshMe]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setClockNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (screen === 'module' && me?.authenticated) void loadSection(section);
@@ -382,7 +444,7 @@ export default function App() {
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (menuOpen) { setMenuOpen(false); return true; }
-      if (screen === 'editor') { setScreen('home'); return true; }
+      if (screen === 'editor') { leaveEditor(); return true; }
       if (screen === 'module') { setScreen('home'); return true; }
       if (screen === 'signup') { setScreen('login'); return true; }
       return false;
@@ -400,7 +462,7 @@ export default function App() {
     setRefreshing(true);
     try {
       await refreshMe();
-      await loadHomeStats();
+      await Promise.all([loadHomeStats(), loadHomeBuilder()]);
       if (screen === 'module') await loadSection(section);
     } catch (error) {
       Alert.alert('Odświeżanie', error instanceof Error ? error.message : 'Nie udało się odświeżyć danych.');
@@ -504,16 +566,30 @@ export default function App() {
     return 'data:' + mime + ';base64,' + asset.base64;
   };
 
-  const loadEditor = async () => {
-    if (!me?.isAdmin) return;
-    setEditorLoading(true); setEditorMessage('');
+  const loadEditor = async (path: string = editorPath) => {
+    if (!me?.isAdmin) {
+      Alert.alert('Edytor Strony', 'Dostęp do edytora mają wyłącznie administratorzy.');
+      return;
+    }
+    if (editorSaving) {
+      Alert.alert('Edytor Strony', 'Poczekaj na zakończenie zapisywania zmian.');
+      return;
+    }
+    setEditorLoading(true);
+    setEditorMessage('');
     try {
-      const result = await api('/api/site-builder?path=%2Fnative-home');
-      setEditorElements(safeObject(result.document?.elements) as Record<string, EditorElement>);
+      const result = await api('/api/site-builder?path=' + encodeURIComponent(path));
+      const elements = safeObject(result.document?.elements) as Record<string, EditorElement>;
+      const snapshot = JSON.stringify(elements);
+      setEditorPath(path);
+      setEditorElements(elements);
+      setEditorSavedJson(snapshot);
       setEditorSelectedId('');
+      setEditorVerticalGuide(false);
+      setEditorHorizontalGuide(false);
       setScreen('editor');
     } catch (error) {
-      Alert.alert('Edytor strony', error instanceof Error ? error.message : 'Nie udało się otworzyć edytora.');
+      Alert.alert('Edytor Strony', error instanceof Error ? error.message : 'Nie udało się wczytać wybranej sekcji.');
     } finally {
       setEditorLoading(false);
     }
@@ -536,28 +612,182 @@ export default function App() {
 
   const addEditorElement = (type: 'text' | 'button' | 'panel' | 'shape' | 'image', image: string | null = null) => {
     const id = 'builder:' + Date.now() + '-' + Math.floor(Math.random() * 9999);
-    const created: any = { type, text: type === 'button' ? 'Nowy przycisk' : type === 'image' ? '' : 'Nowy element', x: 26, y: 30, width: type === 'button' ? 190 : 220, height: type === 'panel' ? 120 : 68, image, href: '' };
+    const visibleCount = Object.values(editorElements).filter((item) => item.created && !item.deleted).length;
+    const created: any = {
+      type,
+      text: type === 'button' ? 'Nowy przycisk' : type === 'image' || type === 'shape' ? '' : 'Nowy element',
+      x: 26,
+      y: Math.min(900, 30 + (visibleCount % 8) * 82),
+      width: type === 'button' ? 190 : 220,
+      height: type === 'panel' ? 120 : type === 'shape' ? 90 : 68,
+      image,
+      href: '',
+    };
     setEditorElements((current) => ({
       ...current,
-      [id]: { created, text: created.text, style: { color: '#FFFFFF', backgroundColor: type === 'button' ? '#315FCB' : '#221B2E', fontSize: '16', borderRadius: '14', padding: '10' } },
+      [id]: {
+        created,
+        text: created.text,
+        style: {
+          color: '#FFFFFF',
+          backgroundColor: type === 'button' ? '#315FCB' : '#221B2E',
+          fontSize: '16',
+          borderRadius: '14',
+          padding: '10',
+        },
+      },
     }));
     setEditorSelectedId(id);
   };
 
-  const saveEditor = async () => {
-    setEditorSaving(true); setEditorMessage('');
+  const saveEditor = async (): Promise<boolean> => {
+    if (!me?.isAdmin) {
+      setEditorMessage('Brak uprawnień administratora. Zmiany nie zostały zapisane.');
+      return false;
+    }
+    if (editorSaving) return false;
+
+    const snapshot = JSON.stringify(editorElements);
+    setEditorSaving(true);
+    setEditorMessage('Zapisywanie zmian w bazie BrawlDaily…');
     try {
       const result = await api('/api/site-builder', 'POST', {
-        path: '/native-home',
-        document: { elements: editorElements },
+        path: editorPath,
+        document: { elements: JSON.parse(snapshot) },
       });
-      setEditorMessage('Zapisano ' + String(result.count ?? Object.keys(editorElements).length) + ' elementów.');
-      Alert.alert('Edytor zapisany', 'Zmiany zapisano w bazie BrawlDaily.');
+      setEditorSavedJson(snapshot);
+      setEditorMessage('Zapisano ' + String(result.count ?? Object.keys(editorElements).length) + ' elementów · ' + (EDITOR_PAGES.find((page) => page.path === editorPath)?.label || editorPath) + '.');
+      if (editorPath === '/native-home') await loadHomeBuilder();
+      return true;
     } catch (error) {
-      Alert.alert('Nie udało się zapisać', error instanceof Error ? error.message : 'Spróbuj ponownie.');
+      const message = error instanceof Error ? error.message : 'Nie udało się zapisać zmian.';
+      setEditorMessage('Błąd zapisu: ' + message);
+      Alert.alert('Nie udało się zapisać', message);
+      return false;
     } finally {
       setEditorSaving(false);
     }
+  };
+
+  const changeEditorPage = (nextPath: string) => {
+    if (nextPath === editorPath || editorLoading || editorSaving) return;
+    if (!editorDirty) {
+      void loadEditor(nextPath);
+      return;
+    }
+    Alert.alert(
+      'Niezapisane zmiany',
+      'Na bieżącej planszy są niezapisane zmiany. Zapisz je przed przejściem do kolejnego ekranu albo świadomie je odrzuć.',
+      [
+        { text: 'Wróć do edycji', style: 'cancel' },
+        { text: 'Odrzuć i przejdź', style: 'destructive', onPress: () => void loadEditor(nextPath) },
+        { text: 'Zapisz i przejdź', onPress: () => { void saveEditor().then((saved) => { if (saved) void loadEditor(nextPath); }); } },
+      ],
+    );
+  };
+
+  const refreshEditor = () => {
+    if (editorLoading || editorSaving) return;
+    if (!editorDirty) {
+      void loadEditor(editorPath);
+      return;
+    }
+    Alert.alert(
+      'Niezapisane zmiany',
+      'Odświeżenie zastąpi niezapisane zmiany wersją z serwera.',
+      [
+        { text: 'Anuluj', style: 'cancel' },
+        { text: 'Odrzuć i odśwież', style: 'destructive', onPress: () => void loadEditor(editorPath) },
+        { text: 'Zapisz', onPress: () => { void saveEditor(); } },
+      ],
+    );
+  };
+
+  const leaveEditor = () => {
+    if (editorSaving) {
+      Alert.alert('Zapisywanie', 'Poczekaj na zakończenie zapisywania zmian.');
+      return;
+    }
+    if (!editorDirty) {
+      setScreen('home');
+      return;
+    }
+    Alert.alert(
+      'Niezapisane zmiany',
+      'Czy zapisać zmiany przed opuszczeniem Edytora Strony?',
+      [
+        { text: 'Wróć do edycji', style: 'cancel' },
+        { text: 'Odrzuć zmiany', style: 'destructive', onPress: () => setScreen('home') },
+        { text: 'Zapisz i wyjdź', onPress: () => { void saveEditor().then((saved) => { if (saved) setScreen('home'); }); } },
+      ],
+    );
+  };
+
+  const openBuilderDestination = (href: string): boolean => {
+    const destination = href.trim();
+    if (!destination) return false;
+    const normalized = destination.replace(/^\/+/, '');
+    const module = MODULES.find((item) =>
+      item.id === normalized ||
+      item.route === destination ||
+      item.route === '/' + normalized
+    );
+    if (module) {
+      if ((module.adminOnly && !me?.isAdmin) || (module.testerOnly && !me?.isTester)) {
+        Alert.alert('Brak dostępu', 'To miejsce jest niedostępne dla tego konta.');
+        return true;
+      }
+      openModule(module.id);
+      return true;
+    }
+    if (/^https:\/\//i.test(destination)) {
+      void Linking.openURL(destination).catch(() => Alert.alert('Link', 'Nie udało się otworzyć tego adresu.'));
+      return true;
+    }
+    Alert.alert('Nieobsługiwany adres', 'Wpisz identyfikator modułu, ścieżkę modułu lub bezpieczny adres HTTPS.');
+    return true;
+  };
+
+  const runEditorAction = (id: string) => {
+    const element = editorElements[id];
+    if (!element) return;
+    if (element.action && element.targetId) {
+      const targetId = element.targetId;
+      setEditorElements((current) => {
+        const target = current[targetId];
+        if (!target || target.deleted) return current;
+        const hidden = element.action === 'close'
+          ? true
+          : element.action === 'open'
+            ? false
+            : !target.hidden;
+        return { ...current, [targetId]: { ...target, hidden } };
+      });
+    } else {
+      const href = element.created?.href || element.href || '';
+      if (href) openBuilderDestination(href);
+    }
+    setEditorSelectedId('');
+  };
+
+  const runHomeBuilderAction = (id: string, element: EditorElement) => {
+    if (element.action && element.targetId) {
+      const targetId = element.targetId;
+      setHomeBuilderVisibility((current) => {
+        const target = homeBuilderElements[targetId];
+        if (!target || target.deleted) return current;
+        const currentlyHidden = current[targetId] ?? target.hidden === true;
+        const hidden = element.action === 'close'
+          ? true
+          : element.action === 'open'
+            ? false
+            : !currentlyHidden;
+        return { ...current, [targetId]: hidden };
+      });
+      return;
+    }
+    const href = element.created?.href || element.href || '';
+    if (href) openBuilderDestination(href);
   };
 
   const renderAuth = () => (
@@ -625,8 +855,8 @@ export default function App() {
             <Text style={styles.menuChevron}>›</Text>
           </Pressable>
         ))}
-        {me?.isAdmin ? <Pressable style={styles.menuItem} onPress={() => void loadEditor()}>
-          <Text style={styles.menuItemIcon}>🧩</Text><View style={styles.flexOne}><Text style={styles.menuItemTitle}>Edytor Strony</Text><Text style={styles.menuItemSubtitle}>Ustawiaj elementy ekranu głównego.</Text></View><Text style={styles.menuChevron}>›</Text>
+        {me?.isAdmin ? <Pressable style={styles.menuItem} onPress={() => void loadEditor('/native-home')}>
+          <Text style={styles.menuItemIcon}>🧩</Text><View style={styles.flexOne}><Text style={styles.menuItemTitle}>Edytor Strony</Text><Text style={styles.menuItemSubtitle}>Edytuj elementy wszystkich ekranów aplikacji.</Text></View><Text style={styles.menuChevron}>›</Text>
         </Pressable> : null}
         <Pressable style={styles.menuItem} onPress={() => void signOut()}>
           <Text style={styles.menuItemIcon}>↪</Text><View style={styles.flexOne}><Text style={styles.menuItemTitle}>Wyloguj</Text><Text style={styles.menuItemSubtitle}>Zakończ bieżącą sesję.</Text></View><Text style={styles.menuChevron}>›</Text>
@@ -652,6 +882,62 @@ export default function App() {
             <View style={styles.heroStatMini}><Text style={styles.heroStatLabel}>MISJE</Text><Text style={styles.heroStatValue}>{missionCount}</Text></View>
           </View>
         </View>
+
+        {Object.entries(homeBuilderElements).some(([id, item]) =>
+          !!item.created && !item.deleted && !(homeBuilderVisibility[id] ?? (item.hidden === true))
+        ) ? (
+          <View style={[styles.homeBuilderCanvas, {
+            width: canvasWidth,
+            height: Math.max(160, Math.min(1000, Object.values(homeBuilderElements).reduce((max, item) => {
+              const created = item.created;
+              return created && !item.deleted && !item.hidden
+                ? Math.max(max, Number(created.y || 0) + Number(created.height || 60) + 28)
+                : max;
+            }, 160))),
+          }]}>
+            {Object.entries(homeBuilderElements).map(([id, item]) => {
+              const created = item.created;
+              if (!created || item.deleted || (homeBuilderVisibility[id] ?? (item.hidden === true))) return null;
+              const width = Math.max(24, Math.min(canvasWidth, Number(created.width || 180)));
+              const height = Math.max(24, Math.min(1000, Number(created.height || 60)));
+              const backgroundColor = item.style?.backgroundColor ||
+                (created.type === 'button' ? '#315FCB' : created.type === 'panel' || created.type === 'shape' ? '#221B2E' : 'transparent');
+              const textValue = item.countdown
+                ? String(created.text || item.text || 'Odliczanie') + '\n' + formatCountdown(item.countdownEnd, clockNow)
+                : String(created.text || item.text || (created.type === 'shape' ? '' : 'Element'));
+              return (
+                <Pressable
+                  key={id}
+                  onPress={() => runHomeBuilderAction(id, item)}
+                  style={{
+                    position: 'absolute',
+                    left: Math.max(0, Math.min(canvasWidth - width, Number(created.x || 0))),
+                    top: Math.max(0, Number(created.y || 0)),
+                    width,
+                    height,
+                    borderRadius: Math.max(0, Math.min(48, Number(item.style?.borderRadius || 12))),
+                    backgroundColor,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    overflow: 'hidden',
+                    padding: 5,
+                  }}
+                >
+                  {created.type === 'image' && (created.image || item.image)
+                    ? <Image source={{ uri: created.image || item.image }} style={styles.homeBuilderImage} resizeMode="cover" />
+                    : created.type === 'shape'
+                      ? null
+                      : <Text numberOfLines={4} style={{
+                          color: item.style?.color || '#FFFFFF',
+                          fontSize: Math.max(8, Math.min(48, Number(item.style?.fontSize || 16))),
+                          fontWeight: created.type === 'button' ? '800' : '500',
+                          textAlign: 'center',
+                        }}>{textValue}</Text>}
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
 
         <View style={styles.metricsGrid}>
           <Metric label="KONTO" value={me?.user?.name || 'Gracz'} />
@@ -1189,21 +1475,39 @@ export default function App() {
   );
 
   const renderEditor = () => {
-    const ids = Object.keys(editorElements).filter((id) => !editorElements[id]?.deleted && !editorElements[id]?.hidden);
+    const layerIds = Object.keys(editorElements).filter((id) =>
+      !!editorElements[id]?.created && !editorElements[id]?.deleted
+    );
+    const ids = layerIds.filter((id) => !editorElements[id]?.hidden);
     const selected = editorElements[editorSelectedId];
-    const selectedCreated = selected?.created || { type: 'text', text: selected?.text || '', x: 0, y: 0, width: 180, height: 60 };
+    const selectedCreated = selected?.created || {
+      type: 'text', text: selected?.text || '', x: 0, y: 0, width: 180, height: 60,
+    };
+
     const renderCanvasItem = (id: string) => {
       const element = editorElements[id];
-      const created: any = element.created || { type: 'text', text: element.text || '', x: 24, y: 24, width: 180, height: 60 };
+      const created = element.created || {
+        type: 'text', text: element.text || '', x: 24, y: 24, width: 180, height: 60,
+      };
       const isSelected = editorSelectedId === id;
-      const x = Number(created.x || 0), y = Number(created.y || 0);
-      const w = Number(created.width || 180), h = Number(created.height || 60);
+      const x = Number(created.x || 0);
+      const y = Number(created.y || 0);
+      const w = Math.max(24, Number(created.width || 180));
+      const h = Math.max(24, Number(created.height || 60));
       const color = element.style?.color || '#FFFFFF';
-      const backgroundColor = element.style?.backgroundColor || (created.type === 'button' ? '#315FCB' : 'transparent');
+      const backgroundColor = element.style?.backgroundColor ||
+        (created.type === 'button' ? '#315FCB' : created.type === 'panel' || created.type === 'shape' ? '#221B2E' : 'transparent');
+      const displayText = element.countdown
+        ? (String(created.text || element.text || 'Odliczanie') + '\n' + formatCountdown(element.countdownEnd, clockNow))
+        : String(created.text || element.text || (created.type === 'image' ? 'Wybierz obraz' : created.type === 'shape' ? '' : 'Element'));
+
       const pan = PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
-        onPanResponderGrant: () => { dragStart.current = { id, x, y }; setEditorSelectedId(id); },
+        onPanResponderGrant: () => {
+          dragStart.current = { id, x, y };
+          setEditorSelectedId(id);
+        },
         onPanResponderMove: (_event, gesture) => {
           const start = dragStart.current;
           if (start.id !== id) return;
@@ -1226,73 +1530,201 @@ export default function App() {
         onPanResponderRelease: () => { setEditorVerticalGuide(false); setEditorHorizontalGuide(false); },
         onPanResponderTerminate: () => { setEditorVerticalGuide(false); setEditorHorizontalGuide(false); },
       });
+
+      const resize = PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderGrant: () => {
+          resizeStart.current = { id, width: w, height: h };
+          setEditorSelectedId(id);
+        },
+        onPanResponderMove: (_event, gesture) => {
+          const start = resizeStart.current;
+          if (start.id !== id) return;
+          setEditorElements((current) => ({
+            ...current,
+            [id]: {
+              ...current[id],
+              created: {
+                ...(current[id].created || created),
+                width: Math.max(24, Math.min(1000, Math.round(start.width + gesture.dx))),
+                height: Math.max(24, Math.min(1000, Math.round(start.height + gesture.dy))),
+              },
+            },
+          }));
+        },
+      });
+
       return (
-        <View key={id} {...pan.panHandlers} style={[
-          styles.editorElement,
-          { left: x, top: y, width: w, height: h, backgroundColor, borderRadius: Number(element.style?.borderRadius || 12) },
-          isSelected && styles.editorElementSelected,
-        ]}>
+        <View
+          key={id}
+          {...pan.panHandlers}
+          style={[
+            styles.editorElement,
+            { left: x, top: y, width: w, height: h, backgroundColor, borderRadius: Number(element.style?.borderRadius || 12) },
+            isSelected && styles.editorElementSelected,
+          ]}
+        >
           {created.type === 'image' && (created.image || element.image)
             ? <Image source={{ uri: created.image || element.image }} style={styles.editorImage} resizeMode="cover" />
-            : <Text numberOfLines={4} style={{ color, fontSize: Number(element.style?.fontSize || 16), textAlign: 'center', fontWeight: created.type === 'button' ? '700' : '500' }}>{created.text || element.text || (created.type === 'image' ? 'Wybierz obraz' : 'Element')}</Text>}
+            : created.type === 'shape'
+              ? null
+              : <Text numberOfLines={4} style={{
+                  color,
+                  fontSize: Math.max(8, Math.min(48, Number(element.style?.fontSize || 16))),
+                  textAlign: 'center',
+                  fontWeight: created.type === 'button' ? '700' : '500',
+                }}>{displayText}</Text>}
           {isSelected ? <View style={styles.editorSelectionDot} /> : null}
+          {isSelected ? <View {...resize.panHandlers} style={styles.editorResizeHandle}><Text style={styles.editorResizeGlyph}>↘</Text></View> : null}
         </View>
       );
     };
 
     return (
-      <ScrollView style={styles.flex} contentContainerStyle={styles.screenContent} keyboardShouldPersistTaps="handled">
+      <ScrollView style={styles.flex} contentContainerStyle={styles.editorScreenContent} keyboardShouldPersistTaps="handled">
         <View style={styles.pageIntro}>
-          <Pressable onPress={() => setScreen('home')} style={styles.backLine}><Text style={styles.backText}>‹ Wróć do aplikacji</Text></Pressable>
+          <Pressable onPress={leaveEditor} style={styles.backLine}><Text style={styles.backText}>‹ Wróć do aplikacji</Text></Pressable>
           <Text style={styles.pageTitle}>Edytor Strony</Text>
-          <Text style={styles.pageCopy}>Przeciągaj elementy na podglądzie, ustawiaj ich rozmiar i właściwości, a następnie zapisz zmiany.</Text>
+          <Text style={styles.pageCopy}>Wybierz ekran, dodawaj i układaj elementy na planszy, edytuj ich wygląd oraz zachowanie. Zmiany zapisują się w bazie BrawlDaily.</Text>
         </View>
+
         <Panel style={styles.editorToolbar}>
-          <Text style={styles.cardTitle}>Dodaj element</Text>
+          <View style={styles.editorCanvasTop}>
+            <View style={styles.flexOne}>
+              <Text style={styles.cardTitle}>Edytowany ekran</Text>
+              <Text style={styles.mutedText}>{EDITOR_PAGES.find((page) => page.path === editorPath)?.label || editorPath}</Text>
+            </View>
+            <Text style={[styles.editorDirtyLabel, editorDirty ? styles.editorDirtyWarning : styles.editorDirtySaved]}>
+              {editorDirty ? '● NIEZAPISANE' : '✓ ZAPISANO'}
+            </Text>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.editorPageList}>
+            {EDITOR_PAGES.map((page) => (
+              <Pressable
+                key={page.path}
+                onPress={() => changeEditorPage(page.path)}
+                style={[styles.editorPageChip, editorPath === page.path && styles.editorPageChipActive]}
+              >
+                <Text style={[styles.editorPageChipText, editorPath === page.path && styles.editorPageChipTextActive]}>{page.label}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </Panel>
+
+        <Panel style={styles.editorToolbar}>
+          <Text style={styles.cardTitle}>Narzędzia elementów</Text>
           <View style={styles.editorAddRow}>
             {(['text', 'button', 'panel', 'shape', 'image'] as const).map((type) => (
-              <Pressable key={type} onPress={() => type === 'image' ? void (async () => { const image = await chooseImage(); if (image) addEditorElement('image', image); })() : addEditorElement(type)} style={styles.editorAddButton}>
+              <Pressable
+                key={type}
+                onPress={() => {
+                  if (type === 'image') {
+                    void (async () => {
+                      try {
+                        const image = await chooseImage();
+                        if (image) addEditorElement('image', image);
+                      } catch (error) {
+                        Alert.alert('Wybór grafiki', error instanceof Error ? error.message : 'Nie udało się wybrać grafiki.');
+                      }
+                    })();
+                  } else {
+                    addEditorElement(type);
+                  }
+                }}
+                style={styles.editorCircleButton}
+              >
                 <Text style={styles.editorAddIcon}>{type === 'text' ? 'T' : type === 'button' ? '▣' : type === 'panel' ? '▤' : type === 'shape' ? '◯' : '▧'}</Text>
                 <Text style={styles.editorAddLabel}>{type === 'text' ? 'Tekst' : type === 'button' ? 'Przycisk' : type === 'panel' ? 'Panel' : type === 'shape' ? 'Kształt' : 'Obraz'}</Text>
               </Pressable>
             ))}
           </View>
         </Panel>
+
         <View style={styles.editorCanvasFrame}>
-          <View style={styles.editorCanvasTop}><Text style={styles.editorCanvasLabel}>PODGLĄD EKRANU GŁÓWNEGO</Text><Text style={styles.editorCanvasCount}>{ids.length} elementów</Text></View>
+          <View style={styles.editorCanvasTop}>
+            <Text style={styles.editorCanvasLabel}>PODGLĄD · {EDITOR_PAGES.find((page) => page.path === editorPath)?.label?.toUpperCase() || 'EKRAN'}</Text>
+            <Text style={styles.editorCanvasCount}>{ids.length} widocznych / {layerIds.length} warstw</Text>
+          </View>
           <View style={[styles.editorCanvas, { width: canvasWidth, height: canvasHeight }]}>
             <View pointerEvents="none" style={styles.editorCanvasGlow} />
             <View pointerEvents="none" style={[styles.editorGuideVertical, { opacity: editorVerticalGuide ? 1 : 0 }]} />
             <View pointerEvents="none" style={[styles.editorGuideHorizontal, { opacity: editorHorizontalGuide ? 1 : 0 }]} />
             {ids.map(renderCanvasItem)}
-            {!ids.length ? <View style={styles.editorCanvasEmpty}><Text style={styles.mutedText}>Dodaj pierwszy element</Text></View> : null}
+            {!ids.length ? <View style={styles.editorCanvasEmpty}><Text style={styles.mutedText}>Dodaj pierwszy element na tej planszy</Text></View> : null}
           </View>
-          <Text style={styles.editorHint}>Przyciąganie do środka włącza się automatycznie podczas przeciągania.</Text>
+          <Text style={styles.editorHint}>Przeciągaj elementy palcem. Żółte linie pojawiają się przy wyrównaniu do środka. Uchwyt w prawym dolnym rogu zmienia rozmiar.</Text>
         </View>
+
+        <Panel>
+          <SectionHeading title="Warstwy" subtitle="Wybieraj elementy, zmieniaj ich widoczność i kolejność przez dodawanie." />
+          {layerIds.length ? layerIds.slice().reverse().map((id) => {
+            const item = editorElements[id];
+            const created = item.created!;
+            const isSelected = editorSelectedId === id;
+            const label = String(created.text || created.type || 'Element').trim() || 'Element';
+            return (
+              <View key={id} style={styles.editorLayerRow}>
+                <Pressable onPress={() => setEditorSelectedId(id)} style={[styles.editorLayerSelect, isSelected && styles.editorLayerSelected]}>
+                  <Text style={styles.editorLayerType}>{created.type === 'text' ? 'T' : created.type === 'button' ? '▣' : created.type === 'image' ? '▧' : created.type === 'panel' ? '▤' : '◯'}</Text>
+                  <View style={styles.flexOne}>
+                    <Text style={styles.editorLayerTitle} numberOfLines={1}>{label}</Text>
+                    <Text style={styles.editorLayerSubtitle} numberOfLines={1}>{id}</Text>
+                  </View>
+                </Pressable>
+                <Pressable onPress={() => updateEditor(id, { hidden: !item.hidden })} style={styles.editorLayerVisibility}>
+                  <Text style={styles.editorLayerVisibilityText}>{item.hidden ? 'Pokaż' : 'Ukryj'}</Text>
+                </Pressable>
+              </View>
+            );
+          }) : <Text style={styles.mutedText}>Ta plansza nie ma jeszcze żadnych warstw.</Text>}
+        </Panel>
+
         {selected ? <Panel>
           <SectionHeading title="Właściwości elementu" subtitle={editorSelectedId} />
           <Field label="Treść" value={String(selectedCreated.text || selected.text || '')} onChangeText={(value) => updateEditor(editorSelectedId, { text: value }, { text: value })} placeholder="Wpisz tekst elementu" multiline />
-          <Field label="Adres / akcja po kliknięciu" value={String(selectedCreated.href || selected.href || '')} onChangeText={(value) => updateEditor(editorSelectedId, { href: value }, { href: value })} placeholder="/missions lub https://..." />
+          <Field label="Adres / trasa po kliknięciu" value={String(selectedCreated.href || selected.href || '')} onChangeText={(value) => updateEditor(editorSelectedId, { href: value }, { href: value })} placeholder="/missions, profile lub https://..." />
+          <Field
+            label="Akcja elementu: none / open / close / toggle"
+            value={String(selected.action || 'none')}
+            onChangeText={(value) => {
+              const action = value.trim().toLowerCase();
+              if (action === 'none') updateEditor(editorSelectedId, { action: undefined, targetId: undefined });
+              else if (action === 'open' || action === 'close' || action === 'toggle') updateEditor(editorSelectedId, { action });
+            }}
+            placeholder="none / open / close / toggle"
+          />
+          <Field label="ID elementu docelowego dla akcji" value={String(selected.targetId || '')} onChangeText={(value) => updateEditor(editorSelectedId, { targetId: value })} placeholder="builder:..." />
           <View style={styles.editorNumberRow}>
             <View style={styles.flexOne}><Field label="X" value={String(selectedCreated.x)} onChangeText={(value) => updateEditor(editorSelectedId, {}, { x: Number(value) || 0 })} keyboardType="numeric" /></View>
             <View style={styles.flexOne}><Field label="Y" value={String(selectedCreated.y)} onChangeText={(value) => updateEditor(editorSelectedId, {}, { y: Number(value) || 0 })} keyboardType="numeric" /></View>
           </View>
           <View style={styles.editorNumberRow}>
-            <View style={styles.flexOne}><Field label="Szerokość" value={String(selectedCreated.width)} onChangeText={(value) => updateEditor(editorSelectedId, {}, { width: Math.max(24, Number(value) || 24) })} keyboardType="numeric" /></View>
-            <View style={styles.flexOne}><Field label="Wysokość" value={String(selectedCreated.height)} onChangeText={(value) => updateEditor(editorSelectedId, {}, { height: Math.max(24, Number(value) || 24) })} keyboardType="numeric" /></View>
+            <View style={styles.flexOne}><Field label="Szerokość" value={String(selectedCreated.width)} onChangeText={(value) => updateEditor(editorSelectedId, {}, { width: Math.max(24, Math.min(1000, Number(value) || 24)) })} keyboardType="numeric" /></View>
+            <View style={styles.flexOne}><Field label="Wysokość" value={String(selectedCreated.height)} onChangeText={(value) => updateEditor(editorSelectedId, {}, { height: Math.max(24, Math.min(1000, Number(value) || 24)) })} keyboardType="numeric" /></View>
+          </View>
+          <View style={styles.editorNumberRow}>
+            <View style={styles.flexOne}><Field label="Rozmiar tekstu" value={String(selected.style?.fontSize || '16')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { fontSize: value })} keyboardType="numeric" /></View>
+            <View style={styles.flexOne}><Field label="Zaokrąglenie" value={String(selected.style?.borderRadius || '14')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { borderRadius: value })} keyboardType="numeric" /></View>
           </View>
           <Field label="Kolor tekstu (HEX)" value={String(selected.style?.color || '#FFFFFF')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { color: value })} placeholder="#FFFFFF" />
           <Field label="Kolor tła (HEX)" value={String(selected.style?.backgroundColor || '#221B2E')} onChangeText={(value) => updateEditor(editorSelectedId, {}, undefined, { backgroundColor: value })} placeholder="#221B2E" />
-          {selectedCreated.type === 'image' ? <PrimaryButton title="Zmień obraz" secondary onPress={() => void (async () => { const image = await chooseImage(); if (image) updateEditor(editorSelectedId, { image }, { image }); })()} /> : null}
+          <Field label="Animacja otwierania: fade / slide-up / zoom / none" value={String(selected.openAnimation || 'fade')} onChangeText={(value) => updateEditor(editorSelectedId, { openAnimation: value as EditorElement['openAnimation'] })} placeholder="fade" />
+          <Field label="Animacja kliknięcia: press / pulse / none" value={String(selected.clickAnimation || 'press')} onChangeText={(value) => updateEditor(editorSelectedId, { clickAnimation: value as EditorElement['clickAnimation'] })} placeholder="press" />
+          <Field label="Koniec odliczania · ISO 8601" value={String(selected.countdownEnd || '')} onChangeText={(value) => updateEditor(editorSelectedId, { countdownEnd: value })} placeholder="2027-01-01T22:00:00Z" />
+          <PrimaryButton title={selected.countdown ? 'Wyłącz odliczanie' : 'Włącz odliczanie'} secondary onPress={() => updateEditor(editorSelectedId, { countdown: !selected.countdown })} />
+          {selectedCreated.type === 'image' ? <PrimaryButton title="Zmień obraz" secondary onPress={() => void (async () => { try { const image = await chooseImage(); if (image) updateEditor(editorSelectedId, { image }, { image }); } catch (error) { Alert.alert('Grafika', error instanceof Error ? error.message : 'Nie udało się zmienić grafiki.'); } })()} /> : null}
+          <PrimaryButton title="🔑 Uruchom działanie i odznacz" onPress={() => runEditorAction(editorSelectedId)} />
           <PrimaryButton title="Usuń zaznaczony element" secondary danger onPress={() => {
-            setEditorElements((current) => ({ ...current, [editorSelectedId]: { ...current[editorSelectedId], deleted: true } }));
+            updateEditor(editorSelectedId, { deleted: true });
             setEditorSelectedId('');
           }} />
           <PrimaryButton title="Odznacz element" secondary onPress={() => setEditorSelectedId('')} />
-        </Panel> : <EmptyState title="Nic nie zaznaczono" message="Dotknij element na podglądzie, aby edytować jego treść, położenie i wygląd." />}
-        {editorMessage ? <Text style={styles.successText}>{editorMessage}</Text> : null}
-        <PrimaryButton title={editorSaving ? 'Zapisywanie…' : 'Zapisz zmiany'} onPress={() => void saveEditor()} loading={editorSaving} />
-        <PrimaryButton title="Odśwież edytor" secondary onPress={() => void loadEditor()} loading={editorLoading} />
+        </Panel> : <EmptyState title="Nic nie zaznaczono" message="Dotknij element na podglądzie lub wybierz go z listy warstw, aby otworzyć właściwości." />}
+
+        {editorMessage ? <Text style={editorDirty ? styles.editorDirtyWarning : styles.successText}>{editorMessage}</Text> : null}
+        <PrimaryButton title={editorSaving ? 'Zapisywanie…' : editorDirty ? 'Zapisz wszystkie zmiany' : 'Wszystkie zmiany zapisane'} onPress={() => void saveEditor()} loading={editorSaving} disabled={!editorDirty || editorSaving} />
+        <PrimaryButton title="Wczytaj ponownie z serwera" secondary onPress={refreshEditor} loading={editorLoading} disabled={editorLoading || editorSaving} />
       </ScrollView>
     );
   };
@@ -1343,7 +1775,7 @@ export default function App() {
       </View>
       {renderMenu()}
       {!screenLock?.enabled && screen !== 'editor' ? renderBottomNav() : null}
-      {screen === 'editor' ? <View style={styles.editorFooter}><PrimaryButton title="Powrót" secondary onPress={() => setScreen('home')} /><PrimaryButton title="Zapisz" onPress={() => void saveEditor()} loading={editorSaving} /></View> : null}
+      {screen === 'editor' ? <View style={styles.editorFooter}><PrimaryButton title="Powrót" secondary onPress={leaveEditor} /><PrimaryButton title={editorDirty ? 'Zapisz' : 'Zapisano'} onPress={() => void saveEditor()} loading={editorSaving} disabled={!editorDirty || editorSaving} /></View> : null}
     </SafeAreaView>
   );
 }
@@ -1493,11 +1925,30 @@ const styles = StyleSheet.create({
   adminToolTitle: { color: C.text, fontSize: 13, fontWeight: '800' },
   editorToolbar: { gap: 12 },
   marketOptionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  editorAddRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  editorAddButton: { width: '18%', minWidth: 54, flexGrow: 1, alignItems: 'center', paddingVertical: 10, backgroundColor: C.surface2, borderRadius: 12, borderWidth: 1, borderColor: C.line, gap: 5 },
+  editorScreenContent: { paddingHorizontal: 10, paddingTop: 12, paddingBottom: 24, gap: 12 },
+  editorPageList: { gap: 7, paddingVertical: 2 },
+  editorPageChip: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 18, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface2 },
+  editorPageChipActive: { backgroundColor: '#1C3157', borderColor: C.blue },
+  editorPageChipText: { color: C.muted, fontSize: 10, fontWeight: '800' },
+  editorPageChipTextActive: { color: '#FFFFFF' },
+  editorDirtyLabel: { fontSize: 9, fontWeight: '900', letterSpacing: 0.5 },
+  editorDirtyWarning: { color: C.gold, fontSize: 11, fontWeight: '800' },
+  editorDirtySaved: { color: C.green },
+  editorAddRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 5 },
+  editorCircleButton: { width: 55, alignItems: 'center', justifyContent: 'center', gap: 5 },
   editorAddIcon: { color: C.gold, fontSize: 20, fontWeight: '900' },
   editorAddLabel: { color: C.muted, fontSize: 9, fontWeight: '800' },
-  editorCanvasFrame: { padding: 10, backgroundColor: C.surface, borderRadius: 18, borderWidth: 1, borderColor: C.line, gap: 9, alignItems: 'center' },
+  editorCanvasFrame: { padding: 8, backgroundColor: C.surface, borderRadius: 18, borderWidth: 1, borderColor: C.line, gap: 9, alignItems: 'center' },
+  homeBuilderCanvas: { alignSelf: 'center', position: 'relative', backgroundColor: '#101525', borderWidth: 1, borderColor: C.line, borderRadius: 16, overflow: 'hidden' },
+  homeBuilderImage: { width: '100%', height: '100%' },
+  editorLayerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  editorLayerSelect: { flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1, minWidth: 0, padding: 9, borderRadius: 12, backgroundColor: C.surface2, borderWidth: 1, borderColor: C.line },
+  editorLayerSelected: { borderColor: C.gold, backgroundColor: '#2A2632' },
+  editorLayerType: { color: C.gold, fontSize: 17, fontWeight: '900', width: 24, textAlign: 'center' },
+  editorLayerTitle: { color: C.text, fontSize: 11, fontWeight: '800' },
+  editorLayerSubtitle: { color: C.muted, fontSize: 8 },
+  editorLayerVisibility: { minWidth: 54, paddingHorizontal: 10, paddingVertical: 9, borderRadius: 11, backgroundColor: '#1B2A42', alignItems: 'center' },
+  editorLayerVisibilityText: { color: '#BFD3FF', fontSize: 9, fontWeight: '900' },
   editorCanvasTop: { width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   editorCanvasLabel: { color: C.muted, fontSize: 9, letterSpacing: 1, fontWeight: '900' },
   editorCanvasCount: { color: C.gold, fontSize: 10, fontWeight: '800' },
@@ -1507,10 +1958,12 @@ const styles = StyleSheet.create({
   editorGuideHorizontal: { position: 'absolute', top: '50%', left: 0, right: 0, height: 1, backgroundColor: C.gold, zIndex: 2 },
   editorElement: { position: 'absolute', alignItems: 'center', justifyContent: 'center', padding: 5, borderWidth: 1, borderColor: 'transparent', zIndex: 3, overflow: 'hidden' },
   editorElementSelected: { borderColor: C.gold, borderWidth: 2 },
-  editorSelectionDot: { position: 'absolute', right: -1, bottom: -1, width: 9, height: 9, borderRadius: 5, backgroundColor: C.gold },
+  editorSelectionDot: { position: 'absolute', right: 2, top: 2, width: 7, height: 7, borderRadius: 4, backgroundColor: C.gold },
+  editorResizeHandle: { position: 'absolute', right: 0, bottom: 0, width: 19, height: 19, borderTopLeftRadius: 8, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center', zIndex: 5 },
+  editorResizeGlyph: { color: '#181322', fontSize: 12, fontWeight: '900' },
   editorImage: { width: '100%', height: '100%' },
   editorCanvasEmpty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  editorHint: { color: C.muted, fontSize: 9, textAlign: 'center' },
+  editorHint: { color: C.muted, fontSize: 9, textAlign: 'center', lineHeight: 14 },
   editorNumberRow: { flexDirection: 'row', gap: 10 },
   editorFooter: { flexDirection: 'row', gap: 10, backgroundColor: C.bg, padding: 10, borderTopWidth: 1, borderTopColor: C.line },
   lockImagePlaceholder: { height: 120, borderRadius: 13, borderWidth: 1, borderColor: '#555555', borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', backgroundColor: '#252525' },
