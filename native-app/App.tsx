@@ -1204,11 +1204,12 @@ export default function App() {
     const homeSubtitleElement = homeBuilderElements['builder:native-home-subtitle'];
     const homeTitleStyle = homeTitleElement?.style || {};
     const homeSubtitleStyle = homeSubtitleElement?.style || {};
+    const homeHeroStyle = homeBuilderElements['builder:native-home-hero']?.style || {};
     const homeTitle = String(homeTitleElement?.text || '').trim();
     const homeSubtitle = String(homeSubtitleElement?.text || '').trim();
     return (
       <ScrollView style={styles.flex} contentContainerStyle={styles.screenContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refreshAll()} tintColor={C.gold} />}>
-        <View style={styles.hero}>
+        <View style={[styles.hero, { backgroundColor: homeHeroStyle.backgroundColor || undefined, borderColor: homeHeroStyle.borderColor || undefined, borderWidth: Math.max(0, Math.min(16, Number(homeHeroStyle.borderWidth || 0))), borderRadius: homeHeroStyle.borderRadius ? Math.max(0, Math.min(48, Number(homeHeroStyle.borderRadius))) : undefined, padding: homeHeroStyle.padding ? Math.max(8, Math.min(40, Number(homeHeroStyle.padding))) : undefined, opacity: homeHeroStyle.opacity !== undefined ? Math.max(0, Math.min(1, Number(homeHeroStyle.opacity))) : undefined }]}>
           <View style={styles.heroTopLine}>
             <Text style={styles.heroKicker}>CENTRUM GRACZA</Text>
             <View style={styles.onlineTag}><View style={styles.onlineDot} /><Text style={styles.onlineText}>ONLINE</Text></View>
@@ -2208,11 +2209,12 @@ export default function App() {
     const descriptionOverride = String(pageElements?.['builder:native-module-description']?.text || '').trim();
     const titleStyle = pageElements?.['builder:native-module-title']?.style || {};
     const descriptionStyle = pageElements?.['builder:native-module-description']?.style || {};
+    const headerStyle = pageElements?.['builder:native-module-header']?.style || {};
     return (
     <ScrollView style={styles.flex} contentContainerStyle={styles.screenContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refreshAll()} tintColor={C.gold} />}>
       <View style={styles.pageIntro}>
         <Pressable onPress={() => setScreen('home')} style={styles.backLine}><Text style={styles.backText}>‹ Wróć do pulpitu</Text></Pressable>
-        <View style={styles.pageTitleRow}><Text style={styles.pageIcon}>{activeModule?.icon || '✦'}</Text><View style={styles.flexOne}><Text style={[styles.pageTitle, { color: titleStyle.color || undefined, fontSize: titleStyle.fontSize ? Math.max(14, Math.min(42, Number(titleStyle.fontSize))) : undefined, fontWeight: (titleStyle.fontWeight || undefined) as any, textAlign: (['left', 'center', 'right'].includes(titleStyle.textAlign || '') ? titleStyle.textAlign : undefined) as any }]}>{titleOverride || activeModule?.title || 'BrawlDaily'}</Text><Text style={[styles.pageCopy, { color: descriptionStyle.color || undefined, fontSize: descriptionStyle.fontSize ? Math.max(10, Math.min(24, Number(descriptionStyle.fontSize))) : undefined, fontWeight: (descriptionStyle.fontWeight || undefined) as any, textAlign: (['left', 'center', 'right'].includes(descriptionStyle.textAlign || '') ? descriptionStyle.textAlign : undefined) as any }]}>{descriptionOverride || activeModule?.description}</Text></View></View>
+        <View style={[styles.pageTitleRow, { backgroundColor: headerStyle.backgroundColor || undefined, borderColor: headerStyle.borderColor || undefined, borderWidth: Math.max(0, Math.min(16, Number(headerStyle.borderWidth || 0))), borderRadius: headerStyle.borderRadius ? Math.max(0, Math.min(48, Number(headerStyle.borderRadius))) : undefined, padding: headerStyle.padding ? Math.max(0, Math.min(36, Number(headerStyle.padding))) : undefined, opacity: headerStyle.opacity !== undefined ? Math.max(0, Math.min(1, Number(headerStyle.opacity))) : undefined }]}><Text style={styles.pageIcon}>{activeModule?.icon || '✦'}</Text><View style={styles.flexOne}><Text style={[styles.pageTitle, { color: titleStyle.color || undefined, fontSize: titleStyle.fontSize ? Math.max(14, Math.min(42, Number(titleStyle.fontSize))) : undefined, fontWeight: (titleStyle.fontWeight || undefined) as any, textAlign: (['left', 'center', 'right'].includes(titleStyle.textAlign || '') ? titleStyle.textAlign : undefined) as any }]}>{titleOverride || activeModule?.title || 'BrawlDaily'}</Text><Text style={[styles.pageCopy, { color: descriptionStyle.color || undefined, fontSize: descriptionStyle.fontSize ? Math.max(10, Math.min(24, Number(descriptionStyle.fontSize))) : undefined, fontWeight: (descriptionStyle.fontWeight || undefined) as any, textAlign: (['left', 'center', 'right'].includes(descriptionStyle.textAlign || '') ? descriptionStyle.textAlign : undefined) as any }]}>{descriptionOverride || activeModule?.description}</Text></View></View>
       </View>
       {editorPath && pageElements ? renderBuilderCanvas(pageElements, pageVisibility, (id, element) => runModuleBuilderAction(editorPath, id, element)) : null}
       {moduleLoading ? <Panel style={styles.loadingPanel}><ActivityIndicator color={C.gold} size="large" /><Text style={styles.mutedText}>Pobieranie danych z BrawlDaily…</Text></Panel>
@@ -2234,6 +2236,8 @@ export default function App() {
     });
     const ids = layerIds.filter((id) => !editorElements[id]?.hidden);
     const selected = editorElements[editorSelectedId];
+    const frameElementId = editorPath === '/native-home' ? 'builder:native-home-hero' : 'builder:native-module-header';
+    const frameStyle = editorElements[frameElementId]?.style || {};
     const selectedCreated = selected?.created || {
       type: 'text', text: selected?.text || '', x: 0, y: 0, width: 180, height: 60,
     };
@@ -2451,6 +2455,17 @@ export default function App() {
           <SectionHeading title="Treści bazowe ekranu" subtitle="Edytuj istniejący nagłówek i opis. Nie tworzysz w ten sposób dodatkowych elementów na planszy." />
           <Field label={editorPath === '/native-home' ? 'Nagłówek ekranu głównego' : 'Nagłówek sekcji'} value={String(editorElements[editorPath === '/native-home' ? 'builder:native-home-title' : 'builder:native-module-title']?.text || '')} onChangeText={(value) => updateEditor(editorPath === '/native-home' ? 'builder:native-home-title' : 'builder:native-module-title', { text: value })} placeholder="Puste pole = domyślny tekst aplikacji" />
           <Field label={editorPath === '/native-home' ? 'Opis ekranu głównego' : 'Opis sekcji'} value={String(editorElements[editorPath === '/native-home' ? 'builder:native-home-subtitle' : 'builder:native-module-description']?.text || '')} onChangeText={(value) => updateEditor(editorPath === '/native-home' ? 'builder:native-home-subtitle' : 'builder:native-module-description', { text: value })} placeholder="Puste pole = domyślny opis aplikacji" multiline />
+          <SectionHeading title="Wygląd ramki nagłówka" subtitle="Dostosuj tło, obramowanie, zaokrąglenie i odstępy istniejącego kontenera." />
+          <Field label="Kolor tła ramki (HEX)" value={String(frameStyle.backgroundColor || '')} onChangeText={(value) => updateEditor(frameElementId, {}, undefined, { backgroundColor: value })} placeholder="#172B4E" />
+          <Field label="Kolor obramowania ramki (HEX)" value={String(frameStyle.borderColor || '')} onChangeText={(value) => updateEditor(frameElementId, {}, undefined, { borderColor: value })} placeholder="#31558E" />
+          <View style={styles.editorNumberRow}>
+            <View style={styles.flexOne}><Field label="Grubość ramki" value={String(frameStyle.borderWidth || '0')} onChangeText={(value) => updateEditor(frameElementId, {}, undefined, { borderWidth: String(Math.max(0, Math.min(16, Number(value) || 0)) ) })} keyboardType="numeric" /></View>
+            <View style={styles.flexOne}><Field label="Zaokrąglenie ramki" value={String(frameStyle.borderRadius || '')} onChangeText={(value) => updateEditor(frameElementId, {}, undefined, { borderRadius: String(Math.max(0, Math.min(48, Number(value) || 0)) ) })} keyboardType="numeric" placeholder="Domyślne" /></View>
+          </View>
+          <View style={styles.editorNumberRow}>
+            <View style={styles.flexOne}><Field label="Wewnętrzny odstęp" value={String(frameStyle.padding || '')} onChangeText={(value) => updateEditor(frameElementId, {}, undefined, { padding: String(Math.max(8, Math.min(40, Number(value) || 8)) ) })} keyboardType="numeric" placeholder="Domyślny" /></View>
+            <View style={styles.flexOne}><Field label="Przezroczystość 0–1" value={String(frameStyle.opacity ?? '1')} onChangeText={(value) => updateEditor(frameElementId, {}, undefined, { opacity: String(Math.max(0, Math.min(1, Number(value) || 0)) ) })} keyboardType="decimal-pad" /></View>
+          </View>
           <View style={styles.editorNumberRow}>
             <View style={styles.flexOne}><Field label="Kolor nagłówka (HEX)" value={String(editorElements[editorPath === '/native-home' ? 'builder:native-home-title' : 'builder:native-module-title']?.style?.color || '')} onChangeText={(value) => updateEditor(editorPath === '/native-home' ? 'builder:native-home-title' : 'builder:native-module-title', {}, undefined, { color: value })} placeholder="#FFFFFF" /></View>
             <View style={styles.flexOne}><Field label="Rozmiar nagłówka" value={String(editorElements[editorPath === '/native-home' ? 'builder:native-home-title' : 'builder:native-module-title']?.style?.fontSize || '')} onChangeText={(value) => updateEditor(editorPath === '/native-home' ? 'builder:native-home-title' : 'builder:native-module-title', {}, undefined, { fontSize: String(Math.max(14, Math.min(48, Number(value) || 14))) })} keyboardType="numeric" placeholder="Domyślny" /></View>
