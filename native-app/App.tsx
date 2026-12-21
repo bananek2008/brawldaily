@@ -1949,7 +1949,7 @@ export default function App() {
             {modes.length ? modes.map((item, index) => (
               <View key={String(item.k) + index} style={styles.analyticsBarGroup}>
                 <View style={styles.analyticsBarHeading}><Text style={styles.bodyText}>{String(item.k || 'Nieznany tryb')}</Text><Text style={styles.mutedText}>{Number(item.c || 0)}</Text></View>
-                <View style={styles.progressTrack}><View style={[styles.progressFill, { width: Math.round(Number(item.c || 0) / maxMode * 100) + '%' }]} /></View>
+                <View style={styles.progressTrack}><View style={[styles.progressFill, { width: (Math.round(Number(item.c || 0) / maxMode * 100) + '%') as `${number}%` }]} /></View>
               </View>
             )) : <EmptyState title="Brak danych" message="Statystyki trybów pojawią się po synchronizacji konta." />}
           </Panel>
@@ -1958,7 +1958,7 @@ export default function App() {
             {brawlers.length ? brawlers.map((item, index) => (
               <View key={String(item.k) + index} style={styles.analyticsBarGroup}>
                 <View style={styles.analyticsBarHeading}><Text style={styles.bodyText}>{String(item.k || 'Nieznany Brawler')}</Text><Text style={styles.mutedText}>{Number(item.c || 0)}</Text></View>
-                <View style={styles.progressTrack}><View style={[styles.progressFill, { width: Math.round(Number(item.c || 0) / maxBrawler * 100) + '%' }]} /></View>
+                <View style={styles.progressTrack}><View style={[styles.progressFill, { width: (Math.round(Number(item.c || 0) / maxBrawler * 100) + '%') as `${number}%` }]} /></View>
               </View>
             )) : <EmptyState title="Brak danych" message="Statystyki Brawlerów pojawią się po synchronizacji konta." />}
           </Panel>
