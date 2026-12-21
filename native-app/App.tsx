@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, BackHandler, Image, KeyboardAvoidingView, Linking, PanResponder,
+  ActivityIndicator, Alert, Animated, BackHandler, Image, KeyboardAvoidingView, Linking, PanResponder,
   Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text,
   TextInput, View, useWindowDimensions
 } from 'react-native';
@@ -8,6 +8,61 @@ import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { API_BASE_URL, authClient } from './lib/auth-client';
 import type { EditorDocument, EditorElement, MeResponse, ModuleDefinition } from './lib/types';
+
+type BuilderOpenAnimation = 'fade' | 'slide-up' | 'zoom' | 'none';
+type BuilderClickAnimation = 'press' | 'pulse' | 'none';
+
+function BuilderActionElement({
+  children,
+  onPress,
+  style,
+  openAnimation = 'fade',
+  clickAnimation = 'press',
+}: {
+  children: React.ReactNode;
+  onPress: () => void;
+  style: any;
+  openAnimation?: BuilderOpenAnimation;
+  clickAnimation?: BuilderClickAnimation;
+}) {
+  const opacity = useRef(new Animated.Value(openAnimation === 'fade' ? 0 : 1)).current;
+  const translateY = useRef(new Animated.Value(openAnimation === 'slide-up' ? 14 : 0)).current;
+  const scale = useRef(new Animated.Value(openAnimation === 'zoom' ? 0.94 : 1)).current;
+
+  useEffect(() => {
+    const startOpacity = openAnimation === 'fade' ? 0 : 1;
+    const startTranslate = openAnimation === 'slide-up' ? 14 : 0;
+    const startScale = openAnimation === 'zoom' ? 0.94 : 1;
+    opacity.setValue(startOpacity);
+    translateY.setValue(startTranslate);
+    scale.setValue(startScale);
+
+    if (openAnimation === 'none') return;
+    Animated.parallel([
+      Animated.timing(opacity, { toValue: 1, duration: 180, useNativeDriver: true }),
+      Animated.timing(translateY, { toValue: 0, duration: 210, useNativeDriver: true }),
+      Animated.timing(scale, { toValue: 1, duration: 190, useNativeDriver: true }),
+    ]).start();
+  }, [openAnimation, opacity, scale, translateY]);
+
+  const handlePress = () => {
+    onPress();
+    if (clickAnimation === 'none') return;
+    const target = clickAnimation === 'pulse' ? 1.055 : 0.96;
+    Animated.sequence([
+      Animated.timing(scale, { toValue: target, duration: 75, useNativeDriver: true }),
+      Animated.timing(scale, { toValue: 1, duration: 110, useNativeDriver: true }),
+    ]).start();
+  };
+
+  return (
+    <Animated.View style={[style, { opacity, transform: [{ translateY }, { scale }] }]}>
+      <Pressable onPress={handlePress} style={{ flex: 1, width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' }}>
+        {children}
+      </Pressable>
+    </Animated.View>
+  );
+}
 
 const C = {
   bg: '#0B0813',
@@ -957,9 +1012,11 @@ export default function App() {
             ? String(created.text || item.text || 'Odliczanie') + '\\n' + formatCountdown(item.countdownEnd, clockNow)
             : String(created.text || item.text || (created.type === 'shape' ? '' : 'Element'));
           return (
-            <Pressable
+            <BuilderActionElement
               key={id}
               onPress={() => onAction(id, item)}
+              openAnimation={item.openAnimation || 'fade'}
+              clickAnimation={item.clickAnimation || 'press'}
               style={{
                 position: 'absolute',
                 left: Math.max(0, Math.min(canvasWidth - width, Number(created.x || 0))),
@@ -984,7 +1041,7 @@ export default function App() {
                       fontWeight: created.type === 'button' ? '800' : '500',
                       textAlign: 'center',
                     }}>{textValue}</Text>}
-            </Pressable>
+            </BuilderActionElement>
           );
         })}
       </View>
