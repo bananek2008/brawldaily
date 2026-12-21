@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
+import { spawnSync } from "node:child_process";
 
 const requestUrl = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
 const requestToken = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
@@ -80,6 +82,47 @@ fs.mkdirSync(androidAppDirectory, { recursive: true });
 
 const keystorePath = path.join(androidAppDirectory, "brawldaily-upload.p12");
 fs.writeFileSync(keystorePath, keystore, { mode: 0o600 });
+
+// Verify the store password, alias and private-key password before Gradle
+// spends several minutes compiling. Never print command output because it may
+// contain sensitive key metadata; passwords are passed only to the local tool.
+function runKeytool(args) {
+  const result = spawnSync("keytool", args, {
+    encoding: "utf8",
+    windowsHide: true,
+    maxBuffer: 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  return result;
+}
+
+const storeCheck = runKeytool([
+  "-list", "-storetype", "PKCS12", "-keystore", keystorePath,
+  "-storepass", storePassword, "-alias", keyAlias
+]);
+if (storeCheck.status !== 0) {
+  fs.rmSync(keystorePath, { force: true });
+  throw new Error(
+    "Android PKCS#12 preflight failed: the keystore, store password or alias is invalid. " +
+    "Check ANDROID_SIGNING_KEYSTORE_B64, ANDROID_SIGNING_STORE_PASSWORD and ANDROID_SIGNING_KEY_ALIAS in Vercel Production."
+  );
+}
+
+const requestPath = path.join(os.tmpdir(), "brawldaily-signing-preflight.csr");
+const keyCheck = runKeytool([
+  "-certreq", "-storetype", "PKCS12", "-keystore", keystorePath,
+  "-storepass", storePassword, "-keypass", keyPassword,
+  "-alias", keyAlias, "-dname", "CN=BrawlDaily Release Preflight",
+  "-file", requestPath
+]);
+fs.rmSync(requestPath, { force: true });
+if (keyCheck.status !== 0) {
+  fs.rmSync(keystorePath, { force: true });
+  throw new Error(
+    "Android private-key preflight failed: the key password does not unlock the configured alias. " +
+    "Check ANDROID_SIGNING_KEY_PASSWORD in Vercel Production."
+  );
+}
 
 const gradleProperties = path.join(appDirectory, "android", "gradle.properties");
 const signingProperties = [
