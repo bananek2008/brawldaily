@@ -1591,7 +1591,7 @@ export default function App() {
     }
     if (['admin-seasons', 'admin-season-content', 'admin-navigation', 'admin-reward-assets', 'admin-site-assets', 'admin-brawlers'].includes(id)) {
       return me?.isAdmin
-        ? <AdminParityScreen moduleId={id} data={data} api={api} chooseImage={() => chooseWebpImage()} onReload={() => loadSection(id)} />
+        ? <AdminParityScreen moduleId={id} data={data} api={api} chooseImage={(maxLength) => chooseWebpImage(maxLength)} onReload={() => loadSection(id)} />
         : <EmptyState title="Brak dostępu" message="To narzędzie jest dostępne wyłącznie dla administratora." />;
     }
 
