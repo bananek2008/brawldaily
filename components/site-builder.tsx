@@ -21,12 +21,22 @@ type DocumentModel = { elements:Record<string,BuilderElement> }
 type Selected = { id:string; tag:string; text:string; href:string; image:string; hidden:boolean; width:number; height:number; style:Record<string,string>; canEditText:boolean; countdown?:boolean; ancestors?:{id:string;tag:string}[] }
 type Tool = 'content'|'appearance'|'image'|'size'|'action'|'layers'
 const initial:DocumentModel={elements:{}}
+function withEditorFlag(address:string){
+  const url=new URL(address,window.location.origin)
+  url.searchParams.set('bd-editor','1')
+  return url.pathname+url.search+url.hash
+}
 const field='mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#171923] px-3 text-sm text-white outline-none focus:border-cyan-400'
 
 export function SiteBuilder({onExit}:{onExit?:()=>void}){
   const frame=useRef<HTMLIFrameElement>(null)
   const [isEditorOpen,setIsEditorOpen]=useState(false)
-  const [page,setPage]=useState('/')
+  const [previewAddress,setPreviewAddress]=useState('/')
+  const page=previewAddress.split(/[?#]/,1)[0]
+  const [loadedPage,setLoadedPage]=useState<string|null>(null)
+  const [loadError,setLoadError]=useState(false)
+  const [loadAttempt,setLoadAttempt]=useState(0)
+  const ready=loadedPage===page
   const [doc,setDoc]=useState<DocumentModel>(initial)
   const [frameVersion,setFrameVersion]=useState(0)
   const [savedDoc,setSavedDoc]=useState<DocumentModel>(initial)
@@ -41,8 +51,11 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
   const [pageElements,setPageElements]=useState<{id:string;label:string}[]>([])
   const [layerQuery,setLayerQuery]=useState('')
   const saveInFlight=useRef(false)
+  const lastAttemptedDoc=useRef<DocumentModel|null>(null)
+  const uploadScope=useRef(0)
   const latestDoc=useRef(doc)
   latestDoc.current=doc
+  const dirty=ready&&JSON.stringify(doc)!==JSON.stringify(savedDoc)
 
   const readPageElements=useCallback(()=>{
     const d=frame.current?.contentDocument
@@ -55,7 +68,7 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
   const remember=useCallback((next:DocumentModel)=>{setHistory(old=>[...old.slice(-79),doc]);setFuture([]);setDoc(next)},[doc])
   const applyDocument=useCallback((model:DocumentModel)=>{
     const d=frame.current?.contentDocument
-    if(!d)return
+    if(!d||d.location.pathname!==page)return
     const setDirectText=(node:HTMLElement,value:string)=>{
       const texts=Array.from(node.childNodes).filter(child=>child.nodeType===Node.TEXT_NODE)
       if(texts.length){
@@ -98,10 +111,11 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
         node.style.boxSizing='border-box'
         node.style.zIndex='10'
         if(c.type==='text'||c.type==='button'||c.type==='panel')setDirectText(node,c.text|| (c.type==='button'?'Przycisk':c.type==='panel'?'Nowy panel':''))
-        if(c.type==='button'&&node instanceof HTMLAnchorElement)node.href=c.href||'#'
-        if(c.type==='image'&&node instanceof HTMLImageElement){
-          node.alt=c.text||'Nowa grafika'
-          node.src=c.image||item.image||''
+        if(c.type==='button')node.setAttribute('href',c.href||'#')
+        if(c.type==='image'&&node.tagName==='IMG'){
+          node.setAttribute('alt',c.text||'Nowa grafika')
+          const image=c.image||item.image
+          if(image)node.setAttribute('src',image)
           node.style.objectFit='contain'
         }
       }
@@ -126,60 +140,59 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
       node.dataset.bdEditorAppliedStyles=appliedKeys.join(',')
 
       if(item.image){
-        if(node instanceof HTMLImageElement)node.src=item.image
+        if(node.tagName==='IMG')node.setAttribute('src',item.image)
         else{
           const image=node.querySelector('img')
           if(image)image.src=item.image
           else node.style.backgroundImage='url("'+item.image+'")'
         }
       }
-      if(item.href!=null&&node instanceof HTMLAnchorElement)node.href=item.href
+      if(item.href!=null){
+        const link=node.closest('a')
+        if(link)link.setAttribute('href',item.href)
+        else node.dataset.bdEditorHref=item.href
+      }
+      if(item.action&&item.targetId){
+        node.dataset.siteBuilderAction=item.action
+        node.dataset.siteBuilderTarget=item.targetId
+        node.dataset.siteBuilderOpenAnimation=item.openAnimation||'fade'
+        node.dataset.siteBuilderClickAnimation=item.clickAnimation||'press'
+      }else{
+        delete node.dataset.siteBuilderAction
+        delete node.dataset.siteBuilderTarget
+      }
     }
-  },[])
-  const load=useCallback(async(target:string)=>{
-    setSelected(null);setActiveTool(null);setHistory([]);setFuture([]);setNote('Wczytywanie strony…')
-    try{
-      const response=await fetch('/api/site-builder?path='+encodeURIComponent(target),{cache:'no-store'})
-      const data=await response.json()
-      const next=data.document||initial
-      setDoc(next);setSavedDoc(next);setNote('Strona gotowa. Zmiany zapisują się automatycznie po chwili; 💾 zapisuje natychmiast.')
-    }catch{setDoc(initial);setSavedDoc(initial);setNote('Nie udało się wczytać dokumentu strony.')}
-  },[])
-  useEffect(()=>{void load(page)},[page,load])
+  },[page])
   useEffect(()=>{
-    const onMessage=(event:MessageEvent)=>{
-      if(event.origin!==location.origin)return
-      if(event.data?.type==='bd-editor-route'&&typeof event.data.path==='string'&&event.data.path.startsWith('/')&&event.data.path!==page){
-        const nextPath=event.data.path
-        if(saveInFlight.current){
-          send({type:'bd-editor-go',href:page})
-          setNote('Trwa zapisywanie zmian. Zaczekaj, aż zapis się zakończy, przed zmianą zakładki.')
-          return
-        }
-        if(JSON.stringify(doc)!==JSON.stringify(savedDoc)&&!confirm('Masz niezapisane zmiany. Odrzucić je i przejść do kolejnej zakładki?')){
-          send({type:'bd-editor-go',href:page})
-          setNote('Pozostawiono bieżącą stronę. Najpierw zapisz zmiany.')
-          return
-        }
-        setPage(nextPath)
-      }
-      if(event.data?.type==='bd-editor-navigate'&&typeof event.data.href==='string'){try{const destination=new URL(event.data.href,location.origin);if(destination.origin===location.origin){if(saveInFlight.current){send({type:'bd-editor-go',href:page});setNote('Trwa zapisywanie zmian. Zaczekaj przed przejściem dalej.');return}if(JSON.stringify(doc)!==JSON.stringify(savedDoc)&&!confirm('Masz niezapisane zmiany. Odrzucić je i przejść do kolejnej zakładki?'))return;send({type:'bd-editor-go',href:destination.pathname+destination.search+destination.hash})}}catch{setNote('Nieprawidłowy adres docelowy.')}}
-      if(event.data?.type==='bd-editor-select'){setSelected(event.data as Selected);setActiveTool(current=>current==='layers'?'layers':'content');setShowAdd(false);setPageElements(readPageElements())}
-      if(event.data?.type==='bd-editor-clear'){setSelected(null);setActiveTool(null)}
-      if(event.data?.type==='bd-editor-open-admin'){onExit?.()}
-      if(event.data?.type==='bd-editor-transform'&&selected&&event.data.id===selected.id){
-        setHistory(old=>[...old.slice(-79),doc]);setFuture([])
-        setDoc(old=>({...old,elements:{...old.elements,[selected.id]:{...(old.elements[selected.id]||{}),style:{...(old.elements[selected.id]?.style||{}),...event.data.style}}}}))
+    if(!isEditorOpen)return
+    const request=new AbortController()
+    uploadScope.current++
+    lastAttemptedDoc.current=null
+    setLoadedPage(null);setLoadError(false);setSelected(null);setActiveTool(null)
+    setShowAdd(false);setPageElements([]);setHistory([]);setFuture([]);setNote('Wczytywanie strony…')
+    async function load(){
+      try{
+        const response=await fetch('/api/site-builder?path='+encodeURIComponent(page),{cache:'no-store',signal:request.signal})
+        if(!response.ok)throw new Error(String(response.status))
+        const {document:next}=await response.json()
+        if(!next?.elements||typeof next.elements!=='object'||Array.isArray(next.elements))throw new Error('invalid_document')
+        if(request.signal.aborted)return
+        setDoc(next);setSavedDoc(next);setLoadedPage(page)
+        setNote('Strona gotowa. Zmiany zapisują się automatycznie.')
+      }catch{
+        if(request.signal.aborted)return
+        setLoadError(true);setNote('Nie udało się wczytać dokumentu. Ponów próbę przed edycją.')
       }
     }
-    addEventListener('message',onMessage)
-    return()=>removeEventListener('message',onMessage)
-  },[selected,doc,savedDoc,send,readPageElements])
-  useEffect(()=>{if(frame.current?.contentDocument?.readyState==='complete')applyDocument(doc)},[doc,applyDocument])
+    void load()
+    return()=>{request.abort();uploadScope.current++}
+  },[page,isEditorOpen,loadAttempt])
+  useEffect(()=>{if(ready&&frame.current?.contentDocument?.readyState==='complete')applyDocument(doc)},[ready,doc,applyDocument])
   const save=useCallback(async():Promise<boolean>=>{
-    if(saveInFlight.current){setNote('Zapis już trwa. Poczekaj na jego zakończenie.');return false}
+    if(!ready||saveInFlight.current)return false
     saveInFlight.current=true
     const snapshot=doc
+    lastAttemptedDoc.current=snapshot
     const serialized=JSON.stringify(snapshot)
     setBusy(true);setNote('Zapisywanie…')
     try{
@@ -187,7 +200,7 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
       const data=await response.json().catch(()=>({}))
       if(response.ok){
         setSavedDoc(snapshot)
-        if(JSON.stringify(latestDoc.current)===serialized){setHistory([]);setFuture([]);setNote('Zapisano '+(data.count??Object.keys(snapshot.elements).length)+' zmian na '+page+'.')}
+        if(JSON.stringify(latestDoc.current)===serialized)setNote('Zapisano '+(data.count??Object.keys(snapshot.elements).length)+' zmian na '+page+'.')
         else setNote('Zapisano poprzednią wersję. Nowsze zmiany czekają na automatyczny zapis.')
         return true
       }
@@ -197,26 +210,70 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
       setNote('Błąd połączenia podczas zapisywania. Zmiany pozostają w edytorze — spróbuj ponownie.')
       return false
     }finally{saveInFlight.current=false;setBusy(false)}
-  },[doc,page])
-  const exitEditor=useCallback(async()=>{
-    if(busy){setNote('Zapis trwa. Poczekaj, aż się zakończy, a potem zamknij edytor.');return}
-    const hasChanges=JSON.stringify(latestDoc.current)!==JSON.stringify(savedDoc)
-    if(hasChanges){
+  },[doc,page,ready])
+  const exitEditor=useCallback(async(destination?:()=>void)=>{
+    if(saveInFlight.current){setNote('Zapis trwa. Poczekaj, aż się zakończy, a potem zamknij edytor.');return}
+    if(dirty){
       if(!confirm('Masz niezapisane zmiany. Zapisać je przed wyjściem z edytora?'))return
-      const ok=await save()
-      if(!ok)return
-      if(JSON.stringify(latestDoc.current)!==JSON.stringify(doc)){
+      if(!await save())return
+      if(latestDoc.current!==doc){
         setNote('Podczas zapisu pojawiły się kolejne zmiany. Zapisz je przed wyjściem.')
         return
       }
     }
+    setLoadedPage(null)
     setIsEditorOpen(false)
-  },[busy,doc,savedDoc,save])
+    destination?.()
+  },[dirty,doc,save])
   useEffect(()=>{
-    if(!isEditorOpen||JSON.stringify(doc)===JSON.stringify(savedDoc)||busy)return
+    if(!isEditorOpen||!dirty||busy||lastAttemptedDoc.current===doc)return
     const timeout=window.setTimeout(()=>{void save()},1200)
     return()=>window.clearTimeout(timeout)
-  },[doc,savedDoc,isEditorOpen,busy,save])
+  },[doc,dirty,isEditorOpen,busy,save])
+  useEffect(()=>{
+    if(!isEditorOpen||(!dirty&&!busy))return
+    const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue=''}
+    addEventListener('beforeunload',warn)
+    return()=>removeEventListener('beforeunload',warn)
+  },[isEditorOpen,dirty,busy])
+  useEffect(()=>{
+    if(!isEditorOpen)return
+    const onMessage=(event:MessageEvent)=>{
+      if(event.origin!==location.origin||event.source!==frame.current?.contentWindow)return
+      const message=event.data
+      if(message?.type==='bd-editor-navigate'||message?.type==='bd-editor-route'){
+        const href=message.type==='bd-editor-route'?message.path:message.href
+        if(typeof href!=='string')return
+        let destination:URL
+        try{destination=new URL(href,location.origin)}catch{return}
+        if(destination.origin!==location.origin)return
+        destination.searchParams.delete('bd-editor')
+        const address=destination.pathname+destination.search+destination.hash
+        if(address===previewAddress||(message.type==='bd-editor-route'&&destination.pathname===page))return
+        if(destination.pathname!==page){
+          if(saveInFlight.current||(dirty&&!confirm('Masz niezapisane zmiany. Odrzucić je i przejść do kolejnej zakładki?'))){
+            if(message.type==='bd-editor-route')send({type:'bd-editor-go',href:previewAddress})
+            setNote('Pozostawiono bieżącą stronę. Najpierw zapisz zmiany.')
+            return
+          }
+          uploadScope.current++
+          setLoadedPage(null);setLoadError(false);setNote('Wczytywanie strony…')
+        }
+        setSelected(null);setActiveTool(null);setPreviewAddress(address)
+        return
+      }
+      if(!ready)return
+      if(message?.type==='bd-editor-select'){setSelected(message as Selected);setActiveTool(current=>current==='layers'?'layers':'content');setShowAdd(false);setPageElements(readPageElements())}
+      if(message?.type==='bd-editor-clear'){setSelected(null);setActiveTool(null)}
+      if(message?.type==='bd-editor-open-admin')void exitEditor(onExit)
+      if(message?.type==='bd-editor-transform'&&selected&&message.id===selected.id){
+        setHistory(old=>[...old.slice(-79),doc]);setFuture([])
+        setDoc(old=>({...old,elements:{...old.elements,[selected.id]:{...(old.elements[selected.id]||{}),style:{...(old.elements[selected.id]?.style||{}),...message.style}}}}))
+      }
+    }
+    addEventListener('message',onMessage)
+    return()=>removeEventListener('message',onMessage)
+  },[isEditorOpen,selected,doc,dirty,ready,page,previewAddress,send,readPageElements,exitEditor,onExit])
   const add=(type:'text'|'image'|'button'|'panel'|'shape')=>{
     const id='builder:'+crypto.randomUUID()
     const parentId=selectedConfig?.created?.type==='panel'?selected?.id:undefined
@@ -242,7 +299,7 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
   }
   const undo=()=>{if(!history.length)return;setFuture(old=>[...old,doc]);setDoc(history[history.length-1]);setHistory(old=>old.slice(0,-1));setFrameVersion(v=>v+1);setNote('Cofnięto ostatnią zmianę.')}
   const redo=()=>{if(!future.length)return;setHistory(old=>[...old,doc]);setDoc(future[future.length-1]);setFuture(old=>old.slice(0,-1));setFrameVersion(v=>v+1);setNote('Przywrócono cofniętą zmianę.')}
-  const resetUnsaved=()=>{if(!confirm('Odrzucić wszystkie niezapisane zmiany i wrócić do ostatniej zapisanej wersji tej strony?'))return;setDoc(savedDoc);setHistory([]);setFuture([]);setSelected(null);setActiveTool(null);setFrameVersion(v=>v+1);setNote('Przywrócono ostatnią zapisaną wersję.')}
+  const resetUnsaved=()=>{if(!dirty||saveInFlight.current||!confirm('Odrzucić wszystkie niezapisane zmiany i wrócić do ostatniej zapisanej wersji tej strony?'))return;uploadScope.current++;setDoc(savedDoc);setHistory([]);setFuture([]);setSelected(null);setActiveTool(null);setFrameVersion(v=>v+1);setNote('Przywrócono ostatnią zapisaną wersję.')}
   const selectedConfig=selected?doc.elements[selected.id]||{}:null
   const beginEdit=()=>{setHistory(old=>[...old.slice(-79),doc]);setFuture([])}
   const patch=(id:string,value:Partial<BuilderElement>)=>{
@@ -264,17 +321,23 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
   const upload=(file?:File)=>{
     if(!file||!selected)return
     if(!/^image\/(png|jpeg|webp|gif)$/.test(file.type)||file.size>2.5*1024*1024){setNote('Wybierz PNG, JPG, WebP lub GIF do 2,5 MB, aby zmieścić się w limicie zapisu.');return}
+    const scope=uploadScope.current
+    const id=selected.id
     const reader=new FileReader()
     reader.onload=()=>{
-      if(typeof reader.result!=='string')return
+      if(scope!==uploadScope.current||typeof reader.result!=='string')return
       const image=reader.result
-      const value:Partial<BuilderElement>=selectedConfig?.created
-        ?{image,created:{...selectedConfig.created,image}}
-        :{image}
-      patch(selected.id,value)
-      setSelected(current=>current?.id===selected.id?{...current,image}:current)
-      setNote('Grafika podmieniona. Podgląd, panel właściwości i zapis zostały zsynchronizowane.')
+      const current=latestDoc.current
+      const item=current.elements[id]||{}
+      if(item.deleted)return
+      const updated={...item,image,...(item.created?{created:{...item.created,image}}:{})}
+      setHistory(old=>[...old.slice(-79),current]);setFuture([])
+      setDoc({...current,elements:{...current.elements,[id]:updated}})
+      send({type:'bd-editor-preview',id,config:updated})
+      setSelected(previous=>previous?.id===id?{...previous,image}:previous)
+      setNote('Grafika podmieniona w podglądzie. Zmiana czeka na zapis.')
     }
+    reader.onerror=()=>{if(scope===uploadScope.current)setNote('Nie udało się odczytać grafiki.')}
     reader.readAsDataURL(file)
   }
   const deleteSelected=()=>{if(!selected)return;patch(selected.id,{deleted:true});setSelected(null);setActiveTool(null);setNote('Element usunięty. Możesz cofnąć ↶; usunięcie zapisze się automatycznie.')}
@@ -293,13 +356,13 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
   const tools:[string,string,Tool][]=[['✏️','Treść','content'],['🎨','Wygląd','appearance'],['🖼️','Grafika','image'],['📏','Rozmiar','size'],['⚙️','Akcja','action']]
   if(!isEditorOpen)return <div className="mx-auto flex min-h-[60vh] w-full max-w-3xl flex-col gap-5 rounded-3xl border border-border bg-card p-5 sm:p-7"><div className="text-center"><div className="text-4xl">🧰</div><h2 className="mt-2 text-xl font-black">Edytor strony BrawlDaily</h2><p className="mt-2 text-sm text-muted-foreground">Najpierw poznaj skróty. Edytor uruchomisz dopiero przyciskiem poniżej.</p></div><div className="grid gap-3 sm:grid-cols-2">{[['🖱️','Zaznaczanie','Stuknij element dwa razy, aby go zaznaczyć. Dwukrotne stuknięcie zaznaczonego elementu go odznacza. Zaznaczony element możesz przeciągać.'],['🔑','Uruchom funkcję','Zaznacz element, a potem użyj 🔑. Otworzy link, menu lub inną przypisaną funkcję.'],['✏️','Treść','Zmień tekst zaznaczonego elementu.'],['🎨','Wygląd','Kolor tekstu i tła, obramowanie, grubość, wyrównanie, cień i przezroczystość.'],['🖼️','Grafika','Podmień obraz, ustaw kadrowanie i pozycję grafiki.'],['📏','Rozmiar','Zmieniaj wymiary, obrót i położenie uchwytami zaznaczenia.'],['⚙️','Akcja','Wybierz adres albo połącz przycisk z oknem/panelem na stronie. Ustaw otwieranie, zamykanie i animacje.'],['↶ / ↷','Historia','Cofnij lub ponów zmianę. Zmiany zapisują się automatycznie; 💾 zapisuje od razu, ⟲ odrzuca niezapisane zmiany.'],['⏳','Odliczanie','Dodaj tekst, zaznacz go, włącz „Ten tekst ma być odliczaniem” i ustaw datę oraz godzinę końcową.'],['➕','Dodawanie','Dodawaj tekst, grafiki, przyciski i okna/panele. Potem łącz elementy akcjami z listy.'],['🚪','Wyjście','Zamknij edytor. Układ narzędzi możesz zresetować poza edytorem.']].map(([emoji,title,desc])=><div key={title} className="flex gap-3 rounded-2xl border border-border bg-secondary/40 p-3"><span className="text-2xl">{emoji}</span><div><div className="text-sm font-extrabold">{title}</div><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{desc}</p></div></div>)}</div><div className="flex flex-wrap justify-center gap-2"><button className="rounded-xl bg-primary px-5 py-3 text-sm font-black text-primary-foreground" onClick={()=>setIsEditorOpen(true)}>🚀 Wejdź do edytora</button></div></div>
   return <div className="fixed inset-0 z-[9999] overflow-hidden bg-[#080a12] text-white" style={{height:'100dvh',width:'100%',overscrollBehavior:'none',touchAction:'pan-y'}}>
-    <div className="relative grid h-full w-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] gap-1.5 py-1.5 sm:gap-2 sm:py-2">
+    <div className="relative grid h-full w-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto_auto] gap-1.5 py-1.5 sm:gap-2 sm:py-2">
       <aside className="pointer-events-auto absolute inset-y-2 left-1 z-[10005] flex min-h-0 flex-col items-center gap-2 py-1 sm:left-2 select-none" aria-label="Narzędzia główne">
         <button className="pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#191c28] text-lg shadow-lg disabled:opacity-35 sm:size-11" title="Cofnij" aria-label="Cofnij" disabled={!history.length} onClick={undo}>↩️</button>
         <button className="pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#191c28] text-lg shadow-lg disabled:opacity-35 sm:size-11" title="Ponów" aria-label="Ponów" disabled={!future.length} onClick={redo}>↪️</button>
-        <button className="pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#191c28] text-lg shadow-lg sm:size-11" title="Odrzuć niezapisane zmiany" aria-label="Odrzuć niezapisane zmiany" onClick={resetUnsaved}>🗑️</button>
+        <button className="pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#191c28] text-lg shadow-lg sm:size-11" title="Odrzuć niezapisane zmiany" aria-label="Odrzuć niezapisane zmiany" disabled={!dirty||busy} onClick={resetUnsaved}>🗑️</button>
         <div className="pointer-events-auto relative">
-          <button className={'pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border text-lg shadow-lg sm:size-11 '+(showAdd?'border-cyan-300 bg-cyan-950':'border-white/15 bg-[#191c28]')} title="Dodaj tekst lub grafikę" aria-label="Dodaj tekst lub grafikę" onClick={()=>setShowAdd(v=>!v)}>➕</button>
+          <button className={'pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border text-lg shadow-lg sm:size-11 '+(showAdd?'border-cyan-300 bg-cyan-950':'border-white/15 bg-[#191c28]')} title="Dodaj tekst lub grafikę" aria-label="Dodaj tekst lub grafikę" disabled={!ready} onClick={()=>setShowAdd(v=>!v)}>➕</button>
           {showAdd&&<div className="pointer-events-auto absolute left-full top-0 z-[10010] ml-2 grid w-40 gap-2 rounded-2xl border border-white/15 bg-[#10131df5] p-2 shadow-2xl">
             <button className="pointer-events-auto rounded-xl border border-white/10 bg-white/5 p-2 text-left text-sm" onClick={()=>add('text')}>📝 Dodaj tekst</button>
             <button className="pointer-events-auto rounded-xl border border-white/10 bg-white/5 p-2 text-left text-sm" onClick={()=>add('image')}>🖼️ Dodaj grafikę</button>
@@ -307,13 +370,16 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
             <button className="pointer-events-auto rounded-xl border border-white/10 bg-white/5 p-2 text-left text-sm" onClick={()=>add('panel')}>▣ Dodaj okno / panel</button>
           </div>}
         </div>
-        <button className="pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border border-emerald-300/30 bg-emerald-500/10 text-lg shadow-lg disabled:opacity-35 sm:size-11" title="Zapisz zmiany" aria-label="Zapisz zmiany" disabled={busy} onClick={()=>void save()}>{busy?'⏳':'💾'}</button>
+        <button className="pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border border-emerald-300/30 bg-emerald-500/10 text-lg shadow-lg disabled:opacity-35 sm:size-11" title="Zapisz zmiany" aria-label="Zapisz zmiany" disabled={!dirty||busy} onClick={()=>void save()}>{busy?'⏳':'💾'}</button>
         <div className="pointer-events-none flex-1"/>
         <button className="pointer-events-auto flex size-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#191c28] text-lg shadow-lg sm:size-11" title="Zamknij edytor" aria-label="Zamknij edytor" disabled={busy} onClick={()=>void exitEditor()}>🚪</button>
       </aside>
 
       <main className="relative col-start-1 row-start-1 min-h-0 min-w-0 overflow-hidden rounded-xl border border-white/20 bg-white shadow-[0_12px_42px_rgba(0,0,0,.4)]">
-        <iframe key={frameVersion} ref={frame} title={'Edytor BrawlDaily '+page} src={page+(page.includes('?')?'&':'?')+'bd-editor=1'} onLoad={()=>{applyDocument(doc);requestAnimationFrame(()=>{applyDocument(doc);setPageElements(readPageElements())})}} className="absolute inset-0 block h-full w-full border-0 bg-white" style={{overflow:'auto'}}/>
+        {ready?<iframe key={frameVersion} ref={frame} title={'Edytor BrawlDaily '+page} src={withEditorFlag(previewAddress)} onLoad={()=>{applyDocument(latestDoc.current);setPageElements(readPageElements())}} className="absolute inset-0 block h-full w-full border-0 bg-white"/>:<div className="flex h-full flex-col items-center justify-center gap-3 bg-background p-6 text-center text-foreground">
+          <p role="status">{loadError?'Nie udało się wczytać dokumentu.':'Wczytywanie dokumentu…'}</p>
+          {loadError&&<button type="button" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground" onClick={()=>{setLoadError(false);setLoadAttempt(attempt=>attempt+1)}}>Ponów wczytywanie</button>}
+        </div>}
         <div className="pointer-events-none absolute left-2 top-2 z-[10000] max-w-[75%] truncate rounded-full border border-black/10 bg-black/55 px-2 py-1 text-[10px] text-white">{page}</div>
       </main>
 
@@ -347,7 +413,8 @@ export function SiteBuilder({onExit}:{onExit?:()=>void}){
         {!selectedConfig?.action&&<label className="block text-xs font-bold text-white/70">Adres docelowy<input className={field} value={selectedConfig?.created?.href??selectedConfig?.href??selected.href} placeholder="/missions lub https://" onFocus={beginEdit} onChange={e=>changeHref(e.target.value)}/></label>}
       </div>}
       {!activeTool&&<p className="text-xs text-white/60">Wybierz kategorię z paska emoji.</p>}
-      </section>:<div className="col-start-1 row-start-2 min-w-0 truncate px-2 py-1 text-center text-[10px] text-white/55">{note}</div>}
+      </section>:null}
+    <p role="status" className="col-start-1 row-start-3 mx-12 min-w-0 text-pretty text-center text-sm text-white/75">{note}</p>
     </div>
   </div>
 }
