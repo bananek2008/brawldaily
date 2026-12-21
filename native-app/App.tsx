@@ -444,6 +444,7 @@ export default function App() {
   const [clockNow, setClockNow] = useState(Date.now());
   const dragStart = useRef<{ id: string; x: number; y: number }>({ id: '', x: 0, y: 0 });
   const resizeStart = useRef<{ id: string; width: number; height: number }>({ id: '', width: 0, height: 0 });
+  const lastEditorTap = useRef<{ id: string; at: number }>({ id: '', at: 0 });
   const canvasWidth = Math.max(240, Math.min(windowWidth - 32, 520));
   const canvasHeight = Math.min(1400, Object.values(editorElements).reduce((max, item) => {
     const created = item.created;
@@ -1127,6 +1128,8 @@ export default function App() {
     const missionCount = Object.keys(items).length;
     const balance = Number(me?.balance ?? homeStats?.wallet?.balance ?? 0);
     const profile = safeObject(me?.profile);
+    const homeTitle = String(homeBuilderElements['builder:native-home-title']?.text || '').trim();
+    const homeSubtitle = String(homeBuilderElements['builder:native-home-subtitle']?.text || '').trim();
     return (
       <ScrollView style={styles.flex} contentContainerStyle={styles.screenContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refreshAll()} tintColor={C.gold} />}>
         <View style={styles.hero}>
@@ -1134,8 +1137,8 @@ export default function App() {
             <Text style={styles.heroKicker}>CENTRUM GRACZA</Text>
             <View style={styles.onlineTag}><View style={styles.onlineDot} /><Text style={styles.onlineText}>ONLINE</Text></View>
           </View>
-          <Text style={styles.heroTitle}>Witaj, {me?.user?.name?.split(' ')[0] || 'Graczu'}!</Text>
-          <Text style={styles.heroCopy}>Twój progres, misje i nagrody czekają na Ciebie.</Text>
+          <Text style={styles.heroTitle}>{homeTitle || ('Witaj, ' + (me?.user?.name?.split(' ')[0] || 'Graczu') + '!')}</Text>
+          <Text style={styles.heroCopy}>{homeSubtitle || 'Twój progres, misje i nagrody czekają na Ciebie.'}</Text>
           <View style={styles.heroStats}>
             <View style={styles.heroBalance}>
               <Text style={styles.heroStatLabel}>TWOJE BRAWLCOINS</Text>
@@ -2171,12 +2174,18 @@ export default function App() {
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
         onPanResponderGrant: () => {
+          const now = Date.now();
+          const previousTap = lastEditorTap.current;
+          if (previousTap.id === id && now - previousTap.at <= 350) {
+            setEditorSelectedId(id);
+          }
+          lastEditorTap.current = { id, at: now };
           dragStart.current = { id, x, y };
-          setEditorSelectedId(id);
         },
         onPanResponderMove: (_event, gesture) => {
           const start = dragStart.current;
           if (start.id !== id) return;
+          if (Math.abs(gesture.dx) + Math.abs(gesture.dy) > 4) setEditorSelectedId(id);
           let nextX = Math.max(0, Math.min(canvasWidth - w, start.x + gesture.dx));
           let nextY = Math.max(0, Math.min(canvasHeight - h, start.y + gesture.dy));
           const vertical = Math.abs((nextX + w / 2) - canvasWidth / 2) <= 14;
@@ -2446,15 +2455,15 @@ export default function App() {
   }
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor={C.bg} />
-      {renderHeader()}
+    <SafeAreaView style={styles.safeArea} edges={screenLock?.enabled ? [] : ['top', 'right', 'bottom', 'left']}>
+      <StatusBar hidden={!!screenLock?.enabled} barStyle="light-content" backgroundColor={screenLock?.enabled ? '#171717' : C.bg} />
+      {!screenLock?.enabled ? renderHeader() : null}
       <View style={styles.flex}>
         {screenLock?.enabled ? renderLock() : screen === 'editor' ? renderEditor() : screen === 'module' ? renderModule() : renderHome()}
       </View>
-      {renderMenu()}
+      {!screenLock?.enabled ? renderMenu() : null}
       {!screenLock?.enabled && screen !== 'editor' ? renderBottomNav() : null}
-      {screen === 'editor' ? <View style={styles.editorFooter}><PrimaryButton title="Powrót" secondary onPress={leaveEditor} /><PrimaryButton title={editorDirty ? 'Zapisz' : 'Zapisano'} onPress={() => void saveEditor()} loading={editorSaving} disabled={!editorDirty || editorSaving} /></View> : null}
+      {!screenLock?.enabled && screen === 'editor' ? <View style={styles.editorFooter}><PrimaryButton title="Powrót" secondary onPress={leaveEditor} /><PrimaryButton title={editorDirty ? 'Zapisz' : 'Zapisano'} onPress={() => void saveEditor()} loading={editorSaving} disabled={!editorDirty || editorSaving} /></View> : null}
     </SafeAreaView>
   );
 }
