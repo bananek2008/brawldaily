@@ -373,9 +373,9 @@ export function HelpScreen({ onOpen }: { onOpen: (id: string) => void }) {
 }
 
 export function SettingsScreen({
-  data, api, isTester, onSignOut,
+  data, api, isTester, onSignOut, onReload,
 }: {
-  data: any; api: Api; isTester: boolean; onSignOut: () => Promise<void>;
+  data: any; api: Api; isTester: boolean; onSignOut: () => Promise<void>; onReload: () => Promise<void>;
 }) {
   const profile = data?.profile || {};
   const [displayName, setDisplayName] = useState(String(profile.display_name || ''));
@@ -416,6 +416,7 @@ export function SettingsScreen({
         visProfile, visBc, visStats, visAchievements,
       });
       setNotice('Zapisano ustawienia profilu i prywatności.');
+      await onReload();
     } catch (error) {
       Alert.alert('Profil', error instanceof Error ? error.message : 'Nie udało się zapisać profilu.');
     } finally {
@@ -435,6 +436,7 @@ export function SettingsScreen({
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      await onReload();
       Alert.alert('Hasło zmienione', 'Hasło zostało bezpiecznie zaktualizowane.');
     } catch (error) {
       Alert.alert('Hasło', error instanceof Error ? error.message : 'Nie udało się zmienić hasła.');
@@ -494,9 +496,9 @@ export function SettingsScreen({
 
       <AdminCard>
         <ScreenTitle title="Zabezpieczenia konta" subtitle="Zmiana hasła jest realizowana przez Better Auth." />
-        <AdminInput label="Aktualne hasło" value={currentPassword} onChangeText={setCurrentPassword} />
-        <AdminInput label="Nowe hasło · minimum 10 znaków" value={newPassword} onChangeText={setNewPassword} />
-        <AdminInput label="Powtórz nowe hasło" value={confirmPassword} onChangeText={setConfirmPassword} />
+        <AdminInput label="Aktualne hasło" value={currentPassword} onChangeText={setCurrentPassword} secure />
+        <AdminInput label="Nowe hasło · minimum 10 znaków" value={newPassword} onChangeText={setNewPassword} secure />
+        <AdminInput label="Powtórz nowe hasło" value={confirmPassword} onChangeText={setConfirmPassword} secure />
         <AdminButton title={accountBusy ? 'Przetwarzanie…' : 'Zmień hasło'} onPress={() => void changePassword()} disabled={accountBusy} />
       </AdminCard>
 
