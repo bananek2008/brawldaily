@@ -492,7 +492,7 @@ function AdminSeasonContent({ data, api, chooseImage, onReload }: Omit<Props, 'm
   );
 }
 
-function AdminNavigation({ data, api, onReload }: Omit<Props, 'moduleId' | 'chooseImage'>) {
+function AdminNavigation({ data, api, chooseImage, onReload }: Omit<Props, 'moduleId'>) {
   const { busy, run } = useAdminAction(api, onReload);
   const items = list(data?.items);
   const [href, setHref] = useState('');
@@ -534,8 +534,8 @@ function AdminNavigation({ data, api, onReload }: Omit<Props, 'moduleId' | 'choo
         <AdminButton title={visible ? 'Pozycja widoczna' : 'Pozycja ukryta'} kind={visible ? 'success' : 'secondary'} onPress={() => setVisible((v) => !v)} />
         {imageData ? <AdminImage uri={imageData} /> : null}
         <AdminButton title="Wybierz grafikę pozycji" kind="secondary" onPress={async () => {
-          const image = await (arguments as any);
-          void image;
+          const image = await chooseImage();
+          if (image) { setImageData(image); setImageChanged(true); }
         }} />
         <AdminButton title={imageData ? 'Usuń własną grafikę' : 'Nie używaj własnej grafiki'} kind="secondary" onPress={() => { setImageData(null); setImageChanged(true); }} />
         <AdminButton title="Zapisz pozycję nawigacji" onPress={save} disabled={busy || !selected} />
@@ -716,7 +716,7 @@ export default function AdminParityScreen(props: Props) {
   switch (props.moduleId) {
     case 'admin-seasons': return <AdminSeasons data={props.data} api={props.api} onReload={props.onReload} />;
     case 'admin-season-content': return <AdminSeasonContent data={props.data} api={props.api} chooseImage={props.chooseImage} onReload={props.onReload} />;
-    case 'admin-navigation': return <AdminNavigation data={props.data} api={props.api} onReload={props.onReload} chooseImage={props.chooseImage} />;
+    case 'admin-navigation': return <AdminNavigation data={props.data} api={props.api} chooseImage={props.chooseImage} onReload={props.onReload} />;
     case 'admin-reward-assets': return <AdminRewardAssets {...props} />;
     case 'admin-site-assets': return <AdminSiteAssets {...props} />;
     case 'admin-brawlers': return <AdminBrawlers {...props} />;
