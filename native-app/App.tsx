@@ -82,6 +82,9 @@ const C = {
 const MODULES: ModuleDefinition[] = [
   { id: 'tester-tools', title: 'Narzędzia testera', description: 'Testowe nagrody, reset i narzędzia konta.', route: '/api/tester/tools', icon: '🧪', testerOnly: true },
   { id: 'connect', title: 'Konto Brawl Stars', description: 'Połącz konto i zsynchronizuj postępy.', route: '/api/connect', icon: '🔗' },
+  { id: 'brawlers', title: 'Zadymiarze', description: 'Przeglądaj zadymiarzy, gadżety, wyposażenie i gwiezdne moce.', route: '/api/brawlers', icon: '🥊' },
+  { id: 'clubs', title: 'Kluby', description: 'Wyszukaj klub po tagu i sprawdź jego statystyki.', route: '/api/clubs', icon: '🛡️' },
+  { id: 'maps', title: 'Mapy', description: 'Sprawdź mapy i tryby z aktualnej rotacji.', route: '/api/maps', icon: '🗺️' },
   { id: 'data-export', title: 'Eksport danych', description: 'Pobierz kopię danych swojego konta.', route: '/api/export', icon: '📦' },
   { id: 'missions', title: 'Misje', description: 'Wykonuj zadania i odbieraj BrawlCoins.', route: '/api/missions/progress', icon: '🎯' },
   { id: 'achievements', title: 'Osiągnięcia', description: 'Odblokowuj cele i zdobywaj nagrody.', route: '/api/achievements', icon: '🏆' },
@@ -127,6 +130,9 @@ const EDITOR_PAGES = [
   { path: '/native-favorites', label: 'Ulubione' },
   { path: '/native-analytics', label: 'Statystyki' },
   { path: '/native-reports', label: 'Zgłoszenia' },
+  { path: '/native-brawlers', label: 'Zadymiarze' },
+  { path: '/native-clubs', label: 'Kluby' },
+  { path: '/native-maps', label: 'Mapy' },
 ] as const;
 
 const MODULE_EDITOR_PATHS: Record<string, string> = {
@@ -144,6 +150,9 @@ const MODULE_EDITOR_PATHS: Record<string, string> = {
   favorites: '/native-favorites',
   analytics: '/native-analytics',
   reports: '/native-reports',
+  brawlers: '/native-brawlers',
+  clubs: '/native-clubs',
+  maps: '/native-maps',
 };
 
 function formatCountdown(endValue: string | undefined, now: number): string {
@@ -413,6 +422,8 @@ export default function App() {
   const [lockImage, setLockImage] = useState<string | null>(null);
   const [adminJsonPayload, setAdminJsonPayload] = useState('{}');
   const [connectTag, setConnectTag] = useState('');
+  const [selectedBrawlerId, setSelectedBrawlerId] = useState('');
+  const [clubSearchTag, setClubSearchTag] = useState('');
   const [friendUsername, setFriendUsername] = useState('');
   const [favoriteKind, setFavoriteKind] = useState('brawler');
   const [favoriteItemId, setFavoriteItemId] = useState('');
@@ -622,6 +633,8 @@ export default function App() {
 
   const openModule = (id: string) => {
     setSection(id);
+    setSelectedBrawlerId('');
+    setClubSearchTag('');
     setScreen('module');
     setMenuOpen(false);
   };
@@ -651,6 +664,39 @@ export default function App() {
       Alert.alert('Nie udało się wykonać operacji', error instanceof Error ? error.message : 'Spróbuj ponownie.');
     } finally {
       setActionBusy(false);
+    }
+  };
+
+  const loadBrawlerDetails = async (id: string) => {
+    setModuleLoading(true);
+    setModuleError('');
+    try {
+      const data = await api('/api/brawlers?id=' + encodeURIComponent(id));
+      setModuleBundle({ data });
+      setSelectedBrawlerId(id);
+    } catch (error) {
+      setModuleError(error instanceof Error ? error.message : 'Nie udało się pobrać danych zadymiarza.');
+    } finally {
+      setModuleLoading(false);
+    }
+  };
+
+  const searchClub = async () => {
+    const tag = clubSearchTag.trim();
+    if (!tag) {
+      Alert.alert('Wyszukiwanie klubu', 'Wpisz tag klubu, aby rozpocząć wyszukiwanie.');
+      return;
+    }
+    setModuleLoading(true);
+    setModuleError('');
+    try {
+      const data = await api('/api/clubs?tag=' + encodeURIComponent(tag));
+      setModuleBundle({ data });
+    } catch (error) {
+      setModuleBundle((current) => current ? { ...current, data: { requiresTag: false, club: null } } : current);
+      setModuleError(error instanceof Error ? error.message : 'Nie udało się znaleźć klubu. Sprawdź tag i spróbuj ponownie.');
+    } finally {
+      setModuleLoading(false);
     }
   };
 
@@ -1652,6 +1698,146 @@ export default function App() {
       if (category === 'profile_theme') return inventoryLoadout.profileThemeId === itemId;
       return false;
     };
+
+    if (id === 'brawlers') {
+      const brawlers = asArray(data?.brawlers);
+      const selected = safeObject(data?.selected);
+      const assets = safeObject(selected.assets);
+      const selectedAsset = (key: string) => safeObject(assets[key]);
+      const abilityRows = (
+        title: string,
+        type: 'gadget' | 'gear' | 'star_power',
+        items: any[],
+        fallback: string,
+      ) => (
+        <Panel>
+          <SectionHeading title={title} subtitle={items.length + ' elementów'} />
+          {items.length ? items.map((item) => {
+            const key = type + ':' + String(selected.id) + ':' + String(item.id);
+            const asset = selectedAsset(key);
+            return (
+              <View key={String(item.id)} style={styles.accountRow}>
+                {typeof asset.image_data_url === 'string' && asset.image_data_url.startsWith('data:image/')
+                  ? <Image source={{ uri: asset.image_data_url }} style={styles.brawlerAssetImage} resizeMode="contain" />
+                  : <View style={styles.brawlerAssetFallback}><Text style={styles.brawlerAssetEmoji}>{String(asset.emoji || fallback)}</Text></View>}
+                <View style={styles.flexOne}><Text style={styles.cardTitle}>{String(asset.label || item.name)}</Text><Text style={styles.mutedText}>{type === 'gadget' ? 'Gadżet' : type === 'gear' ? 'Wyposażenie' : 'Gwiezdna moc'}</Text></View>
+              </View>
+            );
+          }) : <EmptyState title="Brak danych" message="Dla tego zadymiarza nie ma wpisów w tej kategorii." />}
+        </Panel>
+      );
+      if (selectedBrawlerId && Object.keys(selected).length) {
+        const mainAsset = selectedAsset('brawler:' + String(selected.id));
+        const hyperAsset = selectedAsset('hypercharge:' + String(selected.id));
+        return (
+          <View style={{ gap: 12 }}>
+            <PrimaryButton title="‹ Wróć do wszystkich zadymiarzy" secondary onPress={() => {
+              setSelectedBrawlerId('');
+              setModuleBundle((current) => current ? { ...current, data: { ...current.data, selected: null } } : current);
+            }} />
+            <Panel>
+              <View style={styles.accountRow}>
+                {typeof mainAsset.image_data_url === 'string' && mainAsset.image_data_url.startsWith('data:image/')
+                  ? <Image source={{ uri: mainAsset.image_data_url }} style={styles.brawlerHeroImage} resizeMode="contain" />
+                  : <View style={[styles.brawlerHeroImage, styles.brawlerAssetFallback]}><Text style={{ fontSize: 46 }}>{String(mainAsset.emoji || '🥊')}</Text></View>}
+                <View style={styles.flexOne}>
+                  <Text style={styles.mutedText}>ZADYMIARZ · #{String(selected.id)}</Text>
+                  <Text style={styles.pageTitle}>{String(selected.name || 'Zadymiarz')}</Text>
+                  <Text style={styles.mutedText}>{asArray(selected.gadgets).length} gadżetów · {asArray(selected.gears).length} elementów wyposażenia · {asArray(selected.starPowers).length} gwiezdnych mocy</Text>
+                </View>
+              </View>
+              <PrimaryButton title="☆ Dodaj do ulubionych" secondary onPress={() => void performAction('/api/favorites', 'POST', { kind: 'brawler', itemId: String(selected.id), label: String(selected.name || 'Zadymiarz') }, 'Dodano zadymiarza do ulubionych.', false)} disabled={actionBusy} />
+            </Panel>
+            {abilityRows('Gadżety', 'gadget', asArray(selected.gadgets), '🧰')}
+            {abilityRows('Wyposażenie', 'gear', asArray(selected.gears), '⚙️')}
+            {abilityRows('Gwiezdne moce', 'star_power', asArray(selected.starPowers), '⭐')}
+            <Panel>
+              <SectionHeading title="Hiperdoładowanie" subtitle="Dane katalogowe zadymiarza" />
+              <View style={styles.accountRow}>
+                {typeof hyperAsset.image_data_url === 'string' && hyperAsset.image_data_url.startsWith('data:image/')
+                  ? <Image source={{ uri: hyperAsset.image_data_url }} style={styles.brawlerAssetImage} resizeMode="contain" />
+                  : <View style={styles.brawlerAssetFallback}><Text style={styles.brawlerAssetEmoji}>{String(hyperAsset.emoji || '⚡')}</Text></View>}
+                <View style={styles.flexOne}><Text style={styles.cardTitle}>{String(hyperAsset.label || 'Hiperdoładowanie')}</Text><Text style={styles.mutedText}>Grafika i etykieta pochodzą z katalogu BrawlDaily.</Text></View>
+              </View>
+            </Panel>
+          </View>
+        );
+      }
+      return (
+        <View style={{ gap: 12 }}>
+          <Panel><SectionHeading title="Katalog zadymiarzy" subtitle={brawlers.length + ' postaci · wybierz pozycję, aby otworzyć umiejętności'} /></Panel>
+          {brawlers.length ? brawlers.map((brawler) => {
+            const asset = safeObject(brawler.asset);
+            return (
+              <Pressable key={String(brawler.id)} onPress={() => void loadBrawlerDetails(String(brawler.id))} style={styles.adminTool}>
+                {typeof asset.image_data_url === 'string' && asset.image_data_url.startsWith('data:image/')
+                  ? <Image source={{ uri: asset.image_data_url }} style={styles.brawlerListImage} resizeMode="contain" />
+                  : <View style={styles.brawlerAssetFallback}><Text style={styles.brawlerAssetEmoji}>{String(asset.emoji || '🥊')}</Text></View>}
+                <View style={styles.flexOne}>
+                  <Text style={styles.adminToolTitle}>{String(brawler.name)}</Text>
+                  <Text style={styles.mutedText}>{Number(brawler.gadgetsCount || 0)} gadżetów · {Number(brawler.gearsCount || 0)} wyposażenia · {Number(brawler.starPowersCount || 0)} gwiezdnych mocy</Text>
+                </View>
+                <Text style={styles.menuChevron}>›</Text>
+              </Pressable>
+            );
+          }) : <EmptyState title="Nie udało się pobrać katalogu" message="Sprawdź połączenie z API i spróbuj ponownie." />}
+        </View>
+      );
+    }
+
+    if (id === 'clubs') {
+      const club = safeObject(data?.club);
+      const members = asArray(club.members);
+      return (
+        <View style={{ gap: 12 }}>
+          <Panel>
+            <SectionHeading title="Wyszukaj klub" subtitle="Wpisz tag klubu Brawl Stars. Możesz użyć znaku # przed tagiem." />
+            <Field label="Tag klubu" value={clubSearchTag} onChangeText={setClubSearchTag} placeholder="#TAG" autoCapitalize="characters" />
+            <PrimaryButton title={moduleLoading ? 'Wyszukiwanie…' : 'Szukaj klubu'} onPress={() => void searchClub()} loading={moduleLoading} disabled={moduleLoading || !clubSearchTag.trim()} />
+            {moduleError ? <Text style={styles.errorTitle}>{moduleError}</Text> : null}
+          </Panel>
+          {Object.keys(club).length ? (
+            <Panel>
+              <Text style={styles.pageTitle}>{String(club.name || 'Klub')}</Text>
+              <Text style={styles.mutedText}>{String(club.tag || '')}</Text>
+              {club.description ? <Text style={styles.bodyText}>{String(club.description)}</Text> : null}
+              <View style={styles.metricsGrid}>
+                <Metric label="TROFEA" value={Number(club.trophies || 0).toLocaleString('pl-PL')} accent />
+                <Metric label="WYMAGANE" value={Number(club.requiredTrophies || 0).toLocaleString('pl-PL')} />
+                <Metric label="CZŁONKOWIE" value={members.length + '/30'} />
+                <Metric label="TYP" value={String(club.type || '—')} />
+              </View>
+              <PrimaryButton title="☆ Dodaj klub do ulubionych" secondary onPress={() => void performAction('/api/favorites', 'POST', { kind: 'club', itemId: String(clubSearchTag).trim().replace(/^#/, '').toUpperCase(), label: String(club.name || 'Klub') }, 'Dodano klub do ulubionych.', false)} disabled={actionBusy || !club.name} />
+              <SectionHeading title="Członkowie klubu" subtitle={members.length + ' graczy'} />
+              {members.length ? members.map((member, index) => (
+                <View key={String(member.tag || member.name || index)} style={styles.friendRow}>
+                  <View style={styles.flexOne}><Text style={styles.cardTitle}>{String(member.name || 'Gracz')}</Text><Text style={styles.mutedText}>{String(member.tag || '')} · {String(member.role || 'Członek')}</Text></View>
+                  <Text style={styles.rankScore}>{Number(member.trophies || 0).toLocaleString('pl-PL')} 🏆</Text>
+                </View>
+              )) : <EmptyState title="Brak listy członków" message="API nie zwróciło listy członków dla tego klubu." />}
+            </Panel>
+          ) : null}
+        </View>
+      );
+    }
+
+    if (id === 'maps') {
+      const events = asArray(data?.events);
+      return (
+        <View style={{ gap: 12 }}>
+          <Panel><SectionHeading title="Aktualna rotacja map" subtitle={events.length + ' wydarzeń w danych z API Brawl Stars'} /></Panel>
+          {events.length ? events.map((event) => (
+            <Panel key={String(event.id)}>
+              <Text style={styles.cardTitle}>{String(event.map || 'Nieznana mapa')}</Text>
+              <Text style={styles.bodyText}>{String(event.mode || 'Nieznany tryb')}</Text>
+              <Text style={styles.mutedText}>Start: {String(event.startTime || '—')}</Text>
+              <Text style={styles.mutedText}>Koniec: {String(event.endTime || '—')}</Text>
+              <PrimaryButton title="☆ Dodaj mapę do ulubionych" secondary onPress={() => void performAction('/api/favorites', 'POST', { kind: 'map', itemId: String(event.id || event.map), label: String(event.map || 'Mapa') }, 'Dodano mapę do ulubionych.', false)} disabled={actionBusy} />
+            </Panel>
+          )) : <EmptyState title="Brak danych o mapach" message="Rotacja może być chwilowo niedostępna. Odśwież sekcję, aby spróbować ponownie." />}
+        </View>
+      );
+    }
 
     if (id === 'admin-testers') return renderTestersAdmin(data);
     if (id === 'admin-market') return renderAdminMarket(data);
@@ -2782,6 +2968,11 @@ const styles = StyleSheet.create({
   analyticsBarHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   inventoryImage: { width: 44, height: 44, borderRadius: 12, backgroundColor: C.surface2 },
   editorScreenContent: { paddingHorizontal: 10, paddingTop: 12, paddingBottom: 24, gap: 12 },
+  brawlerListImage: { width: 52, height: 52, borderRadius: 14, backgroundColor: C.surface2 },
+  brawlerHeroImage: { width: 104, height: 104, borderRadius: 20, backgroundColor: C.surface2 },
+  brawlerAssetImage: { width: 52, height: 52, borderRadius: 14, backgroundColor: C.surface2 },
+  brawlerAssetFallback: { width: 52, height: 52, borderRadius: 14, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center' },
+  brawlerAssetEmoji: { fontSize: 25 },
   editorPageList: { gap: 7, paddingVertical: 2 },
   editorPageChip: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 18, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface2 },
   editorPageChipActive: { backgroundColor: '#1C3157', borderColor: C.blue },
