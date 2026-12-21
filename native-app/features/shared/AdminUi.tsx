@@ -37,12 +37,14 @@ export function AdminInput({
   keyboardType = 'default',
   autoCapitalize = 'sentences',
   editable = true,
+  secure = false,
 }: {
   label: string;
   value: string;
   onChangeText: (value: string) => void;
   placeholder?: string;
   multiline?: boolean;
+  secure?: boolean;
   keyboardType?: 'default' | 'numeric' | 'email-address' | 'url';
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   editable?: boolean;
@@ -55,6 +57,7 @@ export function AdminInput({
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={AdminPalette.muted}
+        secureTextEntry={secure}
         multiline={multiline}
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
