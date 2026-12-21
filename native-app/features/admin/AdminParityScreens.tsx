@@ -6,6 +6,14 @@ import {
 } from '../shared/AdminUi';
 
 type Api = (path: string, method?: string, payload?: unknown) => Promise<any>;
+const NAV_ICON_OPTIONS = [
+  'Home', 'Target', 'Sparkles', 'Coins', 'ShoppingBag', 'Ticket', 'Backpack',
+  'Trophy', 'Users', 'User', 'Link2', 'ChartColumn', 'Layers', 'CalendarDays',
+  'Search', 'Shuffle', 'Heart', 'Archive', 'Settings', 'Gift', 'Star', 'Zap',
+  'Shield', 'Gamepad2', 'Crown', 'CalendarCheck', 'BarChart3', 'Compass',
+  'Globe', 'Wrench',
+];
+
 type Props = {
   moduleId: string;
   data: any;
@@ -544,7 +552,7 @@ function AdminNavigation({ data, api, chooseImage, onReload }: Omit<Props, 'modu
         {selected ? <AdminNotice>Adres: {String(selected.href)} · ustawienia zapisują się dla istniejącej pozycji.</AdminNotice> : null}
         <AdminInput label="Etykieta PL" value={pl} onChangeText={setPl} />
         <AdminInput label="Label EN" value={en} onChangeText={setEn} />
-        <AdminInput label="Ikona z listy NAV_ICONS" value={icon} onChangeText={setIcon} autoCapitalize="none" />
+        <AdminChoice label="Ikona" value={icon} options={NAV_ICON_OPTIONS} onChange={setIcon} />
         <AdminButton title={visible ? 'Pozycja widoczna' : 'Pozycja ukryta'} kind={visible ? 'success' : 'secondary'} onPress={() => setVisible((v) => !v)} />
         {imageData ? <AdminImage uri={imageData} /> : null}
         <AdminButton title="Wybierz grafikę pozycji" kind="secondary" onPress={async () => {
