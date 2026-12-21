@@ -10,7 +10,7 @@ on:
       - "tsconfig.json"
       - ".github/workflows/validate-web.yml"
   push:
-    branches: [main]
+    branches: [main, "fix/brawldaily-native-stabilization"]
     paths:
       - "app/**"
       - "lib/**"
