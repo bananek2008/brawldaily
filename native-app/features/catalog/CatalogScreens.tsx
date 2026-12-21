@@ -346,7 +346,6 @@ export function WrappedScreen({ data, api }: { data: any; api: Api }) {
 export function HelpScreen({ onOpen }: { onOpen: (id: string) => void }) {
   const sections = [
     { id: 'reports', title: 'Zgłoś problem lub naruszenie', description: 'Formularz zgłoszeń i odwołań do moderatorów.', icon: '🚩' },
-    { id: 'faq', title: 'Najczęstsze pytania', description: 'Wyjaśnienia dotyczące BrawlCoins, kont i synchronizacji.', icon: '❔' },
     { id: 'settings', title: 'Konto i prywatność', description: 'Dane profilu, hasło, eksport i usunięcie konta.', icon: '🔐' },
     { id: 'data-export', title: 'Eksport danych', description: 'Przygotuj kopię danych konta w formacie JSON.', icon: '📦' },
   ];
@@ -368,6 +367,14 @@ export function HelpScreen({ onOpen }: { onOpen: (id: string) => void }) {
           </View>
         </AdminCard>
       ))}
+      <AdminCard>
+        <ScreenTitle title="Najczęstsze pytania" subtitle="Podstawowe informacje o koncie i działaniu platformy." />
+        <AdminRow title="Czy BrawlDaily jest połączone z moim kontem Supercell?" detail="Połączenie odbywa się przez tag gracza i weryfikację zmiany ikony profilu. Nigdy nie podawaj hasła do Supercell ID." />
+        <AdminRow title="Dlaczego saldo BrawlCoins nie odświeża się od razu?" detail="Odśwież ekran Portfela lub zsynchronizuj połączone konto. Historia i saldo są zwracane przez serwer." />
+        <AdminRow title="Czy odłączenie konta Brawl Stars usuwa konto BrawlDaily?" detail="Nie. Odłączenie usuwa powiązanie gry, ale nie usuwa konta BrawlDaily ani historii użytkownika." />
+        <AdminRow title="Jak zgłosić problem?" detail="Otwórz formularz Zgłoszenia i opisz problem. Administratorzy sprawdzają zgłoszenia w panelu." />
+        <AdminRow title="Jak pobrać własne dane?" detail="Użyj Eksportu danych lub sekcji Twoje dane w Ustawieniach. Otrzymasz plik JSON z danymi zwróconymi przez API." />
+      </AdminCard>
     </View>
   );
 }
