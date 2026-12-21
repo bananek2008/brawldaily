@@ -428,12 +428,15 @@ export default function App() {
   const [actionBusy, setActionBusy] = useState(false);
   const [editorLoading, setEditorLoading] = useState(false);
   const [editorSaving, setEditorSaving] = useState(false);
+  const editorRequest = useRef<'load' | 'save' | null>(null);
+  const editorAssetScope = useRef(0);
   const [editorPath, setEditorPath] = useState('/native-home');
   const [editorSavedJson, setEditorSavedJson] = useState('{}');
   const [editorElements, setEditorElements] = useState<Record<string, EditorElement>>({});
   const editorElementsRef = useRef<Record<string, EditorElement>>(editorElements);
   editorElementsRef.current = editorElements;
   const [editorSelectedId, setEditorSelectedId] = useState('');
+  const [editorPreviewVisibility, setEditorPreviewVisibility] = useState<Record<string, boolean>>({});
   const [editorVerticalGuide, setEditorVerticalGuide] = useState(false);
   const [editorHorizontalGuide, setEditorHorizontalGuide] = useState(false);
   const [editorMessage, setEditorMessage] = useState('');
@@ -740,19 +743,22 @@ export default function App() {
       Alert.alert('Edytor Strony', 'Dostęp do edytora mają wyłącznie administratorzy.');
       return;
     }
-    if (editorSaving) {
-      Alert.alert('Edytor Strony', 'Poczekaj na zakończenie zapisywania zmian.');
-      return;
-    }
+    if (editorRequest.current) return;
+    editorRequest.current = 'load';
+    editorAssetScope.current++;
     setEditorLoading(true);
     setEditorMessage('');
     try {
       const result = await api('/api/site-builder?path=' + encodeURIComponent(path));
-      const elements = safeObject(result.document?.elements) as Record<string, EditorElement>;
+      const elements = result.document?.elements as Record<string, EditorElement> | undefined;
+      if (!elements || typeof elements !== 'object' || Array.isArray(elements)) {
+        throw new Error('Serwer nie zwrócił poprawnego dokumentu edytora.');
+      }
       const snapshot = JSON.stringify(elements);
       setEditorPath(path);
       setEditorElements(elements);
       setEditorSavedJson(snapshot);
+      setEditorPreviewVisibility({});
       setEditorSelectedId('');
       setEditorVerticalGuide(false);
       setEditorHorizontalGuide(false);
@@ -760,11 +766,20 @@ export default function App() {
     } catch (error) {
       Alert.alert('Edytor Strony', error instanceof Error ? error.message : 'Nie udało się wczytać wybranej sekcji.');
     } finally {
+      editorRequest.current = null;
       setEditorLoading(false);
     }
   };
 
   const updateEditor = (id: string, patch: Partial<EditorElement>, createdPatch?: Record<string, any>, stylePatch?: Record<string, string>) => {
+    if (typeof patch.hidden === 'boolean') {
+      setEditorPreviewVisibility((current) => {
+        if (!(id in current)) return current;
+        const next = { ...current };
+        delete next[id];
+        return next;
+      });
+    }
     setEditorElements((current) => {
       const existing = current[id] || {};
       return {
@@ -814,9 +829,10 @@ export default function App() {
       setEditorMessage('Brak uprawnień administratora. Zmiany nie zostały zapisane.');
       return false;
     }
-    if (editorSaving) return false;
+    if (editorRequest.current) return false;
+    editorRequest.current = 'save';
 
-    const snapshot = JSON.stringify(editorElements);
+    const snapshot = JSON.stringify(editorElementsRef.current);
     setEditorSaving(true);
     setEditorMessage('Zapisywanie zmian w bazie BrawlDaily…');
     try {
@@ -825,11 +841,11 @@ export default function App() {
         document: { elements: JSON.parse(snapshot) },
       });
       setEditorSavedJson(snapshot);
+      if (editorPath === '/native-home') await loadHomeBuilder();
       const hasNewerChanges = JSON.stringify(editorElementsRef.current) !== snapshot;
       setEditorMessage(hasNewerChanges
         ? 'Zapisano poprzednią wersję. Nowsze zmiany nadal czekają na zapis.'
-        : 'Zapisano ' + String(result.count ?? Object.keys(editorElements).length) + ' elementów · ' + (EDITOR_PAGES.find((page) => page.path === editorPath)?.label || editorPath) + '.');
-      if (editorPath === '/native-home') await loadHomeBuilder();
+        : 'Zapisano ' + String(result.count ?? Object.keys(JSON.parse(snapshot)).length) + ' elementów · ' + (EDITOR_PAGES.find((page) => page.path === editorPath)?.label || editorPath) + '.');
       return !hasNewerChanges;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Nie udało się zapisać zmian.';
@@ -837,6 +853,7 @@ export default function App() {
       Alert.alert('Nie udało się zapisać', message);
       return false;
     } finally {
+      editorRequest.current = null;
       setEditorSaving(false);
     }
   };
@@ -875,13 +892,17 @@ export default function App() {
     );
   };
 
-  const leaveEditor = () => {
-    if (editorSaving) {
-      Alert.alert('Zapisywanie', 'Poczekaj na zakończenie zapisywania zmian.');
+  const confirmEditorExit = (proceed: () => void) => {
+    if (editorRequest.current) {
+      Alert.alert('Edytor Strony', 'Poczekaj na zakończenie wczytywania lub zapisywania.');
       return;
     }
+    const exit = () => {
+      editorAssetScope.current++;
+      proceed();
+    };
     if (!editorDirty) {
-      setScreen('home');
+      exit();
       return;
     }
     Alert.alert(
@@ -889,11 +910,12 @@ export default function App() {
       'Czy zapisać zmiany przed opuszczeniem Edytora Strony?',
       [
         { text: 'Wróć do edycji', style: 'cancel' },
-        { text: 'Odrzuć zmiany', style: 'destructive', onPress: () => setScreen('home') },
-        { text: 'Zapisz i wyjdź', onPress: () => { void saveEditor().then((saved) => { if (saved) setScreen('home'); }); } },
+        { text: 'Odrzuć zmiany', style: 'destructive', onPress: exit },
+        { text: 'Zapisz i wyjdź', onPress: () => { void saveEditor().then((saved) => { if (saved) exit(); }); } },
       ],
     );
   };
+  const leaveEditor = () => confirmEditorExit(() => setScreen('home'));
 
   const openBuilderDestination = (href: string): boolean => {
     const destination = href.trim();
@@ -925,19 +947,19 @@ export default function App() {
     if (!element) return;
     if (element.action && element.targetId) {
       const targetId = element.targetId;
-      setEditorElements((current) => {
-        const target = current[targetId];
-        if (!target || target.deleted) return current;
-        const hidden = element.action === 'close'
-          ? true
-          : element.action === 'open'
-            ? false
-            : !target.hidden;
-        return { ...current, [targetId]: { ...target, hidden } };
-      });
+      const target = editorElements[targetId];
+      if (target && !target.deleted) {
+        setEditorPreviewVisibility((current) => ({
+          ...current,
+          [targetId]: element.action === 'close' || (element.action === 'toggle' && !(current[targetId] ?? Boolean(target.hidden))),
+        }));
+        setEditorMessage('Przetestowano akcję. Widoczność zmieniła się tylko w podglądzie.');
+      }
     } else {
-      const href = element.created?.href || element.href || '';
-      if (href) openBuilderDestination(href);
+      const href = (element.created?.href || element.href || '').trim();
+      if (href.startsWith('/') || MODULES.some((module) => module.id === href)) {
+        confirmEditorExit(() => { openBuilderDestination(href); });
+      } else if (href) openBuilderDestination(href);
     }
     setEditorSelectedId('');
   };
@@ -2144,10 +2166,11 @@ export default function App() {
   };
 
   const renderEditor = () => {
+    if (editorLoading) return <Panel style={styles.loadingPanel}><ActivityIndicator color={C.gold} size="large" /><Text style={styles.mutedText}>Wczytywanie planszy edytora…</Text></Panel>;
     const layerIds = Object.keys(editorElements).filter((id) =>
       !!editorElements[id]?.created && !editorElements[id]?.deleted
     );
-    const ids = layerIds.filter((id) => !editorElements[id]?.hidden);
+    const ids = layerIds.filter((id) => !(editorPreviewVisibility[id] ?? editorElements[id]?.hidden));
     const selected = editorElements[editorSelectedId];
     const selectedCreated = selected?.created || {
       type: 'text', text: selected?.text || '', x: 0, y: 0, width: 180, height: 60,
@@ -2295,10 +2318,11 @@ export default function App() {
                 key={type}
                 onPress={() => {
                   if (type === 'image') {
+                    const scope = editorAssetScope.current;
                     void (async () => {
                       try {
                         const image = await chooseImage();
-                        if (image) addEditorElement('image', image);
+                        if (image && scope === editorAssetScope.current) addEditorElement('image', image);
                       } catch (error) {
                         Alert.alert('Wybór grafiki', error instanceof Error ? error.message : 'Nie udało się wybrać grafiki.');
                       }
@@ -2401,7 +2425,7 @@ export default function App() {
           <Field label="Animacja kliknięcia: press / pulse / none" value={String(selected.clickAnimation || 'press')} onChangeText={(value) => updateEditor(editorSelectedId, { clickAnimation: value as EditorElement['clickAnimation'] })} placeholder="press" />
           <Field label="Koniec odliczania · ISO 8601" value={String(selected.countdownEnd || '')} onChangeText={(value) => updateEditor(editorSelectedId, { countdownEnd: value })} placeholder="2027-01-01T22:00:00Z" />
           <PrimaryButton title={selected.countdown ? 'Wyłącz odliczanie' : 'Włącz odliczanie'} secondary onPress={() => updateEditor(editorSelectedId, { countdown: !selected.countdown })} />
-          {selectedCreated.type === 'image' ? <PrimaryButton title="Zmień obraz" secondary onPress={() => void (async () => { try { const image = await chooseImage(); if (image) updateEditor(editorSelectedId, { image }, { image }); } catch (error) { Alert.alert('Grafika', error instanceof Error ? error.message : 'Nie udało się zmienić grafiki.'); } })()} /> : null}
+          {selectedCreated.type === 'image' ? <PrimaryButton title="Zmień obraz" secondary onPress={() => { const scope = editorAssetScope.current; void (async () => { try { const image = await chooseImage(); if (image && scope === editorAssetScope.current && !editorElementsRef.current[editorSelectedId]?.deleted) updateEditor(editorSelectedId, { image }, { image }); } catch (error) { Alert.alert('Grafika', error instanceof Error ? error.message : 'Nie udało się zmienić grafiki.'); } })(); }} /> : null}
           <PrimaryButton title="🔑 Uruchom działanie i odznacz" onPress={() => runEditorAction(editorSelectedId)} />
           <PrimaryButton title="Usuń zaznaczony element" secondary danger onPress={() => {
             updateEditor(editorSelectedId, { deleted: true });
