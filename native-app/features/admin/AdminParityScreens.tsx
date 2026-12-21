@@ -77,6 +77,8 @@ function AdminSeasons({ data, api, chooseImage, onReload }: Omit<Props, 'moduleI
   const [createSubtitle, setCreateSubtitle] = useState('');
   const [createTheme, setCreateTheme] = useState('neon-frontier');
   const [createAccent, setCreateAccent] = useState('#8b5cf6');
+  const [createPremiumPrice, setCreatePremiumPrice] = useState('2100');
+  const [createLevelCount, setCreateLevelCount] = useState('35');
   const [createNumber, setCreateNumber] = useState('');
 
   useEffect(() => {
@@ -187,11 +189,18 @@ function AdminSeasons({ data, api, chooseImage, onReload }: Omit<Props, 'moduleI
     const month = Number(createMonth.slice(5, 7));
     const endDate = new Date(year, month, 1);
     const end = isoDate(localDateTime(endDate));
-    const price = 2100;
-    const count = 35;
+    const price = Number(createPremiumPrice);
+    const count = Number(createLevelCount);
+    const seasonNumber = createNumber.trim() ? Number(createNumber) : null;
     if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(createMonth) || !start || !end ||
         !createName.trim() || !/^#[0-9a-fA-F]{6}$/.test(createAccent)) {
       Alert.alert('Nieprawidłowy szkic', 'Sprawdź miesiąc, nazwę i kolor akcentu.');
+      return;
+    }
+    if (!Number.isInteger(price) || price < 500 || price > 10000 ||
+        !Number.isInteger(count) || count < 1 || count > 200 ||
+        (seasonNumber !== null && (!Number.isInteger(seasonNumber) || seasonNumber < 1 || seasonNumber > 9999))) {
+      Alert.alert('Nieprawidłowa konfiguracja', 'Cena Premium musi wynosić 500–10 000 BC, liczba poziomów 1–200, a numer sezonu 1–9999.');
       return;
     }
     const payload: Record<string, unknown> = {
@@ -199,7 +208,7 @@ function AdminSeasons({ data, api, chooseImage, onReload }: Omit<Props, 'moduleI
       theme: createTheme, accent: createAccent, starts_at: start, ends_at: end,
       premium_price: price, level_count: count,
     };
-    if (createNumber.trim()) payload.season_number = Number(createNumber);
+    if (seasonNumber !== null) payload.season_number = seasonNumber;
     void run('/api/admin/seasons', payload, 'Utworzono nowy sezon jako nieopublikowany szkic.');
   };
 
@@ -277,7 +286,9 @@ function AdminSeasons({ data, api, chooseImage, onReload }: Omit<Props, 'moduleI
         <AdminInput label="Podtytuł" value={createSubtitle} onChangeText={setCreateSubtitle} />
         <AdminInput label="Motyw / theme" value={createTheme} onChangeText={setCreateTheme} autoCapitalize="none" />
         <AdminInput label="Kolor akcentu HEX" value={createAccent} onChangeText={setCreateAccent} autoCapitalize="none" />
-        <AdminInput label="Numer sezonu (opcjonalnie)" value={createNumber} onChangeText={setCreateNumber} keyboardType="numeric" />
+        <AdminInput label="Cena Premium · 500–10 000 BC" value={createPremiumPrice} onChangeText={setCreatePremiumPrice} keyboardType="numeric" />
+        <AdminInput label="Liczba poziomów · 1–200" value={createLevelCount} onChangeText={setCreateLevelCount} keyboardType="numeric" />
+        <AdminInput label="Numer sezonu · 1–9999 (opcjonalnie)" value={createNumber} onChangeText={setCreateNumber} keyboardType="numeric" />
         <AdminButton title="Utwórz szkic sezonu" onPress={createSeason} disabled={busy} />
       </AdminCard>
     </View>
