@@ -12,6 +12,7 @@ import type { EditorDocument, EditorElement, MeResponse, ModuleDefinition } from
 import AdminParityScreen from './features/admin/AdminParityScreens';
 import TesterToolsScreen from './features/tester/TesterToolsScreen';
 import DataExportScreen from './features/data-export/DataExportScreen';
+import { BrawlersScreen, ClubsScreen, HelpScreen, MapsScreen, SettingsScreen, WrappedScreen } from './features/catalog/CatalogScreens';
 
 type BuilderOpenAnimation = 'fade' | 'slide-up' | 'zoom' | 'none';
 type BuilderClickAnimation = 'press' | 'pulse' | 'none';
@@ -87,6 +88,9 @@ const MODULES: ModuleDefinition[] = [
   { id: 'tester-tools', title: 'Narzędzia testera', description: 'Testowe nagrody, reset i narzędzia konta.', route: '/api/tester/tools', icon: '🧪', testerOnly: true },
   { id: 'connect', title: 'Konto Brawl Stars', description: 'Połącz konto i zsynchronizuj postępy.', route: '/api/connect', icon: '🔗' },
   { id: 'data-export', title: 'Eksport danych', description: 'Pobierz kopię danych swojego konta.', route: '/api/export', icon: '📦' },
+  { id: 'clubs', title: 'Kluby', description: 'Wyszukaj klub po tagu i sprawdź jego członków.', route: '/api/clubs', icon: '🏠' },
+  { id: 'maps', title: 'Mapy', description: 'Aktualna rotacja map i trybów.', route: '/api/maps', icon: '🗺️' },
+  { id: 'brawlers', title: 'Zadymiarze', description: 'Katalog postaci, gadżetów, gearów i gwiezdnych mocy.', route: '/api/brawlers', icon: '🥊' },
   { id: 'missions', title: 'Misje', description: 'Wykonuj zadania i odbieraj BrawlCoins.', route: '/api/missions/progress', icon: '🎯' },
   { id: 'achievements', title: 'Osiągnięcia', description: 'Odblokowuj cele i zdobywaj nagrody.', route: '/api/achievements', icon: '🏆' },
   { id: 'rewards', title: 'Dropy i Boxy', description: 'Program nagród, dropy i skrzynki.', route: '/api/rewards', icon: '🎁' },
@@ -99,6 +103,9 @@ const MODULES: ModuleDefinition[] = [
   { id: 'profile', title: 'Profil', description: 'Twoje statystyki i ustawienia profilu.', route: '/api/profile', icon: '👤' },
   { id: 'favorites', title: 'Ulubione', description: 'Zapisane profile i elementy.', route: '/api/favorites', icon: '⭐' },
   { id: 'analytics', title: 'Statystyki', description: 'Analiza aktywności i postępów.', route: '/api/analytics', icon: '📈' },
+  { id: 'wrapped', title: 'BrawlDaily Wrapped', description: 'Podsumowanie realnej aktywności za wybrany okres.', route: '/api/analytics?days=30', icon: '✨' },
+  { id: 'help', title: 'Pomoc', description: 'Centrum pomocy, zgłoszenia i bezpieczeństwo.', route: '/api/me', icon: '❔' },
+  { id: 'settings', title: 'Ustawienia', description: 'Profil, prywatność, hasło i dane konta.', route: '/api/profile', icon: '⚙️' },
   { id: 'reports', title: 'Zgłoszenia', description: 'Zgłoś problem i sprawdź status.', route: '/api/reports', icon: '🚩' },
   { id: 'admin', title: 'Panel administratora', description: 'Zarządzanie platformą BrawlDaily.', route: '/api/admin', icon: '🛠️', adminOnly: true },
   { id: 'admin-testers', title: 'Konta testerów', description: 'Dostęp testowy i hasła tymczasowe.', route: '/api/admin/testers', icon: '🧪', adminOnly: true },
@@ -127,6 +134,12 @@ const EDITOR_PAGES = [
   { path: '/native-inventory', label: 'Ekwipunek' },
   { path: '/native-rankings', label: 'Rankingi' },
   { path: '/native-friends', label: 'Znajomi' },
+  { path: '/native-clubs', label: 'Kluby' },
+  { path: '/native-maps', label: 'Mapy' },
+  { path: '/native-brawlers', label: 'Zadymiarze' },
+  { path: '/native-wrapped', label: 'BrawlDaily Wrapped' },
+  { path: '/native-help', label: 'Pomoc' },
+  { path: '/native-settings', label: 'Ustawienia' },
   { path: '/native-profile', label: 'Profil' },
   { path: '/native-favorites', label: 'Ulubione' },
   { path: '/native-analytics', label: 'Statystyki' },
@@ -144,6 +157,12 @@ const MODULE_EDITOR_PATHS: Record<string, string> = {
   inventory: '/native-inventory',
   rankings: '/native-rankings',
   friends: '/native-friends',
+  clubs: '/native-clubs',
+  maps: '/native-maps',
+  brawlers: '/native-brawlers',
+  wrapped: '/native-wrapped',
+  help: '/native-help',
+  settings: '/native-settings',
   profile: '/native-profile',
   favorites: '/native-favorites',
   analytics: '/native-analytics',
@@ -508,7 +527,9 @@ export default function App() {
         ? '/api/rankings?scope=' + encodeURIComponent(rankingScope)
         : id === 'analytics'
           ? '/api/analytics?days=' + encodeURIComponent(analyticsDays)
-          : definition.route;
+          : id === 'wrapped'
+            ? '/api/analytics?days=30'
+            : definition.route;
       const data = await api(moduleRoute);
       const bundle: Bundle = { data };
       if (id === 'profile') {
@@ -1589,6 +1610,20 @@ export default function App() {
     if (id === 'data-export') {
       return <DataExportScreen data={data} />;
     }
+    if (id === 'clubs') return <ClubsScreen api={api} />;
+    if (id === 'maps') return <MapsScreen data={data} />;
+    if (id === 'brawlers') return <BrawlersScreen data={data} api={api} />;
+    if (id === 'wrapped') return <WrappedScreen data={data} api={api} />;
+    if (id === 'help') return <HelpScreen onOpen={openModule} />;
+    if (id === 'settings') return (
+      <SettingsScreen
+        data={{ ...safeObject(data), user: me?.user }}
+        api={api}
+        isTester={!!me?.isTester}
+        onSignOut={signOut}
+        onReload={() => loadSection(id)}
+      />
+    );
     if (['admin-seasons', 'admin-season-content', 'admin-navigation', 'admin-reward-assets', 'admin-site-assets', 'admin-brawlers'].includes(id)) {
       return me?.isAdmin
         ? <AdminParityScreen moduleId={id} data={data} api={api} chooseImage={(maxLength) => chooseWebpImage(maxLength)} onReload={() => loadSection(id)} />

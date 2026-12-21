@@ -30,7 +30,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: native-app/package.json
+          cache-dependency-path: native-app/package-lock.json
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -52,9 +52,9 @@ jobs:
             "ndk;27.1.12297006"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
-      - name: Install native dependencies
+      - name: Install native dependencies from lockfile
         working-directory: native-app
-        run: npm install
+        run: npm ci --no-audit --no-fund
       - name: Prepare BrawlDaily app icon and splash assets
         working-directory: native-app
         run: npm run prepare:assets

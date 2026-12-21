@@ -172,15 +172,23 @@ export default function TesterToolsScreen({ data, api, onReload }: Props) {
           { value: 'bc', label: 'BrawlCoins' }, { value: 'keys', label: 'Klucze' },
           { value: 'fragments', label: 'Fragmenty' }, { value: 'box', label: 'Box' },
           { value: 'item', label: 'Przedmiot Marketu' },
-        ]} onChange={(v) => setDirectType(v as RewardType)} />
+        ]} onChange={(v) => {
+          const type = v as RewardType;
+          setDirectType(type);
+          if (type === 'item') setDirectAmount('1');
+        }} />
         {directType === 'item' ? <AdminChoice label="Przedmiot Marketu" value={directItemId} options={marketItems.map((item: any) => ({ value: String(item.id), label: String(item.name || item.id) }))} onChange={setDirectItemId} /> : null}
         <AdminInput label="Ilość" value={directAmount} onChangeText={setDirectAmount} keyboardType="numeric" />
         <AdminInput label="Etykieta" value={directLabel} onChangeText={setDirectLabel} />
         <AdminInput label="Emoji" value={directEmoji} onChangeText={setDirectEmoji} />
         <AdminButton title="Przyznaj nagrodę" onPress={() => {
-          const amount = parseAmount(directAmount, 10000);
-          if (!amount || !directLabel.trim() || !directEmoji.trim() || (directType === 'item' && !directItemId)) {
-            return Alert.alert('Uzupełnij dane', 'Podaj poprawną ilość, etykietę, emoji i przedmiot, jeśli wybrano typ „Przedmiot”.');
+          const amount = Number(directAmount);
+          const invalidAmount = !Number.isSafeInteger(amount) || amount < 1 || amount > 10000 ||
+            (directType === 'item' && amount !== 1);
+          if (invalidAmount || !directLabel.trim() || !directEmoji.trim() || (directType === 'item' && !directItemId)) {
+            return Alert.alert('Uzupełnij dane', directType === 'item'
+              ? 'Przedmiot Marketu można przyznać w ilości dokładnie 1. Uzupełnij także etykietę, emoji i wybierz przedmiot.'
+              : 'Podaj całkowitą ilość od 1 do 10 000 oraz etykietę i emoji.');
           }
           Alert.alert('Potwierdź przyznanie', 'Przyznać ' + amount + ' × ' + directLabel + '?', [
             { text: 'Anuluj', style: 'cancel' },
