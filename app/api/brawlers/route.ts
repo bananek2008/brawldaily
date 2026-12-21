@@ -23,13 +23,9 @@ export const GET = withUser(async (_user, request) => {
     return json({ brawler, assets })
   }
 
-  const keys = brawlers.flatMap((brawler) => [
-    `brawler:${brawler.id}`,
-    `hypercharge:${brawler.id}`,
-    ...brawler.gadgets.map((item) => `gadget:${brawler.id}:${item.id}`),
-    ...(brawler.gears ?? []).map((item) => `gear:${brawler.id}:${item.id}`),
-    ...brawler.starPowers.map((item) => `star_power:${brawler.id}:${item.id}`),
-  ])
+  // The list view only needs each character thumbnail. Detail assets are
+  // fetched on demand to keep the catalogue response small on mobile networks.
+  const keys = brawlers.map((brawler) => `brawler:${brawler.id}`)
   const assets = await getBrawlerAssetMap(keys)
   return json({ brawlers, assets })
 })
