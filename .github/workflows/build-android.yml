@@ -72,6 +72,12 @@ jobs:
         run: node scripts/fetch-android-signing.mjs
         env:
           ANDROID_SIGNING_ENDPOINT: https://brawldaily-pl.vercel.app/api/internal/android-signing
+      - name: Verify Android PKCS#12 signing material
+        working-directory: native-app
+        run: node scripts/verify-android-signing.mjs
+        env:
+          MYAPP_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
+          MYAPP_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
       - name: Configure Android release signing
         working-directory: native-app
         run: node scripts/configure-release-signing.mjs
