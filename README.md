@@ -13,6 +13,14 @@ BrawlDaily is a player platform for Brawl Stars with a shared API and database, 
 
 The native client uses the existing BrawlDaily API at `https://brawldaily-pl.vercel.app`. Authentication is handled by Better Auth, with session storage on Android through Expo SecureStore. Player accounts, progress, BrawlCoins, missions, rewards and market data remain in the existing backend/database.
 
+## 📲 Pobierz aplikację na Androida
+
+[![Pobierz BrawlDaily APK](https://img.shields.io/badge/Android-Pobierz%20APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/bananek2008/brawldaily/releases/latest/download/BrawlDaily.apk)
+
+[Zobacz wszystkie wydania BrawlDaily](https://github.com/bananek2008/brawldaily/releases)
+
+Przycisk pobiera bezpośrednio plik `BrawlDaily.apk` z najnowszego stabilnego GitHub Release. Nie prowadzi do tymczasowych artefaktów debugowych z GitHub Actions. Do czasu opublikowania pierwszego podpisanego wydania produkcyjnego pod tym adresem nie będzie jeszcze pliku APK.
+
 ## Local development
 
 Root web/API project:
